@@ -5,7 +5,7 @@
   "scripts": {
     "build": "shadcn build registry.json --output build/r",
     "validate": "node scripts/validate.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.narrow.json --noEmit",
     "check": "pnpm validate && pnpm typecheck && pnpm build",
     "storybook": "storybook dev -p 6007",
     "storybook:build": "storybook build -o build/storybook",

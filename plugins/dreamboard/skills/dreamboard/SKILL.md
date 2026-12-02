@@ -308,6 +308,15 @@ changed gameplay behavior. Exercise relevant turns, player views and end conditi
 for interface changes, inspect the affected interaction in a browser when possible.
 Do not assume every connected project has the same scripts or local preview setup.
 
+When replacing Free Play actions with rule-enforced phases, keep the starter's
+`GameTable`, `TableZoneContent`, `Hand`, and `CardControl` components and bind
+the new interactions to them so players keep the responsive fan, touch browsing,
+and card inspection across phones and desktops. Model card picks with typed card
+inputs (`inputs.card`), not `form.choice` options carrying card IDs, and place
+non-card phase decisions in `GameTable`'s `actions` or `turn` slot. Verify card
+interactions, previews, and layout in Studio's playtest—which runs Studio's CSS
+compiler and Tailwind Preflight—rather than only in a standalone local page.
+
 Run documented checks, fix failures, commit requested changes and push normally when authorized.
 If authentication expires, reconnect and refresh only that repository's credential.
 After pushing, call `read_build_status` for the exact commit. Report pending, superseded,

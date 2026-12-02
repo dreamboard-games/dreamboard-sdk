@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@game": ["./typecheck/narrow-game.ts"],
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "items/**/*.tsx",
+    "items/**/*.ts",
+    "components/**/*.tsx",
+    "typecheck/narrow-game.ts"
+  ],
+  "exclude": ["items/board-targets.tsx", "items/square-grid.tsx"]
+}

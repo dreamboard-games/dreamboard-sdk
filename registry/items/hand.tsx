@@ -85,6 +85,25 @@ export interface HandProps {
   reorder?: HandReorder;
 }
 
+interface PositionDropTarget {
+  readonly kind: "position";
+  readonly interactionKey: string;
+  readonly value: {
+    readonly zoneId: string;
+    readonly hostId: string;
+    readonly index: number;
+  };
+}
+
+function asPositionTarget(target: unknown): PositionDropTarget | null {
+  return target &&
+    typeof target === "object" &&
+    "kind" in target &&
+    target.kind === "position"
+    ? (target as PositionDropTarget)
+    : null;
+}
+
 const EMPTY: readonly CardId[] = [];
 /** The ids with one moved to `to`, as the hand will hold them. */
 const moved = (ids: readonly CardId[], from: number, to: number) => {
@@ -140,15 +159,15 @@ export function Hand({
   );
   const overlay = useDragOverlay();
   const canReorderHere = useGame((game) =>
-    game.drag
-      .getDropTargets()
-      .some(
-        (target) =>
-          target.kind === "position" &&
-          target.interactionKey === reorder?.interaction &&
-          target.value.zoneId === zoneId &&
-          target.value.hostId === hostId,
-      ),
+    game.drag.getDropTargets().some((entry) => {
+      const position = asPositionTarget(entry);
+      return (
+        position !== null &&
+        position.interactionKey === reorder?.interaction &&
+        position.value.zoneId === zoneId &&
+        position.value.hostId === hostId
+      );
+    }),
   );
   // Positions count the zone's own order, which a sort may not show.
   const zoneOrder = useGame(
@@ -161,15 +180,15 @@ export function Hand({
   );
   // A card dragged along the hand opens the gap where it would land. The gap
   // stays while the move settles, so no card jumps back before the frame.
-  const target = overlay?.target;
+  const positionTarget = asPositionTarget(overlay?.target);
   const gap =
     !(overlay?.settling && overlay.landing) &&
     reorder &&
-    target?.kind === "position" &&
-    target.interactionKey === reorder.interaction &&
-    target.value.zoneId === zoneId &&
-    target.value.hostId === hostId
-      ? target.value.index
+    positionTarget !== null &&
+    positionTarget.interactionKey === reorder.interaction &&
+    positionTarget.value.zoneId === zoneId &&
+    positionTarget.value.hostId === hostId
+      ? positionTarget.value.index
       : null;
   const from = overlay ? ids.indexOf(overlay.cardId) : -1;
   // A card from this hand moves its own slot to the gap; one from elsewhere

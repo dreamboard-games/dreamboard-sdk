@@ -12,12 +12,34 @@ import "./tokens.css";
 /** The bound game's canonical interaction type. */
 export type CardAction = ReturnType<Card["getInteractions"]>[number];
 
+export interface CardActionInput {
+  readonly domainType: "cardTarget";
+  readonly selectionMode?: string;
+  getIsReady(): boolean;
+  getTargetProps(cardId: CardId): { readonly disabled?: boolean };
+  getSelectHandler(cardId: CardId): () => void;
+}
+
+function isCardActionInput(input: unknown): input is CardActionInput {
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "domainType" in input &&
+    input.domainType === "cardTarget"
+  );
+}
+
 /** Resolve an eligible card-target input, preferring one still awaiting a value. */
-export function getCardActionInput(route: CardAction, cardId: CardId) {
-  const inputs = route
-    .getInputs()
-    .filter((input) => input.domainType === "cardTarget")
-    .filter((input) => !input.getTargetProps(cardId).disabled);
+export function getCardActionInput(
+  route: CardAction,
+  cardId: CardId,
+): CardActionInput | undefined {
+  const inputs: CardActionInput[] = [];
+  for (const input of route.getInputs()) {
+    if (isCardActionInput(input) && !input.getTargetProps(cardId).disabled) {
+      inputs.push(input);
+    }
+  }
   return inputs.find((input) => !input.getIsReady()) ?? inputs[0];
 }
 
