@@ -437,7 +437,7 @@ export function DrawPile<K extends InteractionKey>(props: DrawPileProps<K>) {
         className={className}
       >
         {drawControl}
-        <PileRiffle zoneId={zoneId} hostId={hostId} />
+        <PileRiffle {...source} />
       </Pile>
       {open && (
         <Popover.Root

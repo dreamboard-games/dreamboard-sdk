@@ -20,6 +20,7 @@
     "scripts/**/*.ts",
     ".storybook/**/*.ts",
     "items/**/*.ts",
-    "components/**/*.tsx"
+    "components/**/*.tsx",
+    "typecheck/**/*.ts"
   ]
 }

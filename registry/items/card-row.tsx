@@ -34,6 +34,26 @@ export type CardRowProps = Omit<ComponentProps<"div">, "children"> & {
   renderCard(card: GameCard, arriving: boolean): ReactNode;
 };
 
+interface PositionDropTarget {
+  readonly kind: "position";
+  readonly interactionKey: string;
+  readonly cardInputKey?: string;
+  readonly value: {
+    readonly zoneId: string;
+    readonly hostId: string;
+    readonly index: number;
+  };
+}
+
+function asPositionTarget(target: unknown): PositionDropTarget | null {
+  return target &&
+    typeof target === "object" &&
+    "kind" in target &&
+    target.kind === "position"
+    ? (target as PositionDropTarget)
+    : null;
+}
+
 /**
  * An ordered row with position-aware drop previews. Cards overlap to fit its
  * width and keep their gestures however thin they get; Browse opens every
@@ -74,27 +94,27 @@ export function CardRow({
   const eligible = useGame(
     (game) =>
       !!reorder &&
-      game.drag
-        .getDropTargets()
-        .some(
-          (target) =>
-            target.kind === "position" &&
-            target.interactionKey === reorder.interaction &&
-            (!reorder.input || target.cardInputKey === reorder.input) &&
-            target.value.zoneId === zoneId &&
-            target.value.hostId === hostId,
-        ),
+      game.drag.getDropTargets().some((entry) => {
+        const position = asPositionTarget(entry);
+        return (
+          position !== null &&
+          position.interactionKey === reorder.interaction &&
+          (!reorder.input || position.cardInputKey === reorder.input) &&
+          position.value.zoneId === zoneId &&
+          position.value.hostId === hostId
+        );
+      }),
   );
-  const target = overlay?.target;
+  const positionTarget = asPositionTarget(overlay?.target);
   const gap =
     reorder &&
     !(overlay?.settling && overlay.landing) &&
-    target?.kind === "position" &&
-    target.interactionKey === reorder.interaction &&
-    (!reorder.input || target.cardInputKey === reorder.input) &&
-    target.value.zoneId === zoneId &&
-    target.value.hostId === hostId
-      ? target.value.index
+    positionTarget !== null &&
+    positionTarget.interactionKey === reorder.interaction &&
+    (!reorder.input || positionTarget.cardInputKey === reorder.input) &&
+    positionTarget.value.zoneId === zoneId &&
+    positionTarget.value.hostId === hostId
+      ? positionTarget.value.index
       : null;
   const from = cards.findIndex((card) => card.id === overlay?.cardId);
   const ghost = gap === null ? -1 : from >= 0 && gap > from ? gap - 1 : gap;
@@ -158,6 +178,10 @@ export function CardRow({
             0,
             Math.min(count - 1, Math.round((at - inset - width / 2) / step)),
           );
+          // A game's own binding types each position by its input's zones, which
+          // this row's zone may not prove; the drag feature admits only the
+          // points the interaction offers.
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- Needed when a game binding types its positions.
           return {
             ...reorder,
             position: {
@@ -165,7 +189,7 @@ export function CardRow({
               hostId,
               index: from >= 0 && nearest >= from ? nearest + 1 : nearest,
             },
-          };
+          } as PositionBinding;
         }
       : null,
   );
