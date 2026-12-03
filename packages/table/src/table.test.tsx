@@ -1,3 +1,4 @@
+import { zoneDropRoutes } from "./components/zone";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { TableSlot, TileTableSurface } from "./components/table-surface";
@@ -78,4 +79,35 @@ test("zone slots expose stable selectors independent of their display label", ()
   expect(html).toContain('data-host-id="table"');
   expect(html).toContain('data-display="pile"');
   expect(html).toContain('data-size="standard"');
+});
+
+test("a zone reorders its own cards and routes incoming cards to its move fallback", () => {
+  const zone = zones[1];
+  const fallbackDrop = {
+    interaction: "play.move",
+    params: { destination: "Keeps/A" },
+  };
+  const reorder = { interaction: "play.reorder" };
+  const props = { fallbackDrop, reorder };
+  const own = {
+    id: "ace",
+    zone: zone.id,
+    hostId: "A",
+    getInteractions: () => [],
+  };
+  const anotherZone = { ...own, zone: "hand" };
+  const anotherSeat = { ...own, hostId: "B" };
+  expect(zoneDropRoutes(zone, "A", [own], props)).toEqual({
+    binding: fallbackDrop,
+    positionReorder: reorder,
+  });
+  for (const cards of [[anotherZone], [anotherSeat], [own, anotherSeat]]) {
+    expect(zoneDropRoutes(zone, "A", cards, props)).toEqual({
+      binding: fallbackDrop,
+      positionReorder: undefined,
+    });
+  }
+  expect(
+    zoneDropRoutes(zone, "A", [anotherZone], { reorder }).positionReorder,
+  ).toBe(reorder);
 });

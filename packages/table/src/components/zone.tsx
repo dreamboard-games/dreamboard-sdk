@@ -52,35 +52,12 @@ export function TableZone({
   const owned = zone.scope === "shared" || mine;
   const total = explicitCount ?? count;
   const pile = zone.layout.display === "pile";
-  // Returning the collapsed pile's top card is cancellation, not a move.
-  const dragIds = game.drag.active?.cardIds;
-  const returningToPile =
-    pile &&
-    dragIds?.every((cardId) => {
-      const card = game.cards.find(cardId);
-      return card?.zone === zoneId && card.hostId === zoneHost;
-    });
-  // Prefer the zone action when it admits every dragged card.
-  const binding = returningToPile
-    ? null
-    : drop &&
-        (!fallbackDrop ||
-          dragIds?.every((cardId) => {
-            const card = game.cards.find(cardId);
-            const route = card
-              ?.getInteractions()
-              .find((route) => route.key === drop.interaction);
-            return (
-              route &&
-              (zone.scope === "shared" || card!.hostId === hostId) &&
-              getCardActionInput(route, cardId)
-            );
-          }))
-      ? drop
-      : fallbackDrop;
-  // Let the preset receive incoming cards instead of the nested position
-  // target. Within-zone reordering and plain cross-zone moves stay available.
-  const positionReorder = binding === drop && drop ? undefined : reorder;
+  const { binding, positionReorder } = zoneDropRoutes(
+    zone,
+    hostId,
+    game.drag.active?.cardIds.map((id) => game.cards.find(id)),
+    { drop, fallbackDrop, reorder },
+  );
   const shuffleAction = shuffle
     ? game.interactions.find(shuffle.interaction)
     : undefined;
@@ -314,6 +291,46 @@ export function TableZone({
       )}
     </DropArea>
   );
+}
+
+/** Select the outer zone route and the nested row or hand position route for this drag. */
+export function zoneDropRoutes(
+  zone: TableZoneProps["zone"],
+  hostId: string,
+  dragged:
+    | readonly (
+        Pick<GameCard, "id" | "zone" | "hostId" | "getInteractions"> | undefined
+      )[]
+    | undefined,
+  {
+    drop,
+    fallbackDrop,
+    reorder,
+  }: Pick<TableZoneProps, "drop" | "fallbackDrop" | "reorder">,
+) {
+  const sameSlot = dragged?.every(
+    (card) => card?.zone === zone.id && card.hostId === hostId,
+  );
+  // Returning a collapsed pile's top card cancels the drag.
+  if (sameSlot && zone.layout.display === "pile")
+    return { binding: null, positionReorder: undefined };
+  const binding =
+    drop &&
+    (!fallbackDrop ||
+      dragged?.every((card) => {
+        if (!card || (zone.scope === "perPlayer" && card.hostId !== hostId))
+          return false;
+        const route = card
+          .getInteractions()
+          .find((route) => route.key === drop.interaction);
+        return route && getCardActionInput(route, card.id);
+      }))
+      ? drop
+      : (fallbackDrop ?? null);
+  // A position collector may accept several zones. Give incoming cards to the
+  // outer zone action and let the nested hand or row reorder its own cards.
+  const positionReorder = dragged && binding && !sameSlot ? undefined : reorder;
+  return { binding, positionReorder };
 }
 
 /** Batch actions start from the table's selection, or from this card alone. */
