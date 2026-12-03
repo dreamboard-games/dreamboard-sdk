@@ -694,10 +694,12 @@ export function createGestureSession(game: GestureGame) {
     }
     return false;
   }
-  // Keyboard clicks (detail 0) and clicks from a new press are never swallowed.
+  // A non-tap can synthesize mouse events on the original card after a scrub
+  // opens another card's menu. Those events all belong to the finished press.
+  // Keyboard clicks and events from a subsequent physical press still pass.
   function swallow(event: globalThis.MouseEvent) {
     if (!swallowing || event.detail === 0) return;
-    swallowing = false;
+    if (event.type === "click") swallowing = false;
     event.stopPropagation();
     event.preventDefault();
   }
@@ -709,6 +711,8 @@ export function createGestureSession(game: GestureGame) {
     swallowing = true;
     if (guardingClicks) return;
     guardingClicks = true;
+    addEventListener("mousedown", swallow, true);
+    addEventListener("mouseup", swallow, true);
     addEventListener("click", swallow, true);
     addEventListener("pointerdown", newPress, true);
   }
@@ -1211,6 +1215,8 @@ export function createGestureSession(game: GestureGame) {
       rows.clear();
       controls.clear();
       if (!guardingClicks) return;
+      removeEventListener("mousedown", swallow, true);
+      removeEventListener("mouseup", swallow, true);
       removeEventListener("click", swallow, true);
       removeEventListener("pointerdown", newPress, true);
     },

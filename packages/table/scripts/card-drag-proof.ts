@@ -179,20 +179,26 @@ export async function proveCardDrag(page: Page, touch: boolean) {
   if (touch) {
     // A sideways finger slides along the hand instead of dragging. Lifting it
     // over a card opens that card's menu once, without selecting it.
-    for (const distance of [9, 12, 40]) {
+    for (const distance of [9, 12, "next card"] as const) {
       // Wait for the previous release or menu dismissal to return the card.
       await card.tap({ trial: true });
       const start = await center(card);
+      const endX =
+        distance === "next card"
+          ? (await center(cards.nth(1))).x
+          : start.x + distance;
       await pointer.down(start);
-      await pointer.move({ x: start.x + distance, y: start.y });
+      await pointer.move({ x: endX, y: start.y });
       await expect(active).toHaveText("null");
       await expect(card).not.toHaveAttribute("data-dragging", "true");
       await pointer.up();
-      // The card under the finger, which may already be the next one.
-      if (distance < 40)
-        await expect(
-          cards.and(page.locator('[aria-expanded="true"]')),
-        ).toHaveCount(1);
+      // Native compatibility mouse events target the initial card even when
+      // releasing the finger opened the neighboring card’s menu.
+      await expect(
+        cards.and(page.locator('[aria-expanded="true"]')),
+      ).toHaveCount(1);
+      if (distance === "next card")
+        await expect(cards.nth(1)).toHaveAttribute("aria-expanded", "true");
       await expect(drafts).toHaveText("{}");
       await page.keyboard.press("Escape");
       await expect(
