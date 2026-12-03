@@ -34,7 +34,8 @@
 }
 .db-free-play-selection {
   padding: 0.5rem;
-  background: var(--recess);
+  background-color: var(--table);
+  box-shadow: var(--recess);
   color: var(--table-foreground);
 }
 .db-free-play-selection button,
