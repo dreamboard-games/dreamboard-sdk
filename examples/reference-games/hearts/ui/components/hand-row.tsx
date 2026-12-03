@@ -5,13 +5,12 @@ import {
   useGameShortcuts,
   useShortcutTarget,
   type GamePlayer,
+  HandDrawer,
+  Actions,
+  type GameCard as HandCard,
 } from "../game";
-import { HandDrawer } from "./dreamboard/hand-drawer";
-import { PlayingCard } from "./dreamboard/playing-card";
-import { CardBack, type CardState } from "./dreamboard/card";
-import { Actions } from "./dreamboard/actions";
+import { PlayingCard, CardBack, type CardState } from "@dreamboard-games/table";
 
-import type { GameCard as HandCard } from "../game";
 // Module scope keeps the fanned cards memoized through a drag.
 const cardLabel = (card: HandCard) =>
   card.hidden ? "Face-down card" : (card.view.name ?? card.id);

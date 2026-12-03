@@ -1,5 +1,5 @@
 import type { Page, Locator } from "@playwright/test";
-/** Browser actions use the same public DOM attributes as installed registry items. */
+/** Browser actions use the same public DOM attributes as the table components. */
 export function gameDriver(page: Page) {
   function target(attributes: Record<string, string>): Locator {
     return page.locator(

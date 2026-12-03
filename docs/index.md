@@ -14,7 +14,7 @@
 
 ## Reference
 
-[Constructors](api/constructors.md) · [Objects](api/objects.md) · [Sources](api/sources.md) · [Features](api/features.md) · [Registry](registry/index.md) · [Hearts](examples/hearts.md) · [Hex](examples/hex.md)
+[Constructors](api/constructors.md) · [Objects](api/objects.md) · [Sources](api/sources.md) · [Features](api/features.md) · [Table components](table/index.md) · [Hearts](examples/hearts.md) · [Hex](examples/hex.md)
 
 The export map and shipped declarations are authoritative. API page export names
 are checked by `node scripts/docs/check-api.ts`. Historical design and spike files

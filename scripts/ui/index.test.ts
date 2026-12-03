@@ -9,7 +9,7 @@ import type {
   RunningCommand,
 } from "../lib/process.ts";
 
-test("UI help describes real authored game and registry entry points", () => {
+test("UI help describes real authored game and table entry points", () => {
   assert.match(uiHelp(), /dev --game/);
   assert.match(uiHelp(), /at=<checkpoint>/);
   assert.doesNotMatch(uiHelp(), /workbench|snapshots|tape/);
@@ -29,16 +29,17 @@ test("obsolete selectors and unknown commands fail before launching anything", a
     );
   }
 });
-test("focused browser verification builds the SDK and executes the selected real game", async () => {
+test("focused browser verification builds the SDK and table and executes the selected real game", async () => {
   const calls: string[] = [];
   const run: AsyncCommandRunner = async (_command, args, options) => {
     calls.push(`${options?.cwd?.split("/").at(-1)}:${args.join(" ")}`);
     return "";
   };
   await runUi(["test", "--game", "hearts"], run);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.ok(calls[0].endsWith(":--dir packages/sdk build"));
-  assert.equal(calls[1], "hearts:run test:browser");
+  assert.ok(calls[1].endsWith(":--dir packages/table build"));
+  assert.equal(calls[2], "hearts:run test:browser");
 });
 
 function liveCommands() {
@@ -89,14 +90,21 @@ test("initial SDK build failure does not start live children", async () => {
   assert.equal(live.children.length, 0);
 });
 
-test("storybook starts SDK watch and server after initial build, then stops server on watch failure", async () => {
+test("storybook starts both package watchers and the server after initial build, then stops server on watch failure", async () => {
   const live = liveCommands();
   const operation = runUi(["storybook"], live.run, live.start, live.signals);
   await new Promise(setImmediate);
-  assert.deepEqual(live.calls, ["build:--dir packages/sdk build"]);
+  assert.deepEqual(live.calls, [
+    "build:--dir packages/sdk build",
+    "build:--dir packages/table build",
+  ]);
   assert.deepEqual(
     live.children.map(({ args }) => args.join(" ")),
-    ["--dir packages/sdk exec tsup --watch", "--dir registry storybook"],
+    [
+      "--dir packages/sdk exec tsup --watch",
+      "--dir packages/table exec tsup --watch --onSuccess node scripts/build-css.ts",
+      "--dir packages/table storybook",
+    ],
   );
   live.children[0].reject(new CommandError("watch failed"));
   await assert.rejects(operation, /watch failed/);
@@ -109,12 +117,12 @@ test("live server exit stops the SDK watcher and reports the unexpected exit", a
   const live = liveCommands();
   const operation = runUi(["storybook"], live.run, live.start, live.signals);
   await new Promise(setImmediate);
-  live.children[1].resolve();
+  live.children[2].resolve();
   await assert.rejects(operation, /exited unexpectedly/);
   assert.deepEqual(live.children[0].stopped, ["SIGTERM"]);
 });
 
-test("SIGINT reaches both live children and removes signal listeners", async () => {
+test("SIGINT reaches all live children and removes signal listeners", async () => {
   const live = liveCommands();
   const operation = runUi(["storybook"], live.run, live.start, live.signals);
   await new Promise(setImmediate);
@@ -122,7 +130,7 @@ test("SIGINT reaches both live children and removes signal listeners", async () 
   await operation;
   assert.deepEqual(
     live.children.map(({ stopped }) => stopped),
-    [["SIGINT"], ["SIGINT"]],
+    [["SIGINT"], ["SIGINT"], ["SIGINT"]],
   );
   assert.equal(live.signals.listenerCount("SIGINT"), 0);
   assert.equal(live.signals.listenerCount("SIGTERM"), 0);

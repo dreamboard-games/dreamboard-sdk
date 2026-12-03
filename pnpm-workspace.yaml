@@ -1,5 +1,4 @@
 packages:
-  - "registry"
   - "packages/*"
   - "templates/game"
   - "examples/reference-games/hearts"
@@ -27,7 +26,6 @@ catalog:
   "prettier": 3.9.9
   react: 19.3.0
   react-dom: 19.3.0
-  "shadcn": 4.21.0
   "storybook": 10.6.0
   tailwindcss: 4.3.3
   tsup: 8.5.1

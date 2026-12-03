@@ -8,9 +8,8 @@ import production from "../test/scenarios/production.scenario";
 import discard from "../test/scenarios/discard-barrier.scenario";
 import trade from "../test/scenarios/bilateral-trade.scenario";
 import complete from "../test/scenarios/complete-game.scenario";
-import { ScenarioControls } from "./components/dreamboard/scenario-controls";
-import { Inspector } from "./components/dreamboard/inspector";
-import { useGame } from "./game";
+import { ScenarioControls } from "@dreamboard-games/table";
+import { Inspector, useGame } from "./game";
 import { GameShell } from "./shell";
 import "./style.css";
 

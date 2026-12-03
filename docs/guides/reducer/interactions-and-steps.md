@@ -61,4 +61,4 @@ reorder: play.interaction({
 
 A dragged card offers a `position` drop target for each insertion point. A drop
 there submits the card and the point together, whatever the commit mode. The
-registry `Hand` takes such an interaction as `reorder`.
+table framework’s `Hand` takes such an interaction as `reorder`.

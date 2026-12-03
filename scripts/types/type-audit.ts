@@ -55,7 +55,6 @@ export async function auditTypes(): Promise<void> {
   const { readFile } = await import("node:fs/promises");
   const roots = [
     "packages/sdk",
-    "registry",
     "packages/table",
     "examples/reference-games",
     "templates/game",

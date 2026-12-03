@@ -6,6 +6,5 @@ scenario entry and browser tests. `ui/game.ts` binds the typed hook; `ui/index.t
 is hosted, while `ui/dev.tsx` imports executable local tooling. The root lockfile
 owns dependencies; `reference-game.json` records teaching and rights metadata.
 
-Run `pnpm reference [game-id]` to verify isolated game copies against one SDK
-artifact. `pnpm ui dev --game <id>` opens the local scenario UI; `pnpm ui test`
-proves registry installation and both games in desktop/touch browsers.
+Run `pnpm reference [game-id]` to verify isolated game copies against the packed SDK and table artifacts. `pnpm ui dev --game <id>` opens the local scenario UI; `pnpm ui test`
+exercises table stories and both games in desktop/touch browsers.

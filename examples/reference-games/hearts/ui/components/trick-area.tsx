@@ -1,4 +1,4 @@
-import { PlayingCard } from "../components/dreamboard/playing-card";
+import { PlayingCard } from "@dreamboard-games/table";
 import type { PlayingCardView } from "./cards";
 
 export function TrickArea({ trick }: { trick: readonly PlayingCardView[] }) {

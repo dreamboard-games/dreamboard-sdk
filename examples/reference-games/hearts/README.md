@@ -48,7 +48,7 @@ pnpm test:browser
 
 `ui/index.tsx` mounts the selected-seat iframe source. Its game import is type-only;
 reducer execution and scenario replay belong to `ui/dev.tsx` and its local source.
-Registry components are installed as editable code under `ui/components/dreamboard`.
+The UI uses `createTable<typeof game>()` with the hand’s suit and rank sort orders.
 
 Run `pnpm dev`, then open `/?scenario=complete&at=opening&as=player-1`.
 Other complete-game checkpoints include `sealed-pass`, `first-trick`, `mid-hand`,

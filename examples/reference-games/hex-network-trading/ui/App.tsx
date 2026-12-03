@@ -1,8 +1,5 @@
-import { useGame, type GameView } from "./game";
-import { Resources } from "./components/dreamboard/resources";
-import { Seat } from "./components/dreamboard/seat";
-import { Standings } from "./components/dreamboard/standings";
-import { BoardTargets } from "./components/dreamboard/board-targets";
+import { useGame, type GameView, BoardTargets } from "./game";
+import { Resources, Seat, Standings } from "@dreamboard-games/table";
 import { StormtrailInteractionRoutes } from "./interaction-routes";
 import "./style.css";
 

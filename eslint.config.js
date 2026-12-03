@@ -35,7 +35,10 @@ const typedRules = {
 const owners = [
   ["packages/sdk/**/*.{ts,tsx}", "packages/sdk/tsconfig.eslint.json"],
   ["packages/table/src/**/*.{ts,tsx}", "packages/table/tsconfig.json"],
-  ["registry/**/*.{ts,tsx}", "registry/tsconfig.json"],
+  [
+    "packages/table/{stories,scripts,.storybook,test/scenarios}/**/*.{ts,tsx}",
+    "packages/table/tsconfig.storybook.json",
+  ],
   [
     "examples/reference-games/hearts/**/*.{ts,tsx}",
     "examples/reference-games/hearts/tsconfig.eslint.json",

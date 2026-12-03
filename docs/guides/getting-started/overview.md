@@ -11,4 +11,4 @@ export const game = createGameInstance<typeof definition>()({
 A hosted instance needs a game type and a selected-seat source, not executable game
 code. Reducers define authoritative rules; the headless instance turns canonical
 frames into immutable objects, local drafts and native event handlers. React is an
-optional selector adapter. Registry components are editable application source.
+optional selector adapter. The optional table framework provides React components and compiled styles.

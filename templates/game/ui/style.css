@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@dreamboard-games/table/styles.css";
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

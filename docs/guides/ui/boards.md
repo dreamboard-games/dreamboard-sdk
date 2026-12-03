@@ -17,7 +17,7 @@ Boards exist only with boardFeature enabled. Layout and hit testing use the
 current seat's projected topology from the flat `frame.view.boards` map. There is
 no separate static-board cache to merge into it. Board controls route through
 current canonical inputs, preserving runtime board identity. All boards expose
-semantic `spaces`; hex and square boards also have layout support. The registry
+semantic `spaces`; hex and square boards also have layout support. The table framework
 owns SVG rendering, touch areas and converting browser pixels into layout coordinates.
 
 Tiled cells use opaque `SeatSpaceRef` IDs and name their visible tile through
@@ -95,7 +95,7 @@ bounds. They have no visible space IDs and do not create cells, edges, vertices,
 hit-test targets or drop controls. Their layout data has no selection methods;
 use the dedicated tile input for inventory selection.
 
-The registry `BoardTargets` accepts `renderTile` and `tileProps` beneath the
+The table framework’s `BoardTargets` accepts `renderTile` and `tileProps` beneath the
 space layer. Both are optional. Use `targetLabel` for game-specific accessible
 space, edge and vertex names; defaults use public space names and element
 ordinals. Opaque reference strings are never the default spoken label.
