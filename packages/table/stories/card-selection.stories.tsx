@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { createTable } from "@dreamboard-games/table";
+import {
+  freePlayStateSchema,
+  initialFreePlayState,
+  freePlayTools,
+  FreePlaySelectionBar,
+} from "@dreamboard-games/table/free-play";
+import "@dreamboard-games/table/free-play.css";
 import { cardSelectionFeature, dragFeature } from "@dreamboard-games/sdk";
 import {
   createGameHook,
@@ -11,42 +19,45 @@ import {
   many,
 } from "@dreamboard-games/sdk/reducer";
 import { localSource } from "@dreamboard-games/sdk/testing";
+const manifest = compileManifest({
+  players: { minPlayers: 1, maxPlayers: 1 },
+  cardSets: [
+    {
+      id: "cards",
+      name: "Cards",
+      cardSchema: z.object({}),
+      cards: ["red", "blue", "green"].map((id) => ({
+        id,
+        cardType: "card",
+        name: id,
+        count: 1,
+        properties: {},
+      })),
+      defaultHome: { type: "zone", zoneId: "table" },
+    },
+  ],
+  zones: [
+    { id: "table", name: "Table", scope: "shared", visibility: "public" },
+    { id: "discard", name: "Discard", scope: "shared", visibility: "public" },
+  ],
+});
 const model = createGame({
-  manifest: compileManifest({
-    players: { minPlayers: 1, maxPlayers: 1 },
-    cardSets: [
-      {
-        id: "cards",
-        name: "Cards",
-        cardSchema: z.object({}),
-        cards: ["red", "blue", "green"].map((id) => ({
-          id,
-          cardType: "card",
-          name: id,
-          count: 1,
-          properties: {},
-        })),
-        defaultHome: { type: "zone", zoneId: "table" },
-      },
-    ],
-    zones: [
-      { id: "table", name: "Table", scope: "shared", visibility: "public" },
-      { id: "discard", name: "Discard", scope: "shared", visibility: "public" },
-    ],
-  }),
+  manifest,
   phases: { play: z.object({}) },
   state: {
     public: z.object({ moves: z.number() }),
     private: z.object({}),
-    hidden: z.object({}),
+    hidden: freePlayStateSchema(manifest),
   },
 });
 const play = model.phase("play");
+const manual = freePlayTools(play);
+const manualZones = { zones: ["table", "discard"] as const };
 const game = model.assemble({
   initial: {
     public: () => ({ moves: 0 }),
     private: () => ({}),
-    hidden: () => ({}),
+    hidden: () => initialFreePlayState(),
   },
   phases: {
     play: play.define({
@@ -56,7 +67,12 @@ const game = model.assemble({
         tx.setActivePlayers(q.player.order());
       },
       interactions: {
-        move: play.interaction({
+        move: manual.move(manualZones),
+        flip: manual.flip(manualZones),
+        exhaust: manual.exhaust(manualZones),
+        addDamage: manual.addDamage(manualZones),
+        removeDamage: manual.removeDamage(manualZones),
+        groupDrop: play.interaction({
           inputs: {
             cards: many(play.inputs.card({ from: ["table"] }), {
               min: 1,
@@ -98,7 +114,9 @@ const { GameProvider, useGame, useCardGesture, useDropArea, useDragOverlay } =
   });
 function Card({ id }: { id: string }) {
   const game = useGame();
-  const gesture = useCardGesture(id, { drag: { interaction: "play.move" } });
+  const gesture = useCardGesture(id, {
+    drag: { interaction: "play.groupDrop" },
+  });
   return (
     <button
       {...gesture.props}
@@ -132,7 +150,7 @@ function Table() {
       ),
   });
   const area = useDropArea({
-    interaction: "play.move",
+    interaction: "play.groupDrop",
     params: { destination: "discard" },
   });
   const overlay = useDragOverlay();
@@ -199,7 +217,8 @@ function Table() {
   );
 }
 const createSource = () => localSource(game, { players: 1, seed: 3 });
-function Example() {
+const table = createTable<typeof game>();
+function Example({ toolbar = false }: { toolbar?: boolean }) {
   const [source, setSource] = useState<Awaited<
     ReturnType<typeof createSource>
   > | null>(null);
@@ -213,6 +232,17 @@ function Example() {
       cancelled = true;
     };
   }, []);
+  if (toolbar && source)
+    return (
+      <table.GameProvider source={source}>
+        <table.GameTable
+          renderZone={(zone, hostId) => (
+            <table.TableZone zone={zone} hostId={hostId} selectable />
+          )}
+          footer={<FreePlaySelectionBar />}
+        />
+      </table.GameProvider>
+    );
   return source ? (
     <GameProvider source={source}>
       <Table />
@@ -223,3 +253,7 @@ function Example() {
 }
 export default { title: "Card selection", component: Example };
 export const MarqueeAndGroupDrop = {};
+export const SelectionToolbar = {
+  args: { toolbar: true },
+  parameters: { layout: "fullscreen" },
+};
