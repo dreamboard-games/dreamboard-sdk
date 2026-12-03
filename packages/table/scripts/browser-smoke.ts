@@ -1,3 +1,4 @@
+import { proveStandaloneSurface } from "./standalone-surface-proof.ts";
 import { proveZoneActions } from "./zone-actions-proof.ts";
 import { proveCardSelection } from "./card-selection-proof.ts";
 import { provePrivateTiles } from "./private-tiles-proof.ts";
@@ -73,6 +74,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   browser = await chromium.launch(process.env.CI ? {} : { channel: "chrome" });
+  await proveStandaloneSurface(browser);
   const errors: string[] = [];
   const index = (await (await fetch(`${base}/index.json`)).json()) as {
     entries: Record<string, { id: string; type: string }>;
