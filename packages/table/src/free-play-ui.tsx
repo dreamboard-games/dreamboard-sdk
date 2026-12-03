@@ -5,7 +5,12 @@ import { Seat } from "./components/seat";
 import { Card, CardBack, type CardState } from "./components/card";
 import { ImageCard } from "./components/image-card";
 import { useGame } from "./runtime";
-import { freePlaySlotId, type FreePlayView } from "./free-play-state";
+import type { ZoneLayout } from "./types";
+import {
+  freePlaySlotId,
+  type FreePlayMove,
+  type FreePlayView,
+} from "./free-play-state";
 
 type ZoneActions = { move?: string; reorder?: string; shuffle?: string };
 type WhenBound<A, K extends PropertyKey, Props> = K extends keyof A
@@ -117,16 +122,46 @@ export function FreePlayCardFace({
   );
 }
 
+const moveText: Record<FreePlayMove["kind"], string> = {
+  draw: "drew a card",
+  playCard: "played a card",
+  move: "moved cards",
+  reorder: "reordered cards",
+  flip: "flipped cards",
+  shuffle: "shuffled a zone",
+  exhaust: "changed exhaustion",
+  addDamage: "added damage",
+  removeDamage: "removed damage",
+  increaseCounter: "increased a counter",
+  decreaseCounter: "decreased a counter",
+};
+
+/** A live-region announcement for the latest move visible to this seat. */
+export function describeFreePlayMove(
+  view: Pick<FreePlayView, "moves"> | null,
+  players: readonly { id: string; name: string }[],
+): string | undefined {
+  const latest = Object.entries(view?.moves ?? {}).sort(
+    (a, b) => b[1].number - a[1].number,
+  )[0];
+  if (!latest) return;
+  const actor = players.find((player) => player.id === latest[0]);
+  if (actor) return actor.name + " " + moveText[latest[1].kind];
+}
+
 export function FreePlaySeat({
   player,
   view,
-  handZones = [],
+  handZones,
+  layout,
   increaseCounter = "increaseCounter",
   decreaseCounter = "decreaseCounter",
 }: {
   player: { id: string; name: string; index: number };
   view: FreePlayView | null;
+  /** Overrides the hands identified by layout. */
   handZones?: readonly string[];
+  layout?: Readonly<Partial<Record<string, ZoneLayout>>>;
   increaseCounter?: string;
   decreaseCounter?: string;
 }) {
@@ -134,7 +169,10 @@ export function FreePlaySeat({
   const you = game.me?.id === player.id;
   const slots =
     view?.slots.filter(
-      (slot) => slot.hostId === player.id && handZones.includes(slot.zoneId),
+      (slot) =>
+        slot.hostId === player.id &&
+        (handZones?.includes(slot.zoneId) ??
+          layout?.[slot.zoneId]?.display === "hand"),
     ) ?? [];
   const cards = slots.reduce((count, slot) => count + slot.count, 0);
   const increase = game.interactions.find(
@@ -152,6 +190,7 @@ export function FreePlaySeat({
       return (
         <span key={counter.id} className="db-free-play-counter">
           <span>
+            {counter.icon && <span aria-hidden="true">{counter.icon} </span>}
             {counter.name} {balances[counter.id]}
           </span>
           {minus && (

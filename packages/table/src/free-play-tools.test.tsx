@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createTable, type TableZoneProps } from "./index";
 import {
+  describeFreePlayMove,
   FreePlayCardFace,
   FreePlaySeat,
   FreePlaySelectionBar,
@@ -59,7 +60,7 @@ const contract = compileManifest({
     },
   ],
   resources: [
-    { id: "score", name: "Score" },
+    { id: "score", name: "Score", icon: "★" },
     { id: "secret", name: "Secret", visibility: "owner" },
   ],
   cardSets: [
@@ -391,6 +392,14 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
           handZones={["hand"]}
           increaseCounter="increase"
         />
+        <FreePlaySeat
+          player={game.players.getAll()[1]}
+          view={game.view}
+          layout={{ hand: { display: "hand" }, reserve: { display: "row" } }}
+        />
+        <p role="status">
+          {describeFreePlayMove(game.view, game.players.getAll())}
+        </p>
         <button onClick={() => game.cardSelection.toggle(card.id)}>
           Select card
         </button>
@@ -407,6 +416,16 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
         </GameProvider>,
       ),
     );
+    expect(host.querySelector(".db-seat-cards")?.textContent).toBe("1 card");
+    expect(
+      host
+        .querySelector(".db-free-play-counter [aria-hidden]")
+        ?.textContent?.trim(),
+    ).toBe("★");
+    expect(
+      host.querySelector('button[aria-label="Increase Score"]'),
+    ).not.toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("");
     const select = Array.from(host.querySelectorAll("button")).find(
       (b) => b.textContent === "Select card",
     )!;
@@ -417,6 +436,9 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
     )!;
     await act(async () => damage.click());
     expect(host.textContent).toContain("1 damage");
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+      "player-1 added damage",
+    );
     expect(host.textContent).toContain("Secret 3");
     const bindings = freePlayZoneProps({ id: "hand" }, "player-1", {
       reorder: "playing.order",

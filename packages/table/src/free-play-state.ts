@@ -102,10 +102,14 @@ export function freePlayView({
   const ownerResources = manifest.literals.ownerResourceIds ?? [];
   const visibleCounter = (id: string, host: string | undefined) =>
     host === playerId || !ownerResources.includes(id);
-  const counters = manifest.literals.resourceIds.map((id) => ({
-    id,
-    name: manifest.literals.resourcePresentationById?.[id]?.label ?? id,
-  }));
+  const counters = manifest.literals.resourceIds.map((id) => {
+    const presentation = manifest.literals.resourcePresentationById?.[id];
+    return {
+      id,
+      name: presentation?.label ?? id,
+      ...(presentation?.icon && { icon: presentation.icon }),
+    };
+  });
   const balances = Object.fromEntries(
     table.playerOrder.map((id) => [
       id,
