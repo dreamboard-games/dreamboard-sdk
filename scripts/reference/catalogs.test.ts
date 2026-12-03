@@ -149,6 +149,7 @@ test("standalone starter needs no dependency conversion or repository parent", a
       dependencies: {
         ...authored.dependencies,
         "@dreamboard-games/sdk": "file:/tmp/candidate.tgz",
+        "@dreamboard-games/table": "file:/tmp/table.tgz",
       },
     });
     assert.equal(

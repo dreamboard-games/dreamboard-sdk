@@ -1,6 +1,5 @@
 import type { ComponentProps } from "react";
-import { useGame } from "./game";
-import { InteractionForm } from "./components/dreamboard/interaction-form";
+import { useGame, InteractionForm } from "./game";
 
 export function Form(props: ComponentProps<typeof InteractionForm>) {
   const board = useGame((game) => game.boards.find("frontier"));

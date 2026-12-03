@@ -45,7 +45,7 @@ function Hand({ width }: { width: number }) {
 ```
 
 The SDK computes positions and origins; the game decides how cards look and
-animate, with Motion or anything else. The registry's [hand](../../registry/hand.md)
+animate, with Motion or anything else. The table framework’s [hand](../../table/hand.md)
 puts them together with Motion: a fanned hand whose cards keep one `layoutId`
 between places and arrive from their origin.
 
@@ -61,7 +61,7 @@ a lifted card.
 - Cards sit `step` apart along the arc (60% of the card width) and tighten
   continuously, so the fan always fits `width`. The layout's `step` is the
   spacing it settled on, about how much of each covered card shows. The hand
-  decides when that is too thin to aim at; the registry's hand opens every card
+  decides when that is too thin to aim at; the table framework’s hand opens every card
   in a sheet below 16 px.
 - There are no breakpoints: a card moves at most as far as the width changes.
 - `angle: 0` lays a straight row; with `step` larger than the card it leaves
@@ -160,8 +160,7 @@ A shuffle has no identity history either, so the reducer records it instead:
 `tx.shuffle` marks the zone for the operation that produced the frame.
 `zone.getShuffle()`, from the same feature, returns `{ version }` for that
 frame and `null` otherwise, with the same first-frame and seat rules. Every seat
-that sees the zone gets it, never the new order. The registry's `PileRiffle`
-riffles a `Pile` from it, and `DrawPile` includes one.
+that sees the zone gets it, never the new order. The table’s `DrawPile` uses this signal to riffle its stack.
 
 Read the origin when a card mounts and animate from the origin's element, such
 as the zone with that id or the player's seat:
@@ -170,9 +169,4 @@ as the zone with that id or the player's seat:
 const origin = useGame((game) => game.cards.get(cardId).getOrigin());
 ```
 
-The registry's `cardEntry`, in `card-motion`, resolves that element for `Hand`
-and for any other place a card lands. It prefers the drag copy the card was
-released from (marked `data-drag-card`), then the card's own control in the zone
-it left, and only then that zone or seat. Draw the flight with `CardArrival`,
-which renders above the page, so a scrolling or clipped zone never hides the
-card on its way in; an origin wider than the card never enlarges it.
+When a card lands, the table framework looks for its released drag copy first, then the control in its former zone, then the source zone or seat. It draws the flight in a portal so a clipped or scrolling zone keeps the moving card visible.

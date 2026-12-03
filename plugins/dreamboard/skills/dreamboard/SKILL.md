@@ -295,10 +295,10 @@ GitHub workflows, force-push or bypass branch protection.
 
 Implement the change in the game's rules, boards and interface as needed. Build
 the agreed design, not just the inherited template. Use the SDK guides and
-component registry at
+table framework guide at
 https://github.com/dreamboard-games/dreamboard-sdk/tree/main/docs: reducer
-manifests, boards, phases and interactions for rules; `board-targets`,
-`square-grid`, `tokens`, `dice` and `resources` for the table; and the UI styling
+manifests, boards, phases and interactions for rules; `BoardTargets`,
+`SquareGrid`, CSS theme tokens, `Dice` and `Resources` for the table; and the UI styling
 guide for the look. The `hex-network-trading` and `hearts` reference games show
 complete boards and phases. Start with the smallest playable slice of the
 signature mechanic. Keep automated

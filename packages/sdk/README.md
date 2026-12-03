@@ -1,6 +1,6 @@
 # @dreamboard-games/sdk
 
-[Guides and API reference](../../docs/index.md) · [Registry](../../registry/README.md) · [Examples](../../examples/reference-games/README.md)
+[Guides and API reference](../../docs/index.md) · [Table framework](../table/README.md) · [Examples](../../examples/reference-games/README.md)
 
 The public TypeScript SDK for authoring, testing, and rendering Dreamboard
 games. Install this package rather than any of the repository's unpublished
@@ -17,7 +17,7 @@ The package declarations and export map are the API authority. There are four en
 - `@dreamboard-games/sdk/reducer`: game authoring, manifest compilation, execution and trusted worker admission.
 - `@dreamboard-games/sdk/testing`: browser-safe local/scenario sources, replay, inspection and bounded exploration.
 
-UI components are source-owned registry items installed into your application.
+The versioned `@dreamboard-games/table` package supplies React table components and styles.
 The SDK contains no styled components or stylesheet.
 
 ## Game authoring

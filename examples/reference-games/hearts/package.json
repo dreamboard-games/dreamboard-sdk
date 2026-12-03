@@ -10,13 +10,9 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@base-ui/react": "^1.8.0",
     "@dreamboard-games/sdk": "workspace:*",
+    "@dreamboard-games/table": "workspace:*",
     "@tanstack/react-store": "catalog:",
-    "class-variance-authority": "^0.7.1",
-    "cn": "^0.4.0",
-    "lucide-react": "^1.48.0",
-    "motion": "13.5.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "zod": "catalog:"

@@ -1,7 +1,7 @@
 # Dreamboard SDK
 
 A TypeScript reducer SDK, framework-free gameplay instance, optional React adapter,
-and source-copy component registry. The repository includes complete Hearts and
+and a versioned React table framework. The repository includes complete Hearts and
 Hex Network Trading examples.
 
 Start with the [documentation](docs/index.md), [package API](packages/sdk/README.md),
@@ -20,16 +20,8 @@ pnpm ui dev --game hearts
 ```
 
 Use Node24+ and pnpm10.4.1. `pnpm check` is the browser-free gate;
-`pnpm ui test` runs registry installation, Storybook and both real desktop/touch
-browser suites. `pnpm reference [game-id]` tests isolated copies against one packed
-SDK. `pnpm release:verify` verifies an immutable release candidate.
+`pnpm ui test` runs Storybook and both real desktop/touch
+browser suites. `pnpm reference [game-id]` tests isolated copies against the packed
+SDK and table packages. `pnpm release:verify` verifies an immutable release candidate.
 
-Only `@dreamboard-games/sdk`, `/react`, `/reducer`, `/testing` and package metadata
-are public entrypoints. Hosted UIs import their game definition **as a type**;
-executable reducers belong in the server or local testing entry.
-
-The [registry](registry/README.md) installs editable UI source into the application,
-using Tailwind CSS v4 and shadcn Base UI primitives. The starter includes the
-Tailwind pipeline for local builds and authored CSS for the Dreamboard compiler.
-It is not a styled SDK package. Registry hostname deployment is tracked separately
-from local build and installation proof. See [publishing](docs/alpha-publish.md).
+Hosted UIs import their game definition as a type and use `createTable<typeof game>()` to bind components to it. Reducers execute in the server or local testing entry. Install `@dreamboard-games/table` alongside the SDK and import its compiled stylesheet once. See the [table authoring guide](packages/table/README.md) and [publishing workflow](docs/alpha-publish.md).

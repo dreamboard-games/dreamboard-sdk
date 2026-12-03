@@ -29,7 +29,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir registry exec playwright install --with-deps chromium
+      - run: pnpm --dir packages/table exec playwright install --with-deps chromium
       - run: pnpm ui test
 
   ui-main-full-gate:
@@ -45,5 +45,5 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir registry exec playwright install --with-deps chromium
+      - run: pnpm --dir packages/table exec playwright install --with-deps chromium
       - run: pnpm ui test

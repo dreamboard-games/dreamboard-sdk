@@ -1,4 +1,7 @@
-import type { BoardTargetsProps } from "./components/dreamboard/board-targets";
+import type { ComponentProps } from "react";
+import type { BoardTargets } from "./game";
+
+type BoardTargetsProps = ComponentProps<typeof BoardTargets>;
 
 type PresentedSpace = Parameters<
   NonNullable<BoardTargetsProps["renderSpace"]>

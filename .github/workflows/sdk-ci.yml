@@ -38,14 +38,27 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pnpm install --frozen-lockfile
+      - name: Pack the packages from this revision
+        run: |
+          pnpm --filter '@dreamboard-games/table...' build
+          mkdir -p "$RUNNER_TEMP/packages"
+          pnpm --dir packages/sdk pack --pack-destination "$RUNNER_TEMP/packages"
+          pnpm --dir packages/table pack --pack-destination "$RUNNER_TEMP/packages"
       - name: Bootstrap exact source with Giget
         env:
           TEMPLATE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           TEMPLATE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npx giget@3.3.1 "gh:$TEMPLATE_REPOSITORY/templates/game#$TEMPLATE_REF" "$RUNNER_TEMP/dreamboard-game"
-      - name: Verify published-package starter
+      - name: Verify standalone starter against the candidate packages
         working-directory: ${{ runner.temp }}/dreamboard-game
         run: |
-          pnpm install
+          for package in sdk table; do
+            archives=("$RUNNER_TEMP"/packages/dreamboard-games-"$package"-*.tgz)
+            test "${#archives[@]}" -eq 1 && test -f "${archives[0]}"
+            npm pkg set "dependencies.@dreamboard-games/$package=file:${archives[0]}"
+          done
+          pnpm install --no-frozen-lockfile
           pnpm check
           pnpm build

@@ -26,7 +26,7 @@ test("the headless template submits through its production-shaped local source",
   try {
     expect(instance.view?.count).toBe(0);
     expect(
-      await instance.interactions.get("play.increment")!.submit(),
+      await instance.interactions.get("play.increment").submit(),
     ).toMatchObject({ accepted: true });
     expect(instance.view?.count).toBe(1);
   } finally {

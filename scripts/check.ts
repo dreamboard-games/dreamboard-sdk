@@ -28,7 +28,6 @@ export function lint(): void {
   for (const directory of [
     "packages/sdk",
     "packages/table",
-    "registry",
     "examples/reference-games",
     "templates/game",
     "scripts",
@@ -86,7 +85,6 @@ export async function runCoreCheck(
 ): Promise<void> {
   const includeReferenceGames = options.referenceGames !== false;
   format(false);
-  run("pnpm", ["--dir", "registry", "validate"], { cwd: rootDir });
   build();
   lint();
   await auditTypes();

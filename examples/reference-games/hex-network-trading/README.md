@@ -52,8 +52,7 @@ pnpm test:browser
 
 `ui/game.ts` binds the erased game type to the headless React instance, canonical
 board geometry and pan/zoom. The hosted entry `ui/index.tsx` owns an iframe source;
-it never imports executable reducer code. Registry source components are installed
-under `ui/components/dreamboard`, using `@game` for the typed hook binding.
+it never imports executable reducer code. The table framework supplies the typed board controls and HUD.
 
 Run `pnpm dev` for local play. Only `ui/dev.tsx` imports the game and scenario
 sources. Open, for example:

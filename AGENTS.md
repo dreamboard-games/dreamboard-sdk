@@ -1,7 +1,7 @@
 # Dreamboard SDK Agent Guide
 
 This repository owns the public `@dreamboard-games/sdk` package, the reference
-games, source-copy UI registry, Storybook, and scenario developer tooling. Keep operational rules
+games, versioned table framework, Storybook, and scenario developer tooling. Keep operational rules
 here; put durable design explanations in `docs/`.
 
 ## Environment and commands
@@ -34,8 +34,7 @@ new behavior genuinely belongs in this repository.
 
 ## Repository boundaries
 
-- `packages/sdk` is the only published package. The other root workspace
-  packages are unpublished implementation inputs.
+- `packages/sdk` and `packages/table` are published together.
 - The package declarations, export map, and authored package README define the
   public API. Do not generate a second API reference.
 - `scripts/` is Node 24 TypeScript. Prefer shared typed helpers and
@@ -44,8 +43,8 @@ new behavior genuinely belongs in this repository.
   package. Its `rule.md` defines gameplay and the root lockfile owns dependency resolution.
 - `reference-game.json` uses schema V5. It contains workspace, teaching,
   mechanics, UI-pattern, and rights metadata only.
-- UI orchestration lives under `scripts/ui/`. Registry Storybook and browser
-  proofs live under `registry/`; each reference game owns its real local scenario
+- UI orchestration lives under `scripts/ui/`. Table Storybook and browser
+  proofs live under `packages/table/`; each reference game owns its real local scenario
   development entry and Playwright suite.
 
 ## Generated output
@@ -70,18 +69,17 @@ pnpm reference
 ```
 
 The focused form verifies one game; the default verifies Hearts and Hex.
-Both forms pack the SDK once, install selected game copies against that
-tarball, typecheck, and run reducer and UI tests. Workspace development
+Both forms pack the SDK and table packages once, install selected game copies against those
+tarballs, typecheck, and run reducer and UI tests. Workspace development
 uses `workspace:*` dependencies and one root lockfile.
 
 ## UI workflow
 
-- Use `pnpm ui storybook` for source-registry components and real scenario stories.
+- Use `pnpm ui storybook` for table components and real scenario stories.
 - Use `pnpm ui dev --game <id>` for the authored local development entry.
   Its URL selects `scenario`, `at` checkpoint, and `as` player ID.
 - Use `pnpm ui test --game <id>` for one game's desktop/touch browser suite.
-- Use `pnpm ui test` for pure and bound registry installation proof, Storybook
-  browser checks, and both real game browser suites.
+- Use `pnpm ui test` for table Storybook browser checks, and both real game browser suites.
 
 Browser tests perform physical actions and assert authoritative frame changes,
 private-seat isolation, drafts, cancellation, restore, keyboard/touch access,
@@ -89,9 +87,9 @@ layout and Axe results directly. Screenshots and traces are failure artifacts.
 
 ## Release verification
 
-`pnpm release:verify` runs the shared core checks, creates one SDK tarball,
-smokes that artifact, and verifies the reference games against the
-same file. It writes the immutable candidate description to
+`pnpm release:verify` runs the shared core checks, creates the SDK and table tarballs,
+smokes those artifacts, and verifies the reference games against the
+same files. It writes the immutable candidate description to
 `build/release/candidate/candidate.json`.
 
 Browser UI verification remains a separate CI lane. Run `pnpm ui test` for both

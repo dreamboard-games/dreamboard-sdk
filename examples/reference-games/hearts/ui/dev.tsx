@@ -1,9 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { createDevelopmentSource } from "./development-source";
-import { useGame } from "./game";
+import { useGame, Inspector } from "./game";
 import { GameShell } from "./shell";
-import { ScenarioControls } from "./components/dreamboard/scenario-controls";
-import { Inspector } from "./components/dreamboard/inspector";
+import { ScenarioControls } from "@dreamboard-games/table";
 import "./style.css";
 
 const source = await createDevelopmentSource(

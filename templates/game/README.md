@@ -15,7 +15,7 @@ Open the URL printed by Vite. Click Add one to play the counter and refresh to
 start again. Open `/?scenario=increment&at=incremented` to begin at the authored
 scenario checkpoint. The local entry runs the reducer and UI in your browser.
 
-The template pins its published SDK version and
+The template pins its published SDK and table versions and
 owns its TypeScript settings. No dependency conversion or parent repository is
 needed. Keep the generated `pnpm-lock.yaml` in your project. Change `name` in
 `package.json` to name your game package.
@@ -47,26 +47,10 @@ publish a hosted Playtest.
 The starter stays here alongside its SDK contract tests. From the SDK checkout,
 run `pnpm --dir templates/game check` or `pnpm --dir templates/game dev` after
 installing dependencies. The template consumes the published SDK even in this
-checkout. `pnpm check` additionally tests an isolated starter against the packed
-candidate SDK, changing only its SDK dependency. CI bootstraps the exact commit
+checkout. `pnpm check` additionally tests an isolated starter against both packed
+candidate packages. CI bootstraps the exact commit
 with Giget and runs install, check, and build against the unchanged published pins.
 
-## Optional UI components
+## Table components
 
-Tailwind v4 is configured in Vite and imported by both UI entries. The application
-stylesheet owns the shadcn semantic theme and `@theme inline` mappings. The hosted
-compiler processes the same CSS through Tailwind/PostCSS; Vite configuration is
-only for local development.
-
-To install source registry items, initialize shadcn with Base UI (`base-nova`) and set
-`@dreamboard` to `https://registry.dreamboard.games/r/{name}.json` in
-`components.json` once that registry is deployed. The bound items import `@game`;
-this template maps it to `ui/game.tsx` in TypeScript and Vite. Export your binding's
-`useGame` there and enable each installed item's required features. For example,
-`board-targets` requires board, drag and pan/zoom features. For `hand` or
-`draw-pile`, export the SDK provider as `SDKGameProvider` and re-export
-`GameProvider` from the installed `components/dreamboard/game-provider` component.
-That provider includes card motion automatically; application code keeps its
-existing `GameProvider` wrapper. The
-[registry guide](https://github.com/dreamboard-games/dreamboard-sdk/blob/main/registry/README.md)
-describes local installation proof and deployment status.
+`ui/game.tsx` binds the table to the reducer definition with `createTable<typeof game>()`. Import `@dreamboard-games/table/styles.css` after Tailwind in `ui/style.css`. Start with `GameTable` for a card table. Customize its layout slots for a different arrangement or use individual controls on a bespoke screen. See the [table authoring guide](https://github.com/dreamboard-games/dreamboard-sdk/blob/main/packages/table/README.md).

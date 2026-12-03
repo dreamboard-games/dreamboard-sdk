@@ -71,7 +71,7 @@ straight vertical drags work as on any card.
 pointer, so transformed, rotated and SVG areas need no geometry. A binding is
 either a board `DropTarget` from `game.drag.getDropTargets()` or an interaction:
 
-- An interaction with a board input lands only on the board. The copied
+- An interaction with a board input lands only on the board. The table framework’s
   `BoardTargets` binds each space, edge and vertex to its target.
 - An interaction without a board input lands on an area bound to it, such as
   `{ interaction: "play.discard" }`. Dropping adds the card to the interaction's
@@ -99,7 +99,7 @@ Rectangular areas also catch a card the pointer has not reached, measured as
 far as their scrolling ancestors show them:
 
 - **Piles.** Mark the card-sized box a dropped card shows in with
-  `data-drop-landing="slot"`, as the registry's `Pile` does with its stack. A
+  `data-drop-landing="slot"`, as the table framework’s `Pile` does with its stack. A
   card whose centre comes near the slot snaps into it, sized to it, and stays
   until pulled well clear; between two piles it passes to the other only when
   clearly closer. A pointer over the pile's label also lands on it.
@@ -169,9 +169,9 @@ presentation `hidden` state. The card's own location, the snapshot, and
 `game.zones` remain authoritative.
 
 `useCardGesture().isPending` blocks another press on a submitted card. The
-registry's `Hand`, `CardControl`, and `DrawPile` consume these hooks by default;
+framework’s `Hand`, `CardControl`, and `DrawPile` consume these hooks by default;
 there is no per-card preview flag. Custom renderers use the same hooks and render
-a back when the presentation is hidden. The registry's `DropArea` accepts the
+a back when the presentation is hidden. The table framework’s `DropArea` accepts the
 same `zone`, `visibility`, and `index` metadata as props.
 
 The landing survives unrelated frames. A matching snapshot acknowledgment,
@@ -186,7 +186,5 @@ non-zone interaction continues to use its pointer overlay while settling;
 `!overlay.settling || !overlay.landing`; a registered pending zone already
 renders the landing itself.
 
-When installing these registry items, export `useZonePresentation` and
-`useCardPresentation` from the game's `createGameHook` binding alongside the
-existing gesture hooks. Draw flights remain face down until their authoritative
+The table binding includes `useZonePresentation` and `useCardPresentation`. Draw flights remain face down until their authoritative
 arrival and use the same registered hand geometry and reduced-motion policy.

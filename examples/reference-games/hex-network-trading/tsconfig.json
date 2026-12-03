@@ -4,11 +4,7 @@
     "jsx": "react-jsx",
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["node", "vite/client"],
-    "paths": {
-      "@/*": ["./ui/*"],
-      "@game": ["./ui/game.ts"]
-    }
+    "types": ["node", "vite/client"]
   },
   "include": [
     "manifest.ts",

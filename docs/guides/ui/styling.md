@@ -7,4 +7,4 @@ export function cardAttributes(card: Card<unknown, {}>) {
 }
 ```
 
-The SDK provides data and native props, not CSS. Compose card/target props onto semantic buttons; retain disabled and data-\* attributes. Install registry source for tokens, hand drawers, forms and board targets. Animation belongs to the app or copied registry code. Wheel zoom requires a non-passive native listener; SVG controls convert client coordinates through the screen CTM.
+Import `@dreamboard-games/table/styles.css` to style table components. Set theme tokens on `:root` so portalled previews and menus inherit the game theme. Target `[data-phase]`, `[data-zone-id]`, `[data-host-id]`, `[data-display]`, `[data-card-type]` and `[data-card-state]` for game-specific changes. Custom controls can compose the SDK’s native card and target props onto semantic buttons. See the [table styling guide](../../table/tokens.md).

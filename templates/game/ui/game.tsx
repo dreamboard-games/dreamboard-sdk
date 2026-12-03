@@ -1,14 +1,12 @@
 import type { InteractionKey } from "@dreamboard-games/sdk";
-import { createGameHook } from "@dreamboard-games/sdk/react";
+import { createTable } from "@dreamboard-games/table";
 import type game from "../app/game";
 
 export const coverage = { "play.increment": Counter } satisfies Record<
   InteractionKey<typeof game>,
   typeof Counter
 >;
-export const { GameProvider, useGame, Subscribe } = createGameHook<
-  typeof game
->()({});
+export const { GameProvider, useGame } = createTable<typeof game>();
 
 export function Counter() {
   const view = useGame((game) => game.view);

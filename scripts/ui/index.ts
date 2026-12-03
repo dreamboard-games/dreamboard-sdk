@@ -21,7 +21,7 @@ export function uiHelp(): string {
   pnpm ui test [--game <id>]
 
 Local game URLs accept ?scenario=<id>&at=<checkpoint>&as=<player-id>.
-Unfiltered tests run registry installation/Storybook proofs and both actual game browser suites.
+Unfiltered tests run the table Storybook proofs and both actual game browser suites.
 `;
 }
 export async function runUi(
@@ -63,9 +63,10 @@ export async function runUi(
       ? []
       : await discoverReferenceGames({ root: rootDir, gameId: game });
   await run("pnpm", ["--dir", "packages/sdk", "build"], { cwd: rootDir });
+  await run("pnpm", ["--dir", "packages/table", "build"], { cwd: rootDir });
   if (command === "storybook") {
     await runLiveUi(
-      { args: ["--dir", "registry", "storybook"], cwd: rootDir },
+      { args: ["--dir", "packages/table", "storybook"], cwd: rootDir },
       start,
       signals,
     );
@@ -80,14 +81,8 @@ export async function runUi(
     return;
   }
   if (!game) {
-    for (const script of [
-      "check",
-      "smoke",
-      "smoke:bound",
-      "storybook:build",
-      "browser:smoke",
-    ]) {
-      await run("pnpm", ["--dir", "registry", script], { cwd: rootDir });
+    for (const script of ["storybook:build", "browser:smoke"]) {
+      await run("pnpm", ["--dir", "packages/table", script], { cwd: rootDir });
     }
   }
   for (const game of games)
@@ -123,6 +118,21 @@ async function runLiveUi(
         cwd: rootDir,
       }),
     );
+    children.push(
+      start(
+        "pnpm",
+        [
+          "--dir",
+          "packages/table",
+          "exec",
+          "tsup",
+          "--watch",
+          "--onSuccess",
+          "node scripts/build-css.ts",
+        ],
+        { cwd: rootDir },
+      ),
+    );
     children.push(start("pnpm", server.args, { cwd: server.cwd }));
     const first = await Promise.race(
       children.map((child, index) =>
@@ -135,7 +145,7 @@ async function runLiveUi(
     if (interrupted) return;
     if ("error" in first) throw first.error;
     throw new CommandError(
-      `${first.index === 0 ? "SDK watcher" : "UI server"} exited unexpectedly.`,
+      `${["SDK watcher", "Table watcher", "UI server"][first.index]} exited unexpectedly.`,
     );
   } finally {
     signals.off("SIGINT", onSigint);

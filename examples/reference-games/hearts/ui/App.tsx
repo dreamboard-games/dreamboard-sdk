@@ -1,8 +1,7 @@
 import { useGame } from "./game";
 import { HandRow } from "./components/hand-row";
 import { TrickArea } from "./components/trick-area";
-import { Results } from "./components/dreamboard/results";
-import { Seat, type SeatNumber } from "./components/dreamboard/seat";
+import { Results, Seat, type SeatNumber } from "@dreamboard-games/table";
 
 export default function App() {
   const game = useGame();
