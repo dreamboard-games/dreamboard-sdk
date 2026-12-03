@@ -1,0 +1,456 @@
+import {
+  many,
+  type ContractWithPhases,
+  type PhaseAuthoring,
+  type PositionTarget,
+  type ReducerTransaction,
+  type ResourceIdOf,
+  type PhaseAction,
+  type PhaseCardInput,
+  type PhasePositionInput,
+  type ManyInputCollector,
+  type ChoiceInput,
+  type z,
+} from "@dreamboard-games/sdk/reducer";
+import {
+  slotList,
+  trackedState,
+  type FreePlayMove,
+  type PhysicalState,
+  type FreePlayState,
+} from "./free-play-state";
+
+type PhysicalTx = Pick<
+  ReducerTransaction<PhysicalState>,
+  | "state"
+  | "moveComponentToZone"
+  | "moveComponentToPosition"
+  | "shuffle"
+  | "flipCard"
+  | "patchHiddenState"
+  | "addResources"
+  | "spendResources"
+  | "deal"
+>;
+
+function track(
+  tx: PhysicalTx,
+  playerId: string,
+  move: Omit<FreePlayMove, "number">,
+  markers?: FreePlayState["markers"],
+) {
+  const state = trackedState(tx.state);
+  if (!state) return;
+  const number =
+    1 + Math.max(0, ...Object.values(state.moves).map((entry) => entry.number));
+  tx.patchHiddenState({
+    freePlay: {
+      markers: markers ?? state.markers,
+      moves: { ...state.moves, [playerId]: { ...move, number } },
+    },
+  });
+}
+
+type Phase<C extends ContractWithPhases> = PhaseAuthoring<C, z.ZodType<object>>;
+type ZoneOf<C extends ContractWithPhases> = Parameters<
+  Phase<C>["inputs"]["card"]
+>[0]["from"][number];
+type CounterOf<C extends ContractWithPhases> = ResourceIdOf<Phase<C>>;
+type Where<C extends ContractWithPhases> = Parameters<
+  Phase<C>["inputs"]["card"]
+>[0]["where"];
+type Group<
+  C extends ContractWithPhases,
+  Z extends readonly string[],
+> = ManyInputCollector<PhaseCardInput<C, Z>, { min: 1; distinct: true }>;
+type GroupAction<C extends ContractWithPhases, S extends z.ZodType<object>> = <
+  const Z extends readonly ZoneOf<C>[],
+>(options: {
+  zones: Z;
+}) => PhaseAction<C, S, { cardIds: Group<C, Z> }>;
+type CounterAction<
+  C extends ContractWithPhases,
+  S extends z.ZodType<object>,
+> = (options: {
+  counters: readonly CounterOf<C>[];
+}) => PhaseAction<
+  C,
+  S,
+  { counterId: ChoiceInput<CounterOf<C>>; playerId: ChoiceInput<string> }
+>;
+export interface FreePlayTools<
+  C extends ContractWithPhases,
+  S extends z.ZodType<object>,
+> {
+  playCard<const From extends ZoneOf<C>>(options: {
+    from: From;
+    to: ZoneOf<C>;
+    where?: Where<C>;
+  }): PhaseAction<C, S, { cardId: PhaseCardInput<C, readonly [From]> }>;
+  reorder<const Z extends ZoneOf<C>>(options: {
+    zone: Z;
+  }): PhaseAction<
+    C,
+    S,
+    {
+      cardId: PhaseCardInput<C, readonly [Z]>;
+      to: PhasePositionInput<C, readonly [Z]>;
+    }
+  >;
+  shuffle(options: {
+    zone: ZoneOf<C>;
+  }): PhaseAction<C, S, { slot: ChoiceInput<string> }>;
+  move<const Z extends readonly ZoneOf<C>[]>(options: {
+    zones: Z;
+    piles?: readonly Z[number][];
+  }): PhaseAction<
+    C,
+    S,
+    { cardIds: Group<C, Z>; destination: ChoiceInput<string> }
+  >;
+  draw(options: {
+    zones: readonly ZoneOf<C>[];
+  }): PhaseAction<
+    C,
+    S,
+    { source: ChoiceInput<string>; destination: ChoiceInput<string> }
+  >;
+  flip: GroupAction<C, S>;
+  exhaust: GroupAction<C, S>;
+  addDamage: GroupAction<C, S>;
+  removeDamage: GroupAction<C, S>;
+  increaseCounter: CounterAction<C, S>;
+  decreaseCounter: CounterAction<C, S>;
+}
+
+/** Each builder creates one interaction. The authored phase decides its key and whether to register it. */
+export function freePlayTools<
+  C extends ContractWithPhases,
+  S extends z.ZodType<object>,
+>(phase: PhaseAuthoring<C, S>): FreePlayTools<C, S> {
+  const { manifest } = phase;
+  type CardOptions = Parameters<typeof phase.inputs.card>[0];
+  type Zone = CardOptions["from"][number];
+  type Zones = { zones: readonly Zone[] };
+  type Resource = ResourceIdOf<typeof phase>;
+  const group = <const Z extends readonly Zone[]>(zones: Z) =>
+    many(phase.inputs.card({ from: zones }), { min: 1, distinct: true });
+  function actorSlot(zoneId: string, hostId: string, playerId: string) {
+    const definition = manifest.zoneDefinitions[zoneId];
+    return (
+      "scope" in definition &&
+      (definition.scope === "shared" || hostId === playerId)
+    );
+  }
+  const slots = (state: PhysicalState, zones: readonly Zone[]) =>
+    slotList(state.table, zones, manifest);
+  const choice = (zones: readonly Zone[], own: boolean, minimum = 0) =>
+    phase.inputs.form.choice({
+      choices: ({ state, playerId }) =>
+        slots(state, zones)
+          .filter(
+            (slot) =>
+              (!own || actorSlot(slot.zoneId, slot.hostId, playerId)) &&
+              slot.count >= minimum,
+          )
+          .map((slot) => ({ value: slot.id, label: slot.label })),
+      defaultValue: ({ choices }) => choices[0]?.value,
+    });
+  const slot = (state: PhysicalState, zones: readonly Zone[], id: string) =>
+    slots(state, zones).find((slot) => slot.id === id)!;
+  const own = (state: PhysicalState, zone: Zone, playerId: string) =>
+    slots(state, [zone]).find((slot) =>
+      actorSlot(slot.zoneId, slot.hostId, playerId),
+    );
+  const allowed = (state: PhysicalState, cardId: string, zoneId: string) => {
+    const sets = manifest.zoneDefinitions[zoneId].allowedCardSetIds;
+    return !sets.length || sets.includes(state.table.cards[cardId].cardSetId);
+  };
+  const markerAction = <const Z extends readonly Zone[]>(
+    kind: "exhaust" | "addDamage" | "removeDamage",
+    { zones }: { zones: Z },
+  ) =>
+    phase.interaction({
+      presentation: {
+        label: {
+          exhaust: "Exhaust / ready",
+          addDamage: "+1 damage",
+          removeDamage: "−1 damage",
+        }[kind],
+      },
+      inputs: { cardIds: group(zones) },
+      rules: [
+        {
+          id: "markers",
+          errorCode: "INVALID_PARAMS",
+          available: ({ state }) => Boolean(trackedState(state)),
+          validate: ({ state, input }) =>
+            Boolean(trackedState(state)) &&
+            (kind !== "removeDamage" ||
+              input.params.cardIds.every(
+                (id) => (trackedState(state)?.markers[id]?.damage ?? 0) > 0,
+              )),
+        },
+      ],
+      reduce({ tx, input }) {
+        const markers = { ...trackedState(tx.state)!.markers };
+        const exhausted = !input.params.cardIds.every(
+          (id) => markers[id]?.exhausted,
+        );
+        for (const id of input.params.cardIds) {
+          const current = markers[id] ?? { exhausted: false, damage: 0 };
+          markers[id] =
+            kind === "exhaust"
+              ? { ...current, exhausted }
+              : {
+                  ...current,
+                  damage: current.damage + (kind === "addDamage" ? 1 : -1),
+                };
+        }
+        track(tx, input.playerId, { kind }, markers);
+      },
+    });
+  function counterAction(
+    kind: "increaseCounter" | "decreaseCounter",
+    { counters }: { counters: readonly Resource[] },
+  ) {
+    const counterId: ChoiceInput<Resource> = phase.inputs.form.choice({
+      choices: counters.map((id) => ({
+        value: id,
+        label: manifest.literals.resourcePresentationById?.[id]?.label ?? id,
+      })),
+      defaultValue: ({ choices }) => choices[0]?.value,
+    });
+    const playerId: ChoiceInput<string> = phase.inputs.form.choice({
+      choices: ({ state }) =>
+        state.table.playerOrder.map((value, index) => ({
+          value,
+          label: "Player " + (index + 1),
+        })),
+      defaultValue: ({ playerId }) => playerId,
+    });
+    return phase.interaction({
+      presentation: {
+        label: kind === "increaseCounter" ? "+1 counter" : "−1 counter",
+      },
+      inputs: { counterId, playerId },
+      reduce({ tx, input }) {
+        const actions: PhysicalTx = tx;
+        const { counterId, playerId } = input.params;
+        if (
+          playerId !== input.playerId &&
+          manifest.literals.ownerResourceIds?.includes(counterId)
+        )
+          return tx.reject(
+            "INVALID_PARAMS",
+            "Only the owner can adjust this counter.",
+          );
+        if (
+          kind === "decreaseCounter" &&
+          Number(tx.state.table.resources[playerId][counterId] ?? 0) < 1
+        )
+          return tx.reject("INVALID_PARAMS", "This counter is already zero.");
+        const amount = { playerId, amounts: { [counterId]: 1 } };
+        if (kind === "increaseCounter") actions.addResources(amount);
+        else actions.spendResources(amount);
+        track(actions, input.playerId, {
+          kind,
+          counterId,
+          targetPlayerId: playerId,
+        });
+      },
+    });
+  }
+  return {
+    playCard({ from, to, where }) {
+      return phase.interaction({
+        presentation: { label: "Play card" },
+        inputs: {
+          cardId: phase.inputs.card({
+            from: [from],
+            where: [
+              {
+                id: "own-card",
+                errorCode: "INVALID_PARAMS",
+                test: ({ state, playerId, targetId }) => {
+                  const location = state.table.componentLocations[targetId];
+                  return (
+                    location.type === "InZone" &&
+                    actorSlot(location.zoneId, location.hostId, playerId) &&
+                    !!own(state, to, playerId) &&
+                    allowed(state, targetId, to)
+                  );
+                },
+              },
+              ...(where === undefined ? [] : "test" in where ? [where] : where),
+            ],
+          }),
+        },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          actions.moveComponentToZone({
+            componentId: input.params.cardId,
+            to: own(tx.state, to, input.playerId)!,
+            playedBy: input.playerId,
+          });
+          track(actions, input.playerId, {
+            kind: "playCard",
+            cardId: input.params.cardId,
+          });
+        },
+      });
+    },
+    reorder({ zone }) {
+      return phase.interaction({
+        presentation: { label: "Choose position" },
+        inputs: {
+          cardId: phase.inputs.card({
+            from: [zone],
+            where: {
+              id: "own-hand",
+              errorCode: "INVALID_PARAMS",
+              test: ({ state, playerId, targetId }) => {
+                const loc = state.table.componentLocations[targetId];
+                return (
+                  loc.type === "InZone" &&
+                  actorSlot(loc.zoneId, loc.hostId, playerId)
+                );
+              },
+            },
+          }),
+          to: phase.inputs.position({ zones: [zone], hosts: "sharedOrOwn" }),
+        },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const to: PositionTarget = input.params.to;
+          const loc = tx.state.table.componentLocations[input.params.cardId];
+          if (
+            loc.type !== "InZone" ||
+            loc.zoneId !== to.zoneId ||
+            loc.hostId !== to.hostId
+          )
+            return tx.reject(
+              "INVALID_PARAMS",
+              "Reorder within the same zone and owner.",
+            );
+          actions.moveComponentToPosition({
+            componentId: input.params.cardId,
+            at: to,
+          });
+          track(actions, input.playerId, {
+            kind: "reorder",
+            cardId: input.params.cardId,
+          });
+        },
+      });
+    },
+    shuffle({ zone }: { zone: Zone }) {
+      return phase.interaction({
+        presentation: { label: "Shuffle" },
+        inputs: { slot: choice([zone], true, 2) },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          actions.shuffle({ zone: slot(tx.state, [zone], input.params.slot) });
+          track(actions, input.playerId, { kind: "shuffle" });
+        },
+      });
+    },
+    move({ zones, piles = [] }) {
+      return phase.interaction({
+        presentation: { label: "Move" },
+        inputs: { cardIds: group(zones), destination: choice(zones, false) },
+        rules: [
+          {
+            id: "destination",
+            errorCode: "INVALID_PARAMS",
+            validate: ({ state, input }) => {
+              const dest = slot(state, zones, input.params.destination);
+              return input.params.cardIds.every((id) =>
+                allowed(state, id, dest.zoneId),
+              );
+            },
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const dest = slot(tx.state, zones, input.params.destination);
+          const top = piles.some((zone) => zone === dest.zoneId);
+          const ids = top
+            ? [...input.params.cardIds].reverse()
+            : input.params.cardIds;
+          for (const id of ids)
+            actions.moveComponentToZone({
+              componentId: id,
+              to: dest,
+              position: top ? "top" : "bottom",
+            });
+          track(actions, input.playerId, {
+            kind: "move",
+            ...(ids.length === 1 ? { cardId: ids[0] } : {}),
+          });
+        },
+      });
+    },
+    draw({ zones }: Zones) {
+      return phase.interaction({
+        presentation: { label: "Draw" },
+        inputs: {
+          source: choice(zones, true, 1),
+          destination: choice(zones, false),
+        },
+        rules: [
+          {
+            id: "draw-destination",
+            errorCode: "INVALID_PARAMS",
+            validate: ({ state, input }) => {
+              const from = slot(state, zones, input.params.source);
+              const dest = slot(state, zones, input.params.destination);
+              const id = state.table.zones[from.zoneId][from.hostId][0];
+              return (
+                from.id !== dest.id &&
+                !!state.table.cards[id] &&
+                allowed(state, id, dest.zoneId)
+              );
+            },
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          actions.deal({
+            from: slot(tx.state, zones, input.params.source),
+            to: slot(tx.state, zones, input.params.destination),
+            count: 1,
+          });
+          track(actions, input.playerId, { kind: "draw" });
+        },
+      });
+    },
+    flip({ zones }) {
+      return phase.interaction({
+        presentation: { label: "Flip" },
+        inputs: { cardIds: group(zones) },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          for (const cardId of input.params.cardIds)
+            actions.flipCard({
+              cardId,
+              faceUp: !tx.state.table.visibility[cardId].faceUp,
+            });
+          track(actions, input.playerId, {
+            kind: "flip",
+            ...(input.params.cardIds.length === 1
+              ? { cardId: input.params.cardIds[0] }
+              : {}),
+          });
+        },
+      });
+    },
+    exhaust: (options) => markerAction("exhaust", options),
+    addDamage: (options) => markerAction("addDamage", options),
+    removeDamage: (options) => markerAction("removeDamage", options),
+    increaseCounter: (options: { counters: readonly Resource[] }) =>
+      counterAction("increaseCounter", options),
+    decreaseCounter: (options: { counters: readonly Resource[] }) =>
+      counterAction("decreaseCounter", options),
+  };
+}

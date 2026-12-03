@@ -1,0 +1,472 @@
+import {
+  compileManifest,
+  createTableQueries,
+  asPlayerId,
+  createGame,
+  z,
+} from "@dreamboard-games/sdk/reducer";
+import { localSource } from "@dreamboard-games/sdk/testing";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { createTable, type TableZoneProps } from "./index";
+import {
+  FreePlayCardFace,
+  FreePlaySeat,
+  FreePlaySelectionBar,
+  freePlayZoneProps,
+} from "./free-play-ui";
+import { describe, expect, it } from "vitest";
+import { freePlayTools } from "./free-play-tools";
+import {
+  freePlayStateSchema,
+  initialFreePlayState,
+  freePlayView,
+  freePlaySlotId,
+} from "./free-play-state";
+import { applyFreePlaySetup } from "./free-play-setup";
+
+const contract = compileManifest({
+  players: { minPlayers: 2, maxPlayers: 2 },
+  zones: [
+    {
+      id: "hand",
+      name: "Hand",
+      scope: "perPlayer",
+      visibility: "public",
+      allowedCardSetIds: ["cards"],
+    },
+    {
+      id: "deck",
+      name: "Deck",
+      scope: "shared",
+      visibility: "hidden",
+      allowedCardSetIds: ["cards"],
+    },
+    {
+      id: "table",
+      name: "Trick",
+      scope: "shared",
+      visibility: "public",
+      allowedCardSetIds: ["cards"],
+    },
+    {
+      id: "reserve",
+      name: "Reserve",
+      scope: "perPlayer",
+      visibility: "ownerOnly",
+      allowedCardSetIds: ["cards"],
+    },
+  ],
+  resources: [
+    { id: "score", name: "Score" },
+    { id: "secret", name: "Secret", visibility: "owner" },
+  ],
+  cardSets: [
+    {
+      id: "cards",
+      name: "Cards",
+      cardSchema: z.object({ suit: z.string() }),
+      defaultHome: { type: "zone", zoneId: "deck" },
+      cards: [
+        {
+          id: "heart",
+          cardType: "pip",
+          name: "Heart",
+          properties: { suit: "heart" },
+          count: 1,
+        },
+        {
+          id: "club",
+          cardType: "pip",
+          name: "Club",
+          properties: { suit: "club" },
+          count: 1,
+        },
+        {
+          id: "lead",
+          cardType: "pip",
+          name: "Lead",
+          properties: { suit: "heart" },
+          count: 1,
+        },
+        {
+          id: "other",
+          cardType: "pip",
+          name: "Other",
+          properties: { suit: "club" },
+          count: 1,
+        },
+        {
+          id: "private",
+          cardType: "pip",
+          name: "Private",
+          properties: { suit: "club" },
+          count: 1,
+        },
+        {
+          id: "deck-card",
+          cardType: "pip",
+          name: "Stock",
+          properties: { suit: "club" },
+          count: 2,
+        },
+      ],
+    },
+  ],
+} as const);
+const model = createGame({
+  manifest: contract,
+  state: {
+    public: z.object({}),
+    private: z.object({}),
+    hidden: freePlayStateSchema(contract),
+  },
+  phases: { playing: z.object({}), sandbox: z.object({}) },
+  errors: { FOLLOW_SUIT: "Follow suit." },
+});
+const playing = model.phase("playing");
+const sandbox = model.phase("sandbox");
+const manual = freePlayTools(playing);
+const unrestricted = freePlayTools(sandbox);
+function verifyManualTypes() {
+  // @ts-expect-error Manual inputs retain this manifest's zone ids.
+  manual.shuffle({ zone: "typo" });
+  // @ts-expect-error Manual counters retain the manifest resource names.
+  manual.increaseCounter({ counters: ["undeclared"] });
+  manual.playCard({
+    from: "hand",
+    to: "table",
+    // @ts-expect-error Predicate error codes come from the game.
+    where: { id: "bad", errorCode: "MISSING", test: () => true },
+  });
+}
+void verifyManualTypes;
+const game = model.assemble({
+  initial: {
+    public: () => ({}),
+    private: () => ({}),
+    hidden: () => initialFreePlayState(),
+  },
+  initialPhase: "playing",
+  phases: {
+    playing: playing.define({
+      kind: "player",
+      initialState: () => ({}),
+      enter({ tx }) {
+        applyFreePlaySetup(tx, {
+          counters: { score: 2, secret: 3 },
+          shuffle: ["deck"],
+          placements: [
+            { cardId: "lead", zone: "table", host: "table" },
+            { cardId: "heart", zone: "hand", host: { playerSlot: 0 } },
+            { cardId: "club", zone: "hand", host: { playerSlot: 0 } },
+            { cardId: "other", zone: "hand", host: { playerSlot: 1 } },
+            { cardId: "private", zone: "reserve", host: { playerSlot: 0 } },
+          ],
+        });
+        tx.setActivePlayers([tx.state.table.playerOrder[0]]);
+      },
+      interactions: {
+        play: manual.playCard({
+          from: "hand",
+          to: "table",
+          where: {
+            id: "follow-suit",
+            errorCode: "FOLLOW_SUIT",
+            test: ({ q, playerId, targetId }) => {
+              const lead = q.zone("table")[0];
+              const suit = lead && q.card.get(lead).properties.suit;
+              return (
+                !suit ||
+                q.card.get(targetId).properties.suit === suit ||
+                !q
+                  .zone("hand", playerId)
+                  .some((id) => q.card.get(id).properties.suit === suit)
+              );
+            },
+          },
+        }),
+        order: manual.reorder({ zone: "hand" }),
+        shuffle: manual.shuffle({ zone: "deck" }),
+        mark: manual.addDamage({ zones: ["reserve"] }),
+        increase: manual.increaseCounter({ counters: ["secret", "score"] }),
+        finish: playing.interaction({
+          inputs: {},
+          reduce({ tx }) {
+            return tx.transition("sandbox");
+          },
+        }),
+      },
+    }),
+    sandbox: sandbox.define({
+      kind: "player",
+      initialState: () => ({}),
+      interactions: {
+        move: unrestricted.move({
+          zones: ["hand", "deck", "table"],
+          piles: ["deck"],
+        }),
+        draw: unrestricted.draw({ zones: ["hand", "deck"] }),
+        flip: unrestricted.flip({ zones: ["hand"] }),
+      },
+    }),
+  },
+  view: model.view(freePlayView),
+});
+
+describe("composable manual actions", () => {
+  it("uses the same follow-suit predicate for the visible choices and server submissions", async () => {
+    const source = await localSource(game, { players: 2, seed: 5 });
+    const actor = { seat: 0 };
+    const play = source
+      .inspect()
+      .frame.availableInteractions.find(
+        (action) => action.interactionId === "play",
+      );
+    expect(play?.inputs[0].domain).toMatchObject({
+      type: "cardTarget",
+      eligibleTargets: ["heart"],
+    });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "play",
+        params: { cardId: "club" },
+      }),
+    ).toMatchObject({ accepted: false, errorCode: "FOLLOW_SUIT" });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "play",
+        params: { cardId: "other" },
+      }),
+    ).toMatchObject({ accepted: false });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "order",
+        params: {
+          cardId: "club",
+          to: { zoneId: "hand", hostId: "player-2", index: 0 },
+        },
+      }),
+    ).toMatchObject({ accepted: false });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "order",
+        params: {
+          cardId: "club",
+          to: { zoneId: "hand", hostId: "player-1", index: 0 },
+        },
+      }),
+    ).toEqual({ accepted: true });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "move",
+        params: {
+          cardIds: ["club"],
+          destination: freePlaySlotId("table", "table"),
+        },
+      }),
+    ).toMatchObject({ accepted: false });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "play",
+        params: { cardId: "heart" },
+      }),
+    ).toEqual({ accepted: true });
+    expect(
+      await source.apply({ actor, interactionId: "finish", params: {} }),
+    ).toEqual({ accepted: true });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "move",
+        params: {
+          cardIds: ["club"],
+          destination: freePlaySlotId("table", "table"),
+        },
+      }),
+    ).toEqual({ accepted: true });
+    source.dispose();
+  });
+  it("projects manual markers by slot and keeps private balances and moves with their holder", async () => {
+    const source = await localSource(game, { players: 2, seed: 5 });
+    const actor = { seat: 0 };
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "mark",
+        params: { cardIds: ["private"] },
+      }),
+    ).toEqual({ accepted: true });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "increase",
+        params: { counterId: "secret", playerId: "player-2" },
+      }),
+    ).toMatchObject({ accepted: false });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "increase",
+        params: { counterId: "secret", playerId: "player-1" },
+      }),
+    ).toEqual({ accepted: true });
+    const view = source.inspect().frame.view;
+    expect(view).toMatchObject({
+      markers: { [freePlaySlotId("reserve", "player-1")]: [{ damage: 1 }] },
+      balances: { "player-1": { secret: 4, score: 2 } },
+    });
+    source.switchSeat("player-2");
+    const other = source.inspect().frame.view;
+    expect(other).not.toHaveProperty([
+      "markers",
+      freePlaySlotId("reserve", "player-1"),
+    ]);
+    expect(other).not.toHaveProperty(["balances", "player-1", "secret"]);
+    expect(other).not.toHaveProperty(["moves", "player-1"]);
+    expect(other).toHaveProperty(["balances", "player-1", "score"], 2);
+    source.dispose();
+  });
+});
+
+it("uses manual UI slots with a phase that omits move and renames damage", async () => {
+  GlobalRegistrator.register();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, useGame } = createTable<typeof game>();
+  function App() {
+    const game = useGame();
+    const card = game.cards.get("private");
+    return (
+      <>
+        <FreePlaySeat
+          player={game.me!.player}
+          view={game.view}
+          handZones={["hand"]}
+          increaseCounter="increase"
+        />
+        <button onClick={() => game.cardSelection.toggle(card.id)}>
+          Select card
+        </button>
+        <FreePlayCardFace card={card} state="selected" view={game.view} />
+        <FreePlaySelectionBar actions={{ move: "move", addDamage: "mark" }} />
+      </>
+    );
+  }
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <App />
+        </GameProvider>,
+      ),
+    );
+    const select = Array.from(host.querySelectorAll("button")).find(
+      (b) => b.textContent === "Select card",
+    )!;
+    await act(async () => select.click());
+    expect(host.querySelector("select")).toBeNull();
+    const damage = Array.from(host.querySelectorAll("button")).find(
+      (b) => b.textContent === "+1 damage",
+    )!;
+    await act(async () => damage.click());
+    expect(host.textContent).toContain("1 damage");
+    expect(host.textContent).toContain("Secret 3");
+    const bindings = freePlayZoneProps({ id: "hand" }, "player-1", {
+      reorder: "playing.order",
+    }) satisfies Pick<TableZoneProps<typeof game>, "reorder" | "fallbackDrop">;
+    expect(bindings).toEqual({ reorder: { interaction: "playing.order" } });
+    const full = freePlayZoneProps({ id: "deck" }, "table", {
+      move: "sandbox.move",
+      shuffle: "playing.shuffle",
+    }) satisfies Pick<
+      TableZoneProps<typeof game>,
+      "batchDrag" | "shuffle" | "fallbackDrop"
+    >;
+    expect(full.shuffle?.params.slot).toBe(freePlaySlotId("deck", "table"));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    await GlobalRegistrator.unregister();
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  }
+});
+
+it("composes into an author's unrelated hidden state without recording manual moves", async () => {
+  const state = { moves: "opening", markers: 42 };
+  const custom = createGame({
+    manifest: contract,
+    state: {
+      public: z.object({}),
+      private: z.object({}),
+      hidden: z.object({ moves: z.string(), markers: z.number() }),
+    },
+    phases: { draft: z.object({}) },
+  });
+  const draft = custom.phase("draft");
+  const manual = freePlayTools(draft);
+  const game = custom.assemble({
+    initial: { public: () => ({}), private: () => ({}), hidden: () => state },
+    initialPhase: "draft",
+    phases: {
+      draft: draft.define({
+        kind: "player",
+        initialState: () => ({}),
+        interactions: { shuffle: manual.shuffle({ zone: "deck" }) },
+      }),
+    },
+    view: custom.view(({ state }) => ({ ...state.hiddenState })),
+  });
+  const source = await localSource(game, { players: 2, seed: 2 });
+  expect(
+    await source.apply({
+      actor: { seat: 0 },
+      interactionId: "shuffle",
+      params: { slot: freePlaySlotId("deck", "table") },
+    }),
+  ).toEqual({ accepted: true });
+  expect(source.inspect().frame.view).toMatchObject(state);
+  source.dispose();
+});
+
+it("distinguishes a shared host from a player whose id is table", () => {
+  const table = contract.createInitialTable({ playerIds: ["actor", "table"] });
+  const id = asPlayerId("table");
+  for (const card of ["heart", "club"] as const) {
+    table.zones.deck.table.splice(table.zones.deck.table.indexOf(card), 1);
+    table.zones.hand[id].push(card);
+    table.componentLocations[card] = {
+      type: "InZone",
+      zoneId: "hand",
+      hostId: "table",
+      playedBy: null,
+    };
+  }
+  const state = { table, flow: { currentPhase: "playing" } };
+  const q = createTableQueries(table, contract);
+  const reorder = manual.reorder({ zone: "hand" }).inputs;
+  expect(reorder.cardId.eligibleTargets!(state, "actor", q)).not.toContain(
+    "heart",
+  );
+  expect(
+    reorder.to.domain(state, "actor", q).zones.map((slot) => slot.hostId),
+  ).toEqual(["actor"]);
+  expect(
+    reorder.to.domain(state, "table", q).zones.map((slot) => slot.hostId),
+  ).toEqual(["table"]);
+  const shuffle = manual.shuffle({ zone: "hand" }).inputs.slot;
+  expect(shuffle.domain(state, "actor", q).choices).toHaveLength(0);
+  expect(
+    shuffle.domain(state, "table", q).choices.map((slot) => slot.value),
+  ).toEqual([freePlaySlotId("hand", "table")]);
+});

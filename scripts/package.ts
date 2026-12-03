@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { build } from "esbuild";
+import { runInNewContext } from "node:vm";
 import {
   readPackageJson,
   packageJsonSchema,
@@ -396,6 +398,46 @@ async function assertNoPrivateImports(packageRoot: string): Promise<void> {
   }
 }
 
+/** Preserve the reducer-only bundle used by the isolated gameplay runtime. */
+export async function verifyFreePlayReducerBundle(consumer: string) {
+  const bundle = await build({
+    stdin: {
+      resolveDir: consumer,
+      contents: `export {
+        freePlayTools, freePlayView, freePlayStateSchema, initialFreePlayState, applyFreePlaySetup
+      } from "@dreamboard-games/table/free-play";`,
+    },
+    bundle: true,
+    platform: "neutral",
+    target: "es2022",
+    format: "iife",
+    globalName: "manual",
+    metafile: true,
+    write: false,
+    logLevel: "silent",
+  });
+  const forbiddenPackages =
+    /(?:^|\/)node_modules\/(?:react(?:-dom)?|framer-motion|motion(?:-dom|-utils)?|@base-ui\/react|@tanstack\/react-store|lucide-react)\//;
+  const retained = Object.values(bundle.metafile.outputs).flatMap((output) =>
+    Object.entries(output.inputs)
+      .filter(
+        ([file, stats]) =>
+          stats.bytesInOutput > 0 && forbiddenPackages.test(file),
+      )
+      .map(([file]) => file),
+  );
+  if (retained.length)
+    throw new Error(
+      `Free-play reducer bundled UI modules: ${retained.join(", ")}`,
+    );
+  // The isolated engine provides built-in JavaScript globals only. Evaluating
+  // the artifact also catches accidental platform-specific module initialization.
+  runInNewContext(
+    bundle.outputFiles[0].text + "\nmanual.initialFreePlayState();",
+    {},
+  );
+}
+
 async function verifyPackedPackage(
   { name, path: tarballPath }: PackedPackage,
   tarballs: PackageTarballs,
@@ -513,6 +555,8 @@ async function verifyPackedPackage(
       ["install", "--ignore-workspace", "--ignore-scripts", "--lockfile=false"],
       { cwd: consumer },
     );
+    if (name === "@dreamboard-games/table")
+      await verifyFreePlayReducerBundle(consumer);
     const installedSdkRoot = path.join(
       consumer,
       "node_modules",

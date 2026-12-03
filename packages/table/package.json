@@ -11,7 +11,13 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./free-play": {
+      "types": "./dist/free-play.d.ts",
+      "import": "./dist/free-play.js",
+      "default": "./dist/free-play.js"
+    },
     "./styles.css": "./dist/styles.css",
+    "./free-play.css": "./dist/free-play.css",
     "./package.json": "./package.json"
   },
   "files": [
@@ -78,5 +84,8 @@
     "sdk",
     "package-set"
   ],
-  "license": "SEE LICENSE IN LICENSE.md"
+  "license": "SEE LICENSE IN LICENSE.md",
+  "sideEffects": [
+    "**/*.css"
+  ]
 }
