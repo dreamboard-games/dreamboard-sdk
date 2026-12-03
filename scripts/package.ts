@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { build } from "esbuild";
+import { build, transform } from "esbuild";
 import { runInNewContext } from "node:vm";
 import {
   readPackageJson,
@@ -410,8 +410,7 @@ export async function verifyFreePlayReducerBundle(consumer: string) {
     bundle: true,
     platform: "neutral",
     target: "es2022",
-    format: "iife",
-    globalName: "manual",
+    format: "esm",
     metafile: true,
     write: false,
     logLevel: "silent",
@@ -432,10 +431,13 @@ export async function verifyFreePlayReducerBundle(consumer: string) {
     );
   // The isolated engine provides built-in JavaScript globals only. Evaluating
   // the artifact also catches accidental platform-specific module initialization.
-  runInNewContext(
-    bundle.outputFiles[0].text + "\nmanual.initialFreePlayState();",
-    {},
-  );
+  const { code } = await transform(bundle.outputFiles[0].text, {
+    format: "iife",
+    globalName: "manual",
+    target: "es2022",
+    logLevel: "silent",
+  });
+  runInNewContext(code + "\nmanual.initialFreePlayState();", {});
 }
 
 async function verifyPackedPackage(
