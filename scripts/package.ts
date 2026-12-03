@@ -38,7 +38,6 @@ export type PackedPackage = {
   integrity: string;
 };
 
-const publicPackageName = "@dreamboard-games/sdk";
 const privatePackagePrefix = "@dreamboard-games/";
 const requiredPeers = ["@tanstack/react-store", "react", "react-dom", "zod"];
 const buildOnlyDependencies = ["esbuild", "typescript", "tsup"];
