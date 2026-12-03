@@ -92,27 +92,20 @@ jobs:
       - name: Revalidate candidate and resumable registry state
         run: node scripts/release.ts registry --expect publishable
 
-      - name: Publish SDK
+      - name: Publish verified packages
+        env:
+          NPM_TAG: ${{ needs.verify.outputs.npm_tag }}
         run: |
           set -euo pipefail
-          candidate="build/release/candidate/candidate.json"
-          name="$(jq -r '.package.name' "$candidate")"
-          version="$(jq -r '.package.version' "$candidate")"
-          file="$(jq -r '.package.file' "$candidate")"
-          expected_integrity="$(jq -r '.package.integrity' "$candidate")"
-          published_integrity="$(npm view "$name@$version" dist.integrity 2>/dev/null || true)"
-          if [ -n "$published_integrity" ]; then
-            test "$published_integrity" = "$expected_integrity" || {
-              echo "$name@$version exists with different integrity." >&2
-              exit 1
-            }
-            echo "Verified existing $name@$version from this workflow candidate."
-          else
-            npm publish "build/release/candidate/$file" \
-              --access public \
-              --tag "${{ needs.verify.outputs.npm_tag }}" \
-              --provenance
-          fi
+          directory=build/release/candidate
+          while IFS=$'\t' read -r name version file expected_integrity; do
+            published_integrity="$(npm view "$name@$version" dist.integrity 2>/dev/null || true)"
+            if [ -n "$published_integrity" ]; then
+              test "$published_integrity" = "$expected_integrity"
+            else
+              npm publish "$directory/$file" --access public --tag "$NPM_TAG" --provenance
+            fi
+          done < <(jq -r '.packages[] | [.name, .version, .file, .integrity] | @tsv' "$directory/candidate.json")
 
       - name: Verify registry convergence
         run: |

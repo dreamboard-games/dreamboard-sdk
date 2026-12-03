@@ -1,3 +1,5 @@
+import type { PackageTarballs } from "../lib/public-packages.ts";
+import { packPackages } from "../package.ts";
 import { readPackageJson } from "../lib/package-json.ts";
 import { z } from "zod";
 import {
@@ -5,7 +7,6 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  readdir,
   rm,
   unlink,
   writeFile,
@@ -25,7 +26,7 @@ import { readQuickStart } from "../docs/starter-examples.ts";
 export type VerifyReferenceGamesOptions = {
   readonly root: string;
   readonly gameId?: string;
-  readonly sdkTarball?: string;
+  readonly tarballs?: PackageTarballs;
   readonly run?: AsyncCommandRunner;
 };
 
@@ -37,35 +38,17 @@ const isolatedInstallArgs = [
   "--config.shared-workspace-lockfile=false",
 ] as const;
 
-async function packSdk(
+async function packReferenceDependencies(
   root: string,
   destination: string,
   run: AsyncCommandRunner,
-): Promise<string> {
-  await run("pnpm", ["--filter", SDK_PACKAGE_NAME, "run", "build"], {
-    cwd: root,
-  });
-  const before = new Set(await readdir(destination));
+): Promise<PackageTarballs> {
   await run(
     "pnpm",
-    [
-      "--dir",
-      path.join(root, "packages/sdk"),
-      "pack",
-      "--pack-destination",
-      destination,
-    ],
-    { cwd: root, capture: true },
+    ["--filter", "@dreamboard-games/table...", "run", "build"],
+    { cwd: root },
   );
-  const tarballs = (await readdir(destination)).filter(
-    (name) => name.endsWith(".tgz") && !before.has(name),
-  );
-  if (tarballs.length !== 1) {
-    throw new Error(
-      `pnpm pack must create exactly one SDK tarball, created ${tarballs.length}`,
-    );
-  }
-  return path.join(destination, tarballs[0]);
+  return (await packPackages(destination)).tarballs;
 }
 
 async function copyGame(source: string, destination: string): Promise<void> {
@@ -100,7 +83,7 @@ async function copyGame(source: string, destination: string): Promise<void> {
 export async function prepareIsolatedReferenceGame(
   game: Pick<ReferenceGame, "id" | "dir">,
   sandbox: string,
-  sdkTarball: string,
+  tarballs: PackageTarballs,
   root: string,
   catalogs: Catalogs,
 ): Promise<void> {
@@ -151,7 +134,11 @@ export async function prepareIsolatedReferenceGame(
   }
   packageJson.dependencies = {
     ...packageJson.dependencies,
-    [SDK_PACKAGE_NAME]: `file:${sdkTarball}`,
+    ...Object.fromEntries(
+      Object.entries(tarballs)
+        .filter(([name]) => name in (packageJson.dependencies ?? {}))
+        .map(([name, file]) => [name, `file:${file}`]),
+    ),
   };
   await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
   await unlink(path.join(sandbox, "pnpm-lock.yaml")).catch((error: unknown) => {
@@ -168,12 +155,12 @@ export async function prepareIsolatedReferenceGame(
 async function installCandidate(
   game: Pick<ReferenceGame, "id" | "dir">,
   sandbox: string,
-  sdkTarball: string,
+  tarballs: PackageTarballs,
   run: AsyncCommandRunner,
   root: string,
   catalogs: Catalogs,
 ): Promise<void> {
-  await prepareIsolatedReferenceGame(game, sandbox, sdkTarball, root, catalogs);
+  await prepareIsolatedReferenceGame(game, sandbox, tarballs, root, catalogs);
 
   await run(
     "pnpm",
@@ -257,10 +244,9 @@ export async function verifyReferenceGames(
     path.join(tmpdir(), "dreamboard-reference-"),
   );
   try {
-    const sdkTarball = options.sdkTarball
-      ? path.resolve(options.root, options.sdkTarball)
-      : await packSdk(options.root, temporaryRoot, run);
-    await readFile(sdkTarball);
+    const tarballs =
+      options.tarballs ??
+      (await packReferenceDependencies(options.root, temporaryRoot, run));
 
     const candidates = options.gameId
       ? games
@@ -276,7 +262,7 @@ export async function verifyReferenceGames(
         await installCandidate(
           game,
           sandbox,
-          sdkTarball,
+          tarballs,
           run,
           options.root,
           catalogs,

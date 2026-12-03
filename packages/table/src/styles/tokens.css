@@ -1,0 +1,930 @@
+@layer theme, base, components, utilities;
+
+/* Game tokens. The table palette, card sizes, elevation, motion and type
+   scale are variables, so a game restyles every piece from one place. */
+:where(:root) {
+  --table: #a34f36;
+  --table-foreground: #fffaf5;
+  --brand: #b85f43;
+  /* One card width per place; each place sets --card-w for its cards.
+     Widths follow the shorter side, so a landscape phone keeps its table. */
+  --card-w-hand: clamp(4rem, min(19vw, 22dvh), 6.5rem);
+  --card-w-table: clamp(3.5rem, min(15vw, 18dvh), 5.5rem);
+  --card-w-opponent: clamp(2.25rem, min(9vw, 11dvh), 3.5rem);
+  --card-w-pile: var(--card-w-table);
+  --card-w-preview: min(64vw, 15rem, calc(60dvh * 5 / 7));
+  --card-w-sheet: clamp(11.25rem, min(64vw, 40dvh), 15rem);
+  --card-w: var(--card-w-table);
+  --card-aspect: 5 / 7;
+  --card-radius: 0.55rem;
+  --card-face: #fffefb;
+  --card-back: #23576a;
+  --playable: #fff1c7;
+  --selected: #ffd36b;
+  --dimmed: brightness(0.62) saturate(0.7);
+  --elevation-rest: 0 1px 2px #2a0e0633, 0 2px 4px #2a0e0626;
+  --elevation-lift: 0 6px 16px #2a0e064d;
+  --elevation-drag: 0 18px 36px #2a0e0666;
+  /* CSS timings; card.tsx holds the matching Motion spring. */
+  --duration-quick: 120ms;
+  --duration-base: 220ms;
+  --duration-shake: 360ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --text-caption: 0.75rem;
+  --text-label: 0.875rem;
+  --text-body: 1rem;
+  --text-title: 1.25rem;
+  --text-display: clamp(1.5rem, 5vw, 2rem);
+  /* Each seat colour reaches 3:1 against the table. */
+  --seat-1: #8ecbff;
+  --seat-2: #ffd166;
+  --seat-3: #9be39b;
+  --seat-4: #d6b8ff;
+  --seat-5: #7fe0e0;
+  --seat-6: #ffb3d1;
+}
+@layer components {
+  [data-seat="1"] {
+    --seat-color: var(--seat-1);
+  }
+  [data-seat="2"] {
+    --seat-color: var(--seat-2);
+  }
+  [data-seat="3"] {
+    --seat-color: var(--seat-3);
+  }
+  [data-seat="4"] {
+    --seat-color: var(--seat-4);
+  }
+  [data-seat="5"] {
+    --seat-color: var(--seat-5);
+  }
+  [data-seat="6"] {
+    --seat-color: var(--seat-6);
+  }
+  /* The playing surface never replaces the application's paired UI tokens. */
+  .db-table {
+    background: var(--table);
+    color: var(--table-foreground);
+  }
+  /* Outline buttons inherit text; pair a UI background with its own foreground. */
+  .db-table .bg-background {
+    color: var(--foreground);
+  }
+  .db-card {
+    position: relative;
+    box-sizing: border-box;
+    width: var(--card-w);
+    aspect-ratio: var(--card-aspect);
+    border: 1px solid #aebac1;
+    border-radius: var(--card-radius);
+    background: var(--card-face);
+    color: #192b35;
+    box-shadow: var(--elevation-rest);
+    display: grid;
+    place-items: center;
+    font-family: Georgia, "Times New Roman", serif;
+    flex: none;
+    transition:
+      box-shadow var(--duration-base) var(--ease-out),
+      filter var(--duration-base) var(--ease-out);
+  }
+  .db-card[data-card-state="eligible"] {
+    box-shadow:
+      0 0 0 2px var(--playable),
+      var(--elevation-rest);
+  }
+  .db-card[data-card-state="selected"] {
+    box-shadow:
+      0 0 0 3px var(--selected),
+      0 0 18px 2px color-mix(in srgb, var(--selected) 60%, transparent),
+      var(--elevation-lift);
+  }
+  /* A card Motion is carrying between places flies above the others. */
+  .db-card[data-moving] {
+    z-index: 40 !important;
+  }
+  .db-card[data-card-state="dimmed"] {
+    filter: var(--dimmed);
+  }
+  /* Alternating names restart the animation each time the shake changes. */
+  [data-shake="a"] {
+    animation: db-shake-a var(--duration-shake) var(--ease-out);
+  }
+  [data-shake="b"] {
+    animation: db-shake-b var(--duration-shake) var(--ease-out);
+  }
+  .db-card-back {
+    background:
+      repeating-linear-gradient(45deg, transparent 0 5px, #ffffff22 5px 6px),
+      var(--card-back);
+    border: 5px solid var(--card-face);
+  }
+  .db-image-card {
+    aspect-ratio: auto;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* Holds the card's shape until the image loads and reports its own, so a
+     newly shown face never collapses the layout around it. */
+  .db-image-card > img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto var(--card-aspect);
+    filter: drop-shadow(0 2px 3px #00182326);
+  }
+  .db-card[data-suit="hearts"],
+  .db-card[data-suit="diamonds"] {
+    color: #b32b37;
+  }
+  .db-card-corner {
+    position: absolute;
+    inset: 0.35rem auto auto 0.5rem;
+    font-size: 1.1rem;
+    line-height: 1;
+    text-align: center;
+  }
+  .db-card-corner-bottom {
+    inset: auto 0.5rem 0.35rem auto;
+    transform: rotate(180deg);
+  }
+  .db-card-suit {
+    font-size: 3rem;
+  }
+  .db-pile {
+    --card-w: var(--card-w-pile);
+    margin: 0;
+    width: max-content;
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+  }
+  /* Edges of the cards below show under the top card. */
+  .db-pile-stack {
+    position: relative;
+    display: grid;
+    width: var(--card-w);
+    aspect-ratio: var(--card-aspect);
+    /* Reserve all four edges, including when the final card leaves. */
+    margin-bottom: 8px;
+  }
+  .db-pile-stack > * {
+    grid-area: 1 / 1;
+  }
+  .db-pile-edge {
+    box-sizing: border-box;
+    border: 1px solid #aebac1;
+    border-radius: var(--card-radius);
+    background: var(--card-face);
+    box-shadow: var(--elevation-rest);
+    translate: 0 calc(var(--edge) * 2px);
+  }
+  .db-pile[data-empty] .db-pile-stack {
+    box-sizing: border-box;
+    border: 2px dashed color-mix(in srgb, currentColor 55%, transparent);
+    border-radius: var(--card-radius);
+  }
+  .db-pile-count {
+    position: absolute;
+    top: -0.5rem;
+    right: -0.5rem;
+    z-index: 1;
+    min-width: 1.5rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: 999px;
+    background: var(--table-foreground);
+    color: #2a0e06;
+    box-shadow: var(--elevation-rest);
+    font:
+      700 var(--text-caption) / 1.2 system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .db-pile figcaption {
+    font-size: var(--text-label);
+  }
+  /* A drop area previews how many cards would land on its pile. */
+  .db-drop-area[data-drop-over] .db-pile-count::after {
+    counter-reset: incoming var(--drop-incoming);
+    content: " +" counter(incoming);
+  }
+  .db-seat {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "avatar name score"
+      "avatar action cards"
+      "more more more";
+    align-items: center;
+    column-gap: 0.5rem;
+    min-width: 0;
+  }
+  .db-seat-avatar {
+    grid-area: avatar;
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--seat-color);
+    color: #2a0e06;
+    box-shadow: 0 0 0 2px var(--table-foreground);
+    font:
+      700 var(--text-label) / 1 system-ui,
+      sans-serif;
+  }
+  .db-seat[data-active] .db-seat-avatar {
+    box-shadow:
+      0 0 0 2px var(--table-foreground),
+      0 0 0 5px var(--seat-color);
+  }
+  .db-seat[data-active] .db-seat-avatar::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border: 3px solid var(--seat-color);
+    border-radius: 50%;
+    animation: db-turn-ring 1.6s var(--ease-out) infinite;
+  }
+  .db-seat-name {
+    grid-area: name;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-label);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .db-seat-you {
+    font-weight: 400;
+  }
+  .db-seat-score {
+    grid-area: score;
+    font-size: var(--text-label);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .db-seat-cards {
+    grid-area: cards;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  .db-seat-backs {
+    display: flex;
+  }
+  .db-seat-backs > span {
+    width: 0.7rem;
+    aspect-ratio: var(--card-aspect);
+    border: 1px solid var(--card-face);
+    border-radius: 2px;
+    background: var(--card-back);
+  }
+  .db-seat-backs > span + span {
+    margin-left: -0.4rem;
+  }
+  .db-seat-action {
+    grid-area: action;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    animation: db-fade-in var(--duration-base) var(--ease-out);
+  }
+  .db-seat-more {
+    grid-area: more;
+    margin-top: 0.5rem;
+  }
+  .db-turn-banner {
+    position: fixed;
+    inset: 30% 0 auto;
+    z-index: 55;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .db-turn-banner > p {
+    margin: 0;
+    padding: 0.5rem 1.5rem;
+    border-radius: 999px;
+    background: var(--table-foreground);
+    color: #2a0e06;
+    box-shadow: var(--elevation-drag);
+    font-size: var(--text-display);
+    font-weight: 800;
+  }
+  .db-move-notice-toast {
+    width: 100%;
+  }
+  .db-move-notice {
+    width: fit-content;
+    margin: 0 auto;
+    padding: 0.5rem 0.875rem;
+    border-left: 4px solid var(--seat-color, var(--brand));
+    border-radius: 0.5rem;
+    background: #2a0e06;
+    color: var(--table-foreground);
+    box-shadow: var(--elevation-lift);
+    font-size: var(--text-label);
+  }
+  .db-results {
+    display: grid;
+    gap: 1rem;
+    animation: db-rise var(--duration-base) var(--ease-out);
+  }
+  .db-results-title {
+    margin: 0;
+    font-size: var(--text-display);
+    font-weight: 800;
+  }
+  .db-results-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .db-grid {
+    width: 100%;
+    max-width: 32rem;
+    height: auto;
+    overflow: visible;
+  }
+  .db-grid-cell {
+    stroke: var(--background);
+    stroke-width: 2;
+  }
+  .db-grid-label {
+    fill: var(--foreground);
+    font:
+      12px system-ui,
+      sans-serif;
+    pointer-events: none;
+  }
+  .db-dice {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+  .db-dice li {
+    display: grid;
+    place-items: center;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding-inline: 0.25rem;
+    background: var(--card-face);
+    color: #192b35;
+    border: 1px solid #aebac1;
+    border-radius: 0.65rem;
+    box-shadow: 0 2px 0 #00182326;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+}
+
+@layer components {
+  .db-grid [role="button"]:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .db-grid [data-drop-over="true"] {
+    outline: 3px solid var(--ring);
+  }
+}
+
+@layer components {
+  /* A hand's fan always fits it; Browse opens every card in a sheet. */
+  .db-hand {
+    position: relative;
+    isolation: isolate;
+    display: flow-root;
+    --card-w: var(--card-w-hand);
+  }
+  /* Clips tucked cards without becoming something focus can scroll. */
+  .db-hand-clip {
+    position: relative;
+    pointer-events: none;
+    overflow: clip;
+  }
+  .db-hand-fan {
+    position: relative;
+    margin-inline: auto;
+    /* Clip animation overflow without creating a second focus-scroll owner. */
+    overflow: clip;
+  }
+  /* The shared buffer rises above the logical hand without changing its size.
+     Empty buffer lets clicks reach the table. */
+  .db-hand-layer {
+    position: relative;
+    pointer-events: auto;
+  }
+  .db-card-browse {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 101;
+    align-self: flex-end;
+    margin: 0.25rem 0.5rem;
+    min-height: 44px;
+    color: var(--foreground);
+    touch-action: manipulation;
+  }
+  [data-card-browsing="touch"] [data-hovered] .db-card {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+  }
+  .db-card-touch-preview {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    position: fixed;
+    visibility: hidden;
+    z-index: 60;
+    pointer-events: none;
+    border-radius: var(--card-radius);
+    box-shadow: var(--elevation-drag);
+  }
+  .db-hand-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    background: #1a0a05;
+    opacity: calc(0.6 * (1 - var(--drawer-swipe-progress, 0)));
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+  .db-hand-sheet-viewport {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  /* Card menus (z-index 50), previews and inspection open above the sheet. */
+  .db-hand-sheet {
+    --card-w: var(--card-w-sheet);
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    width: min(100%, 48rem);
+    max-height: 85dvh;
+    padding: 0.5rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 1rem 1rem 0 0;
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: var(--elevation-drag);
+    outline: none;
+    transform: translateY(var(--drawer-swipe-movement-y, 0px));
+    transition: transform var(--duration-base) var(--ease-out);
+  }
+  .db-hand-sheet[data-starting-style],
+  .db-hand-sheet[data-ending-style] {
+    transform: translateY(100%);
+  }
+  .db-hand-sheet-backdrop[data-starting-style],
+  .db-hand-sheet-backdrop[data-ending-style] {
+    opacity: 0;
+  }
+  .db-hand-sheet[data-swiping],
+  .db-hand-sheet-backdrop[data-swiping] {
+    transition-duration: 0ms;
+  }
+  .db-hand-sheet-handle {
+    justify-self: center;
+    width: 3rem;
+    height: 0.25rem;
+    margin-bottom: 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+  }
+  .db-hand-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+  .db-hand-sheet-title {
+    margin: 0;
+    font-size: var(--text-title);
+    font-weight: 600;
+  }
+  .db-hand-sheet-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 0.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .db-hand-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    pointer-events: none;
+  }
+  /* Its box spans the empty lift band above the card; only the card answers. */
+  .db-hand-slot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+  }
+  .db-hand-card {
+    pointer-events: auto;
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: var(--card-radius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .db-hand-card[aria-disabled="true"] {
+    cursor: default;
+  }
+  .db-hand-card:focus-visible {
+    outline: 3px solid var(--table-foreground);
+    outline-offset: 3px;
+  }
+  .db-drag-overlay {
+    --card-w: var(--card-w-hand);
+    z-index: 50;
+    display: grid;
+    place-items: center;
+  }
+  .db-drag-overlay .db-card {
+    box-shadow: var(--elevation-drag);
+  }
+  .db-drop-area {
+    border: 2px dashed transparent;
+    border-radius: calc(var(--card-radius) * 2);
+    transition:
+      border-color var(--duration-quick) var(--ease-out),
+      background-color var(--duration-quick) var(--ease-out),
+      scale var(--duration-quick) var(--ease-out);
+  }
+  .db-drop-area[data-drop-target="true"] {
+    border-color: color-mix(in srgb, var(--table-foreground) 70%, transparent);
+    background: color-mix(in srgb, var(--table-foreground) 8%, transparent);
+  }
+  .db-drop-area[data-drop-over] {
+    border-style: solid;
+    border-color: var(--table-foreground);
+    background: color-mix(in srgb, var(--table-foreground) 18%, transparent);
+    scale: 1.02;
+  }
+  .db-card-preview {
+    --card-w: var(--card-w-preview);
+    pointer-events: none;
+  }
+  .db-card-preview-frame {
+    position: relative;
+  }
+  .db-card-preview-face {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+  }
+  .db-card-preview-hold {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    background: #1a0a0599;
+  }
+}
+
+@keyframes db-shake-a {
+  20% {
+    translate: -6px 0;
+  }
+  40% {
+    translate: 6px 0;
+  }
+  60% {
+    translate: -4px 0;
+  }
+  80% {
+    translate: 3px 0;
+  }
+}
+@keyframes db-shake-b {
+  20% {
+    translate: -6px 0;
+  }
+  40% {
+    translate: 6px 0;
+  }
+  60% {
+    translate: -4px 0;
+  }
+  80% {
+    translate: 3px 0;
+  }
+}
+@keyframes db-turn-ring {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.45;
+  }
+}
+@keyframes db-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes db-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-shake],
+  .db-seat[data-active] .db-seat-avatar::after,
+  .db-results {
+    animation: none;
+  }
+  .db-card,
+  .db-drop-area {
+    transition: none;
+  }
+}
+
+@layer components {
+  .db-card-actions {
+    --background: var(--card-face);
+    --foreground: #192b35;
+    --primary: var(--card-back);
+    --primary-foreground: var(--card-face);
+    --border: color-mix(in srgb, var(--card-back) 25%, transparent);
+    --ring: var(--card-back);
+    --muted: color-mix(in srgb, var(--card-back) 8%, var(--card-face));
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: min(20rem, calc(100vw - 1rem));
+    padding: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: 0 3px 12px #192b3526;
+    outline: none;
+  }
+  .db-card-actions > [data-slot="button"] {
+    width: 100%;
+    height: auto;
+    min-height: 2.75rem;
+    padding: 0.5rem;
+    white-space: normal;
+  }
+  .db-card-actions > p {
+    grid-column: 1 / -1;
+  }
+  /* A keyboard key drawn as its keycap, in the surrounding text colour. Keys
+     keep their event.key text, and show a letter in capitals as printed. */
+  .db-kbd {
+    display: inline-block;
+    min-width: 1.5em;
+    padding: 0 0.35em;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-bottom-width: 2px;
+    border-radius: 0.35em;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    font:
+      600 0.75rem / 1.4 system-ui,
+      sans-serif;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .db-kbd::first-letter {
+    text-transform: uppercase;
+  }
+  .db-card-action-arrow {
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+  }
+  .db-card-action-arrow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: rotate(45deg);
+    background: var(--background);
+    border: 1px solid var(--border);
+  }
+  .db-card-action-arrow[data-side="top"] {
+    bottom: -6px;
+  }
+  .db-card-action-arrow[data-side="top"]::before {
+    border-top: 0;
+    border-left: 0;
+  }
+  .db-card-action-arrow[data-side="bottom"] {
+    top: -6px;
+  }
+  .db-card-action-arrow[data-side="bottom"]::before {
+    border-bottom: 0;
+    border-right: 0;
+  }
+  .db-card-action-arrow[data-side="left"] {
+    right: -6px;
+  }
+  .db-card-action-arrow[data-side="left"]::before {
+    border-bottom: 0;
+    border-left: 0;
+  }
+  .db-card-action-arrow[data-side="right"] {
+    left: -6px;
+  }
+  .db-card-action-arrow[data-side="right"]::before {
+    border-top: 0;
+    border-right: 0;
+  }
+  .db-card-arrival,
+  .db-draw-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    pointer-events: none;
+    perspective: 600px;
+  }
+  .db-card-flip {
+    position: relative;
+    transform-style: preserve-3d;
+  }
+  .db-card-flip-face,
+  .db-card-flip-back {
+    backface-visibility: hidden;
+  }
+  .db-card-flip-back {
+    position: absolute;
+    inset: 0;
+    transform: rotateY(180deg);
+  }
+  .db-draw-overlay .db-card {
+    box-shadow: var(--elevation-drag);
+  }
+  /* Riffled packets cover the top of the pile they leave from. */
+  .db-pile-riffle {
+    position: fixed;
+    z-index: 60;
+    display: grid;
+    pointer-events: none;
+  }
+  .db-pile-riffle > * {
+    grid-area: 1 / 1;
+  }
+  .db-draw-pile-card {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: var(--card-radius);
+    background: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+  }
+  .db-draw-pile-card:focus-visible {
+    outline: 3px solid var(--table-foreground);
+    outline-offset: 3px;
+  }
+  .db-hand[data-draw-target] {
+    outline: 2px dashed var(--table-foreground);
+    outline-offset: -2px;
+    border-radius: var(--card-radius);
+  }
+  .db-hand[data-draw-over] {
+    background: color-mix(in srgb, var(--table-foreground) 10%, transparent);
+  }
+  .db-draw-insertion,
+  .db-hand-insertion {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    border: 2px dashed var(--table-foreground);
+    border-radius: var(--card-radius);
+    background: color-mix(in srgb, var(--table-foreground) 15%, transparent);
+  }
+}
+
+@layer components {
+  .db-hand {
+    min-width: 0;
+    width: 100%;
+  }
+  .db-inspect-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: #1a0a0599;
+  }
+  .db-inspect-dialog {
+    pointer-events: auto;
+    position: fixed;
+    z-index: 71;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+  }
+  .db-card-preview {
+    --card-w: min(var(--card-w-preview), 80vw, 65dvh);
+  }
+  .db-inspect-close {
+    position: absolute;
+    top: -22px;
+    right: -22px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #192b3533;
+    border-radius: 999px;
+    background: var(--card-face);
+    color: #192b35;
+    box-shadow: 0 2px 10px #0004;
+    cursor: pointer;
+  }
+  .db-inspect-close:focus-visible {
+    outline: 3px solid var(--card-back);
+    outline-offset: 3px;
+  }
+  .db-action-menu {
+    max-height: var(--available-height);
+    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .db-action-menu-item {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 44px;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.375rem;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    outline: none;
+    cursor: pointer;
+  }
+  .db-action-menu-item[data-highlighted] {
+    background: var(--muted);
+  }
+  .db-action-menu-item[data-disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .db-action-menu-icon {
+    display: grid;
+    place-items: center;
+    width: 20px;
+  }
+  .db-action-menu-keys {
+    display: flex;
+    gap: 0.25rem;
+    opacity: 0.65;
+  }
+  .db-action-menu-keys .db-kbd {
+    font-size: 0.65rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-game-ui] *,
+    .db-drag-overlay *,
+    .db-draw-overlay *,
+    .db-card-arrival *,
+    .db-hand-sheet-viewport *,
+    .db-hand-sheet-backdrop {
+      animation-duration: 0s !important;
+      transition-duration: 0s !important;
+    }
+  }
+}

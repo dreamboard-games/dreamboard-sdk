@@ -24,15 +24,20 @@ import { pathExists, readJson, walkFiles } from "./lib/files.ts";
 import { packagesDir, rootDir, sdkDir } from "./lib/paths.ts";
 import { run } from "./lib/process.ts";
 
-export type PackedSdk = {
-  name: "@dreamboard-games/sdk";
+import {
+  publicPackageNames,
+  type PublicPackageName,
+  type PackageTarballs,
+} from "./lib/public-packages.ts";
+
+export type PackedPackage = {
+  name: PublicPackageName;
   version: string;
   file: string;
   path: string;
   integrity: string;
 };
 
-const publicPackageName = "@dreamboard-games/sdk";
 const privatePackagePrefix = "@dreamboard-games/";
 const requiredPeers = ["@tanstack/react-store", "react", "react-dom", "zod"];
 const buildOnlyDependencies = ["esbuild", "typescript", "tsup"];
@@ -94,14 +99,12 @@ export async function assertPublicationBoundary(): Promise<void> {
     const manifest = await readPackageJson(manifestPath);
     if (manifest.private !== true)
       publicPackages.push(manifest.name ?? entry.name);
-    if (manifest.name === publicPackageName) {
+    if (publicPackageNames.some((name) => name === manifest.name)) {
       if (
         manifest.private === true ||
         manifest.publishConfig?.access !== "public"
       ) {
-        throw new Error(
-          `${publicPackageName} must be the one public workspace package.`,
-        );
+        throw new Error(`${manifest.name} must publish with public access.`);
       }
     } else if (
       manifest.name?.startsWith(privatePackagePrefix) &&
@@ -110,9 +113,9 @@ export async function assertPublicationBoundary(): Promise<void> {
       throw new Error(`${manifest.name} must remain private.`);
     }
   }
-  if (publicPackages.length !== 1 || publicPackages[0] !== publicPackageName) {
+  if (publicPackages.sort().join() !== publicPackageNames.join()) {
     throw new Error(
-      `Expected only ${publicPackageName} to be public; found ${publicPackages.join(", ") || "none"}.`,
+      `Expected ${publicPackageNames.join(", ")} to be public; found ${publicPackages.join(", ") || "none"}.`,
     );
   }
   assertPeerHygiene(await readPackageJson(path.join(sdkDir, "package.json")));
@@ -274,23 +277,26 @@ export function resolvePackedTarballPath(
     path.basename(reportedFilename) !== createdTarballs[0]
   ) {
     throw new Error(
-      `pnpm pack must create exactly one SDK tarball; created ${createdTarballs.join(", ") || "none"}.`,
+      `pnpm pack must create exactly one tarball; created ${createdTarballs.join(", ") || "none"}.`,
     );
   }
   return path.resolve(outputDirectory, createdTarballs[0]);
 }
 
-export async function packSdk(outputDirectory: string): Promise<PackedSdk> {
+export async function packPackage(
+  name: PublicPackageName,
+  outputDirectory: string,
+): Promise<PackedPackage> {
   await mkdir(outputDirectory, { recursive: true });
   const before = new Set(await readdir(outputDirectory));
   const output = run(
     "pnpm",
     ["pack", "--json", "--pack-destination", outputDirectory],
-    { cwd: sdkDir, capture: true },
+    { cwd: path.join(packagesDir, path.basename(name)), capture: true },
   );
   const parsed = z
     .looseObject({
-      name: z.literal(publicPackageName),
+      name: z.literal(name),
       version: z.string().min(1),
       filename: z.string().min(1),
     })
@@ -308,7 +314,7 @@ export async function packSdk(outputDirectory: string): Promise<PackedSdk> {
     createdTarballs,
   );
   return {
-    name: publicPackageName,
+    name,
     version: metadata.version,
     file: path.basename(tarballPath),
     path: tarballPath,
@@ -331,10 +337,8 @@ function publicSpecifiers(manifest: PackageJson): {
   return { js: js.sort(), css: css.sort() };
 }
 
-function packageSpecifier(subpath: string): string {
-  return subpath === "."
-    ? publicPackageName
-    : `${publicPackageName}/${subpath.slice(2)}`;
+function packageSpecifier(name: string, subpath: string): string {
+  return subpath === "." ? name : `${name}/${subpath.slice(2)}`;
 }
 
 async function assertNoDanglingDeclarations(
@@ -392,7 +396,10 @@ async function assertNoPrivateImports(packageRoot: string): Promise<void> {
   }
 }
 
-export async function verifyPackedSdk(tarballPath: string): Promise<void> {
+async function verifyPackedPackage(
+  { name, path: tarballPath }: PackedPackage,
+  tarballs: PackageTarballs,
+): Promise<void> {
   const tempRoot = await mkdtemp(
     path.join(tmpdir(), "dreamboard-sdk-package-"),
   );
@@ -413,14 +420,14 @@ export async function verifyPackedSdk(tarballPath: string): Promise<void> {
     );
     if (unexpectedTopLevel.length > 0) {
       throw new Error(
-        `The SDK tarball contains unexpected top-level entries: ${unexpectedTopLevel.join(", ")}.`,
+        `The ${name} tarball contains unexpected top-level entries: ${unexpectedTopLevel.join(", ")}.`,
       );
     }
     const manifest = await readPackageJson(
       path.join(packageRoot, "package.json"),
     );
-    if (manifest.name !== publicPackageName || !manifest.version) {
-      throw new Error("The tarball does not contain the SDK package manifest.");
+    if (manifest.name !== name || !manifest.version) {
+      throw new Error(`Expected the ${name} package manifest.`);
     }
     const serializedManifest = JSON.stringify(manifest);
     if (
@@ -437,7 +444,10 @@ export async function verifyPackedSdk(tarballPath: string): Promise<void> {
       manifest.peerDependencies,
     ]) {
       for (const name of Object.keys(dependencies ?? {})) {
-        if (name.startsWith(privatePackagePrefix)) {
+        if (
+          name.startsWith(privatePackagePrefix) &&
+          !publicPackageNames.some((entry) => entry === name)
+        ) {
           throw new Error(
             `Packed package.json depends on private package ${name}.`,
           );
@@ -485,7 +495,12 @@ export async function verifyPackedSdk(tarballPath: string): Promise<void> {
               "@types/react-dom",
               "catalog:",
             ),
-            [publicPackageName]: `file:${path.resolve(tarballPath)}`,
+            ...Object.fromEntries(
+              Object.entries(tarballs).map(([pkg, file]) => [
+                pkg,
+                `file:${file}`,
+              ]),
+            ),
           },
         },
         null,
@@ -501,8 +516,7 @@ export async function verifyPackedSdk(tarballPath: string): Promise<void> {
     const installedSdkRoot = path.join(
       consumer,
       "node_modules",
-      "@dreamboard-games",
-      "sdk",
+      ...name.split("/"),
     );
     await assertSdkExportParity(installedSdkRoot);
     const probe = path.join(consumer, "probe.ts");
@@ -511,16 +525,21 @@ export async function verifyPackedSdk(tarballPath: string): Promise<void> {
       `${publicSpecifiers(manifest)
         .js.map(
           (subpath) =>
-            `await import(${JSON.stringify(packageSpecifier(subpath))});`,
+            `await import(${JSON.stringify(packageSpecifier(name, subpath))});`,
         )
         .join("\n")}\n`,
       "utf8",
     );
     run(process.execPath, [probe], { cwd: consumer });
-    for (const file of await readdir(path.join(sdkDir, "consumer-tests"))) {
+    const contractsDir = path.join(
+      packagesDir,
+      path.basename(name),
+      "consumer-tests",
+    );
+    for (const file of await readdir(contractsDir)) {
       await writeFile(
         path.join(consumer, file),
-        await readFile(path.join(sdkDir, "consumer-tests", file)),
+        await readFile(path.join(contractsDir, file)),
       );
     }
     await writeFile(
@@ -551,10 +570,21 @@ export async function verifyPackedSdk(tarballPath: string): Promise<void> {
   }
 }
 
-export async function packAndVerifySdk(
-  outputDirectory: string,
-): Promise<PackedSdk> {
-  const packed = await packSdk(outputDirectory);
-  await verifyPackedSdk(packed.path);
+export async function packPackages(outputDirectory: string) {
+  const sdk = await packPackage("@dreamboard-games/sdk", outputDirectory);
+  const table = await packPackage("@dreamboard-games/table", outputDirectory);
+  if (sdk.version !== table.version)
+    throw new Error("The SDK and table must use the same release version.");
+  const tarballs = {
+    "@dreamboard-games/sdk": sdk.path,
+    "@dreamboard-games/table": table.path,
+  };
+  return { packages: [sdk, table], tarballs };
+}
+
+export async function packAndVerifyPackages(outputDirectory: string) {
+  const packed = await packPackages(outputDirectory);
+  for (const entry of packed.packages)
+    await verifyPackedPackage(entry, packed.tarballs);
   return packed;
 }

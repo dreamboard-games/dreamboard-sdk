@@ -9,7 +9,7 @@ import { run } from "./lib/process.ts";
 import {
   assertPublicationBoundary,
   assertSdkExportParity,
-  packAndVerifySdk,
+  packAndVerifyPackages,
 } from "./package.ts";
 import { verifyReferenceGames } from "./reference/index.ts";
 
@@ -24,19 +24,17 @@ export function format(write: boolean): void {
 }
 
 export function lint(): void {
-  run(
-    "pnpm",
-    [
-      "exec",
-      "eslint",
-      "packages/sdk",
-      "registry",
-      "examples/reference-games",
-      "templates/game",
-      "scripts",
-    ],
-    { cwd: rootDir },
-  );
+  // Each typed ESLint project retains its TypeScript program until the process exits.
+  for (const directory of [
+    "packages/sdk",
+    "packages/table",
+    "registry",
+    "examples/reference-games",
+    "templates/game",
+    "scripts",
+  ]) {
+    run("pnpm", ["exec", "eslint", directory], { cwd: rootDir });
+  }
 }
 
 export function typecheck(): void {
@@ -88,7 +86,6 @@ export async function runCoreCheck(
 ): Promise<void> {
   const includeReferenceGames = options.referenceGames !== false;
   format(false);
-  // pnpm runs workspace tasks in dependency order, including the registry.
   run("pnpm", ["--dir", "registry", "validate"], { cwd: rootDir });
   build();
   lint();
@@ -105,8 +102,8 @@ export async function runCoreCheck(
     path.join(tmpdir(), "dreamboard-sdk-check-package-"),
   );
   try {
-    const packed = await packAndVerifySdk(temporary);
-    await verifyReferenceGames({ root: rootDir, sdkTarball: packed.path });
+    const packed = await packAndVerifyPackages(temporary);
+    await verifyReferenceGames({ root: rootDir, tarballs: packed.tarballs });
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

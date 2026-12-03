@@ -56,6 +56,7 @@ export async function auditTypes(): Promise<void> {
   const roots = [
     "packages/sdk",
     "registry",
+    "packages/table",
     "examples/reference-games",
     "templates/game",
     "scripts",

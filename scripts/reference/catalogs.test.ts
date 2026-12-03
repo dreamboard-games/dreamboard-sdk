@@ -54,7 +54,10 @@ test("portable game preparation preserves authored aliases and resolves canonica
     await prepareIsolatedReferenceGame(
       { id: "fixture", dir: game },
       sandbox,
-      "/tmp/candidate.tgz",
+      {
+        "@dreamboard-games/sdk": "/tmp/candidate.tgz",
+        "@dreamboard-games/table": "/tmp/table.tgz",
+      },
       root,
       catalogs,
     );
@@ -114,16 +117,15 @@ test("standalone starter needs no dependency conversion or repository parent", a
     );
     assert.deepEqual(parsed.errors, []);
     assert.equal(parsed.options.strict, true);
-    assert.deepEqual(parsed.options.paths, {
-      "@game": ["./ui/game.tsx"],
-      "@/*": ["./ui/*"],
-    });
     const before = await readFile(configPath, "utf8");
     const catalogs = await readCatalogs(repository);
     await prepareIsolatedReferenceGame(
       { id: "template", dir: path.join(repository, "templates/game") },
       sandbox,
-      "/tmp/candidate.tgz",
+      {
+        "@dreamboard-games/sdk": "/tmp/candidate.tgz",
+        "@dreamboard-games/table": "/tmp/table.tgz",
+      },
       repository,
       catalogs,
     );
@@ -162,7 +164,10 @@ test("standalone starter needs no dependency conversion or repository parent", a
       prepareIsolatedReferenceGame(
         { id: "template", dir: path.join(repository, "templates/game") },
         sandbox,
-        "/tmp/candidate.tgz",
+        {
+          "@dreamboard-games/sdk": "/tmp/candidate.tgz",
+          "@dreamboard-games/table": "/tmp/table.tgz",
+        },
         repository,
         catalogs,
       ),
@@ -176,7 +181,10 @@ test("standalone starter needs no dependency conversion or repository parent", a
       prepareIsolatedReferenceGame(
         { id: "template", dir: path.join(repository, "templates/game") },
         sandbox,
-        "/tmp/candidate.tgz",
+        {
+          "@dreamboard-games/sdk": "/tmp/candidate.tgz",
+          "@dreamboard-games/table": "/tmp/table.tgz",
+        },
         repository,
         catalogs,
       ),

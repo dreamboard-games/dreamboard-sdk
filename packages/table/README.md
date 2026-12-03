@@ -1,0 +1,78 @@
+# Dreamboard Table
+
+Use `@dreamboard-games/table` to build a React interface for a Dreamboard game. Bind the table to your game once in `ui/game.ts`. The binding gives components the same zone IDs, player views and interaction keys as your reducer.
+
+```ts
+import { createTable } from "@dreamboard-games/table";
+import type game from "../app/game";
+
+export const { GameProvider, GameTable, TableZone, Hand, useGame } =
+  createTable<typeof game>();
+```
+
+Wrap the UI in `<GameProvider source={source}>`. Use the SDK’s `iframeSource()` in the hosted entry or a scenario source in a local entry. Keep executable reducer imports in the local entry.
+
+Import the compiled styles once in `ui/style.css`. If you use Tailwind, place its import first.
+
+```css
+@import "@dreamboard-games/table/styles.css";
+
+:root {
+  --table: #314e43;
+  --table-foreground: #fff9ec;
+}
+
+[data-zone-id="discard"][data-host-id="table"] {
+  --card-w: 5.5rem;
+}
+```
+
+## Choose a layout
+
+**Tier 1 — Standard table.** Start with `GameTable`. Choose displays for manifest zones and use its slots to add status, turn controls, actions, a footer, or custom player and zone renderers.
+
+```tsx
+import { GameTable } from "./game";
+
+export function App() {
+  return (
+    <GameTable
+      layout={{ deck: { display: "pile" }, hand: { display: "hand" } }}
+    />
+  );
+}
+```
+
+**Tier 2 — Custom tabletop arrangement.** Use `TableLayout`, `TableBand`, `TableSlot` and `TableDock` for a different seating or lane arrangement. For a tile per player, the existing tile surface can be passed directly to the surface slot.
+
+```tsx
+import { TileTableSurface } from "@dreamboard-games/table";
+import { GameTable } from "./game";
+
+export function App() {
+  return <GameTable surface={TileTableSurface} />;
+}
+```
+
+**Tier 3 — Bespoke screen.** Combine game UI with bound controls such as `Hand`, `CardRow`, `CardPile`, `DrawPile`, `DropArea` and `CardControl`. The controls retain card gestures, touch browsing, keyboard actions and preview focus handling in custom layouts. This example displays the viewer’s own hand.
+
+```tsx
+import { Card, CardBack } from "@dreamboard-games/table";
+import { Hand, useGame } from "./game";
+
+export function PlayerHand() {
+  const me = useGame((game) => game.me);
+  if (!me) return null;
+  return (
+    <Hand
+      zoneId="hand"
+      hostId={me.id}
+      renderCard={(card, state) =>
+        card.hidden ? <CardBack /> : <Card state={state}>{card.view.name}</Card>
+      }
+    />
+  );
+}
+```
+
+Use `[data-phase]` on the table, `[data-zone-id]`, `[data-host-id]` and `[data-display]` on zones, and `[data-card-type]` and `[data-card-state]` on cards. Card states are `idle`, `eligible`, `selected` and `dimmed`. Set theme tokens on `:root` so menus, preview portals and Browse sheets inherit them. Tokens include `--table`, `--table-foreground`, `--table-line`, `--turn`, `--recess`, `--brand`, `--playable`, `--card-w`, `--card-w-hand` and `--card-back`.

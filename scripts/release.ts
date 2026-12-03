@@ -14,6 +14,11 @@ import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { releaseCandidateDir, rootDir } from "./lib/paths.ts";
 
+import {
+  publicPackageNames,
+  type PublicPackageName,
+} from "./lib/public-packages.ts";
+
 export type ReleaseNpmTag = "alpha" | "beta" | "latest";
 export type RegistryExpectation = "unpublished" | "publishable" | "published";
 
@@ -23,16 +28,16 @@ export type ReleaseMetadata = {
 };
 
 export type ReleasePackage = {
-  name: "@dreamboard-games/sdk";
+  name: PublicPackageName;
   version: string;
   file: string;
   integrity: string;
 };
 
 export type ReleaseCandidate = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   release: ReleaseMetadata;
-  package: ReleasePackage;
+  packages: ReleasePackage[];
 };
 
 const candidateFileName = "candidate.json";
@@ -74,22 +79,28 @@ function parseCandidate(
     throw new Error(`Invalid release candidate at ${candidatePath}.`);
   }
   const candidate = value as Partial<ReleaseCandidate>;
-  const entry = candidate.package;
   if (
-    candidate.schemaVersion !== 1 ||
+    candidate.schemaVersion !== 2 ||
     !isReleaseMetadata(candidate.release) ||
-    !entry ||
-    entry.name !== "@dreamboard-games/sdk" ||
-    typeof entry.version !== "string" ||
-    typeof entry.file !== "string" ||
-    path.basename(entry.file) !== entry.file ||
-    typeof entry.integrity !== "string" ||
-    !entry.integrity.startsWith("sha512-") ||
-    JSON.stringify(candidate.release) !==
-      JSON.stringify(deriveReleaseMetadata(entry.version))
-  ) {
+    !Array.isArray(candidate.packages) ||
+    candidate.packages.length !== publicPackageNames.length ||
+    !candidate.packages.every(
+      (entry, index) =>
+        entry &&
+        entry.name === publicPackageNames[index] &&
+        typeof entry.version === "string" &&
+        typeof entry.file === "string" &&
+        path.basename(entry.file) === entry.file &&
+        entry.file.endsWith(".tgz") &&
+        typeof entry.integrity === "string" &&
+        entry.integrity.startsWith("sha512-") &&
+        candidate.release?.gitTag ===
+          deriveReleaseMetadata(entry.version).gitTag &&
+        candidate.release?.npmTag ===
+          deriveReleaseMetadata(entry.version).npmTag,
+    )
+  )
     throw new Error(`Invalid release candidate metadata at ${candidatePath}.`);
-  }
   return candidate as ReleaseCandidate;
 }
 
@@ -104,18 +115,18 @@ export async function readCandidate(
   const tarballs = (await readdir(directory)).filter((name) =>
     name.endsWith(".tgz"),
   );
-  if (tarballs.length !== 1 || tarballs[0] !== candidate.package.file) {
+  const expected = candidate.packages.map((entry) => entry.file).sort();
+  if (tarballs.sort().join() !== expected.join()) {
     throw new Error(
-      `Release candidate directory must contain exactly ${candidate.package.file}; found ${tarballs.join(", ") || "none"}.`,
+      `Release candidate directory must contain exactly ${expected.join(", ")}.`,
     );
   }
-  const actualIntegrity = sha512Integrity(
-    await readFile(path.join(directory, candidate.package.file)),
-  );
-  if (actualIntegrity !== candidate.package.integrity) {
-    throw new Error(
-      `${candidate.package.name}@${candidate.package.version} integrity mismatch: expected ${candidate.package.integrity}, received ${actualIntegrity}.`,
-    );
+  for (const entry of candidate.packages) {
+    if (
+      sha512Integrity(await readFile(path.join(directory, entry.file))) !==
+      entry.integrity
+    )
+      throw new Error(`${entry.name}@${entry.version} integrity mismatch.`);
   }
   return candidate;
 }
@@ -145,11 +156,10 @@ export function classifyRegistry(
 }
 
 export async function verifyRegistry(
-  candidate: ReleaseCandidate,
+  entry: ReleasePackage,
   expected: RegistryExpectation,
   fetchImpl: typeof fetch = fetch,
 ): Promise<"missing" | "exact"> {
-  const entry = candidate.package;
   const response = await fetchImpl(
     `https://registry.npmjs.org/${encodeURIComponent(entry.name)}/${encodeURIComponent(entry.version)}`,
   );
@@ -166,12 +176,15 @@ export async function verifyRegistry(
 }
 
 export async function verifyRelease(): Promise<ReleaseCandidate> {
-  const [{ runCoreCheck }, { packAndVerifySdk }, { verifyReferenceGames }] =
-    await Promise.all([
-      import("./check.ts"),
-      import("./package.ts"),
-      import("./reference/index.ts"),
-    ]);
+  const [
+    { runCoreCheck },
+    { packAndVerifyPackages },
+    { verifyReferenceGames },
+  ] = await Promise.all([
+    import("./check.ts"),
+    import("./package.ts"),
+    import("./reference/index.ts"),
+  ]);
   await runCoreCheck({ referenceGames: false });
   const parent = path.dirname(releaseCandidateDir);
   const staging = path.join(parent, `.candidate-${process.pid}.tmp`);
@@ -181,17 +194,17 @@ export async function verifyRelease(): Promise<ReleaseCandidate> {
   await rm(backup, { recursive: true, force: true });
   try {
     await mkdir(staging, { recursive: true });
-    const packed = await packAndVerifySdk(staging);
-    await verifyReferenceGames({ root: rootDir, sdkTarball: packed.path });
+    const packed = await packAndVerifyPackages(staging);
+    await verifyReferenceGames({ root: rootDir, tarballs: packed.tarballs });
     const candidate: ReleaseCandidate = {
-      schemaVersion: 1,
-      release: deriveReleaseMetadata(packed.version),
-      package: {
-        name: packed.name,
-        version: packed.version,
-        file: packed.file,
-        integrity: packed.integrity,
-      },
+      schemaVersion: 2,
+      release: deriveReleaseMetadata(packed.packages[0].version),
+      packages: packed.packages.map(({ name, version, file, integrity }) => ({
+        name,
+        version,
+        file,
+        integrity,
+      })),
     };
     const stagingCandidate = path.join(staging, candidateFileName);
     await writeFile(
@@ -285,7 +298,8 @@ export async function runReleaseCommand(
   }
   if (!options.expectation)
     throw new ReleaseUsageError("registry requires --expect.");
-  await verifyRegistry(candidate, options.expectation);
+  for (const entry of candidate.packages)
+    await verifyRegistry(entry, options.expectation);
   console.log(
     `Registry state matches ${options.expectation} candidate expectation.`,
   );

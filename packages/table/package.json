@@ -1,0 +1,82 @@
+{
+  "name": "@dreamboard-games/table",
+  "version": "0.5.0-alpha.38",
+  "description": "Typed tabletop layouts, card interactions and manual play tools for Dreamboard games.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "LICENSE.md",
+    "dist",
+    "README.md",
+    "!tsconfig.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsup && node scripts/build-css.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run src",
+    "lint": "eslint 'src/**/*.{ts,tsx}'"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.8.0",
+    "@floating-ui/dom": "1.8.0",
+    "motion": "13.5.0",
+    "lucide-react": "^1.48.0",
+    "cn": "^0.4.0",
+    "class-variance-authority": "^0.7.1",
+    "sonner": "^2.0.8"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "catalog:",
+    "@tanstack/react-store": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "esbuild": "catalog:",
+    "eslint": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:",
+    "@dreamboard-games/sdk": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "tailwindcss": "catalog:",
+    "vite": "catalog:"
+  },
+  "peerDependencies": {
+    "@dreamboard-games/sdk": "workspace:*",
+    "@tanstack/react-store": "0.11.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "4.6.7"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dreamboard-games/dreamboard-sdk.git",
+    "directory": "packages/table"
+  },
+  "bugs": {
+    "url": "https://github.com/dreamboard-games/dreamboard-sdk/issues"
+  },
+  "homepage": "https://github.com/dreamboard-games/dreamboard-sdk#readme",
+  "keywords": [
+    "dreamboard",
+    "sdk",
+    "package-set"
+  ],
+  "license": "SEE LICENSE IN LICENSE.md"
+}
