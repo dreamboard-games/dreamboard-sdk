@@ -27,6 +27,8 @@ Import the compiled styles once in `ui/style.css`. If you use Tailwind, place it
 }
 ```
 
+For an editor that renders only table regions and slots, import `@dreamboard-games/table/surface.css` to apply their geometry without loading the game controls or Tailwind styles.
+
 ## Choose a layout
 
 **Tier 1 — Standard table.** Start with `GameTable`. Choose displays for manifest zones and use its slots to add status, turn controls, actions, a footer, or custom player and zone renderers.

@@ -1,6 +1,6 @@
 {
   "name": "@dreamboard-games/table",
-  "version": "0.5.0-alpha.38",
+  "version": "0.5.0-alpha.39",
   "description": "Typed tabletop layouts, card interactions and manual play tools for Dreamboard games.",
   "type": "module",
   "sideEffects": [
@@ -19,6 +19,7 @@
       "import": "./dist/free-play.js",
       "default": "./dist/free-play.js"
     },
+    "./surface.css": "./dist/surface.css",
     "./styles.css": "./dist/styles.css",
     "./free-play.css": "./dist/free-play.css",
     "./package.json": "./package.json"

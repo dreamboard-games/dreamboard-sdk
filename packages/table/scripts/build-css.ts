@@ -22,3 +22,7 @@ await copyFile(
   new URL("../src/free-play.css", import.meta.url),
   new URL("../dist/free-play.css", import.meta.url),
 );
+await copyFile(
+  new URL("../src/styles/table-surface.css", import.meta.url),
+  new URL("../dist/surface.css", import.meta.url),
+);
