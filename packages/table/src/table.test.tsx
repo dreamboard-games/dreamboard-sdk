@@ -107,6 +107,30 @@ test("a zone reorders its own cards and routes incoming cards to its move fallba
       positionReorder: undefined,
     });
   }
+  const insert = { interaction: "play.place" };
+  const precise = { ...props, insert };
+  expect(zoneDropRoutes(zone, "A", [anotherZone], precise)).toEqual({
+    binding: fallbackDrop,
+    positionReorder: insert,
+  });
+  expect(zoneDropRoutes(zone, "A", [own], precise).positionReorder).toBe(
+    reorder,
+  );
+  expect(
+    zoneDropRoutes(zone, "A", [anotherZone, anotherSeat], precise)
+      .positionReorder,
+  ).toBeUndefined();
+  const primary = { interaction: "play.card" };
+  expect(
+    zoneDropRoutes(zone, "A", [anotherZone], {
+      drop: primary,
+      insert,
+      reorder,
+    }),
+  ).toEqual({
+    binding: primary,
+    positionReorder: undefined,
+  });
   expect(
     zoneDropRoutes(zone, "A", [anotherZone], { reorder }).positionReorder,
   ).toBe(reorder);

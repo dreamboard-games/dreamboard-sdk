@@ -77,6 +77,8 @@ checkZone({
 });
 // @ts-expect-error A concrete game without position inputs cannot reorder.
 checkZone({ reorder: { interaction: "playing.playCard" } });
+// @ts-expect-error The incoming placement binding also needs a position input.
+checkZone({ insert: { interaction: "playing.playCard" } });
 checkZone({
   draw: {
     destinationZoneId: "hand",

@@ -97,6 +97,17 @@ export interface FreePlayTools<
       to: PhasePositionInput<C, Z>;
     }
   >;
+  place<
+    const From extends readonly ZoneOf<C>[],
+    const To extends readonly ZoneOf<C>[],
+  >(options: {
+    from: From;
+    to: To;
+  }): PhaseAction<
+    C,
+    S,
+    { cardId: PhaseCardInput<C, From>; to: PhasePositionInput<C, To> }
+  >;
   shuffle(options: {
     zones: readonly ZoneOf<C>[];
   }): PhaseAction<C, S, { slot: ChoiceInput<string> }>;
@@ -339,6 +350,30 @@ export function freePlayTools<
           });
           track(actions, input.playerId, {
             kind: "reorder",
+            cardId: input.params.cardId,
+          });
+        },
+      });
+    },
+    place({ from, to }) {
+      return phase.interaction({
+        presentation: { label: "Place at position" },
+        inputs: {
+          cardId: phase.inputs.card({ from }),
+          to: phase.inputs.position({ zones: to }),
+        },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const to: PositionTarget = input.params.to;
+          const { cardId } = input.params;
+          if (!allowed(tx.state, cardId, to.zoneId))
+            return tx.reject(
+              "INVALID_PARAMS",
+              "This card set is not allowed in that zone.",
+            );
+          actions.moveComponentToPosition({ componentId: cardId, at: to });
+          track(actions, input.playerId, {
+            kind: "move",
             cardId: input.params.cardId,
           });
         },

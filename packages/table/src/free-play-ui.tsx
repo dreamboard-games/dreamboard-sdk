@@ -12,7 +12,12 @@ import {
   type FreePlayView,
 } from "./free-play-state";
 
-type ZoneActions = { move?: string; reorder?: string; shuffle?: string };
+type ZoneActions = {
+  move?: string;
+  reorder?: string;
+  insert?: string;
+  shuffle?: string;
+};
 type WhenBound<A, K extends PropertyKey, Props> = K extends keyof A
   ? undefined extends A[K]
     ? Partial<Props>
@@ -40,6 +45,11 @@ type ManualZoneProps<A extends ZoneActions> = Required<
   > &
   WhenBound<
     A,
+    "insert",
+    { insert: { interaction: NonNullable<A["insert"]> } }
+  > &
+  WhenBound<
+    A,
     "shuffle",
     {
       shuffle: {
@@ -52,6 +62,7 @@ type ManualZoneProps<A extends ZoneActions> = Required<
 const tableTools = new Set([
   "move",
   "reorder",
+  "place",
   "draw",
   "shuffle",
   "flip",
@@ -83,6 +94,7 @@ export function freePlayZoneProps(
       selectable: true,
     }),
     ...(bindings.reorder && { reorder: { interaction: bindings.reorder } }),
+    ...(bindings.insert && { insert: { interaction: bindings.insert } }),
     ...(bindings.shuffle && {
       shuffle: { interaction: bindings.shuffle, params: { slot } },
     }),

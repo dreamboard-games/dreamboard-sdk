@@ -24,7 +24,7 @@ import {
   type GameCard,
 } from "../runtime";
 import {
-  PrimaryCardActions,
+  ZoneCardActions,
   getCardActionInput,
   type CardAction,
 } from "./card-actions";
@@ -35,6 +35,7 @@ export function TableZone({
   drop = null,
   fallbackDrop = null,
   reorder,
+  insert,
   selectable = false,
   batchDrag,
   draw,
@@ -61,7 +62,7 @@ export function TableZone({
     zone,
     hostId,
     game.drag.active?.cardIds.map((id) => game.cards.find(id)),
-    { drop, fallbackDrop, reorder },
+    { drop, fallbackDrop, reorder, insert },
   );
   const shuffleAction = shuffle
     ? game.interactions.find(shuffle.interaction)
@@ -297,9 +298,9 @@ export function TableZone({
     </DropArea>
   );
   return (
-    <PrimaryCardActions.Provider value={isPrimaryCardAction}>
+    <ZoneCardActions.Provider value={{ reorder, insert, isPrimaryCardAction }}>
       {content}
-    </PrimaryCardActions.Provider>
+    </ZoneCardActions.Provider>
   );
 }
 
@@ -316,7 +317,8 @@ export function zoneDropRoutes(
     drop,
     fallbackDrop,
     reorder,
-  }: Pick<TableZoneProps, "drop" | "fallbackDrop" | "reorder">,
+    insert,
+  }: Pick<TableZoneProps, "drop" | "fallbackDrop" | "reorder" | "insert">,
 ) {
   const sameSlot = dragged?.every(
     (card) => card?.zone === zone.id && card.hostId === hostId,
@@ -337,9 +339,15 @@ export function zoneDropRoutes(
       }))
       ? drop
       : (fallbackDrop ?? null);
-  // A position collector may accept several zones. Give incoming cards to the
-  // outer zone action and let the nested hand or row reorder its own cards.
-  const positionReorder = dragged && binding && !sameSlot ? undefined : reorder;
+  // A single card can use an inner insertion slot. Groups and primary game
+  // actions use the outer drop even when the pointer is over that slot.
+  let positionReorder = reorder;
+  if (dragged) {
+    if (dragged.length !== 1 || (drop && binding === drop))
+      positionReorder = undefined;
+    else if (!sameSlot)
+      positionReorder = insert ?? (binding ? undefined : reorder);
+  }
   return { binding, positionReorder };
 }
 

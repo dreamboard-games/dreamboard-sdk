@@ -63,6 +63,8 @@ export interface TableZoneProps<G = unknown> {
   readonly drop?: DropAreaBinding<G> | null;
   readonly fallbackDrop?: DropAreaBinding<G> | null;
   readonly reorder?: ReorderBinding<G>;
+  /** A precise position for one incoming card when the primary drop does not apply. */
+  readonly insert?: ReorderBinding<G>;
   readonly selectable?: boolean;
   readonly batchDrag?: CardGestureOptions<G>["drag"];
   readonly draw?: TableDestination<G> & TableCommand<G>;
@@ -70,7 +72,7 @@ export interface TableZoneProps<G = unknown> {
   readonly count?: number;
   readonly openingBack?: string | null;
   readonly renderCard?: RenderCard<G>;
-  /** Which rules to explain when a card is blocked. Every legal action remains in its menu. */
+  /** Which rules to explain when a card is blocked. */
   readonly isPrimaryCardAction?: (
     action: Pick<TableAction<G>, "id" | "key">,
   ) => boolean;
