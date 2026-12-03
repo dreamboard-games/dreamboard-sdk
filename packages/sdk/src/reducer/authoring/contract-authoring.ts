@@ -227,16 +227,17 @@ type BoundCardCollector<
  * Card collector: the zones to draw candidates from and the predicates that
  * filter them. The target rule is built internally.
  */
+export type PhaseCardInput<
+  C extends ContractWithPhases,
+  Zones extends readonly string[],
+> = BoundCardCollector<C, CardIdOfManifest<BoundManifest<C>>, Zones>;
+
 type BoundCardInput<Contract extends ContractWithPhases> = <
   const ZoneIds extends readonly ZoneIdOfTable<BoundTable<Contract>>[],
 >(options: {
   from: ZoneIds;
   where?: BoundWhere<Contract, CardIdOfManifest<BoundManifest<Contract>>>;
-}) => BoundCardCollector<
-  Contract,
-  CardIdOfManifest<BoundManifest<Contract>>,
-  ZoneIds
->;
+}) => PhaseCardInput<Contract, ZoneIds>;
 
 /** Tile instances in authored zones or exact runtime boards. */
 type BoundTileInput<Contract extends ContractWithPhases> = (
@@ -263,16 +264,22 @@ type BoundTileInput<Contract extends ContractWithPhases> = (
  * An insertion point in one of the zones, in each host the player may reach.
  * `tx.moveComponentToPosition` places a card there.
  */
-type BoundPositionInput<Contract extends ContractWithPhases> = <
-  const ZoneIds extends readonly ZoneIdOfTable<BoundTable<Contract>>[],
->(options: {
-  zones: ZoneIds;
-}) => InputCollector<
+export type PhasePositionInput<
+  Contract extends ContractWithPhases,
+  ZoneIds extends readonly string[],
+> = InputCollector<
   typeof PositionTargetSchema,
   BoundState<Contract>,
   "position",
   PositionTarget<ZoneIds[number]>
 > & { readonly meta: { readonly zoneIds: ZoneIds } };
+
+type BoundPositionInput<Contract extends ContractWithPhases> = <
+  const ZoneIds extends readonly ZoneIdOfTable<BoundTable<Contract>>[],
+>(options: {
+  zones: ZoneIds;
+  hosts?: "sharedOrOwn";
+}) => PhasePositionInput<Contract, ZoneIds>;
 
 type BoundRngInputs<Contract extends ContractWithPhases> = {
   d6(count?: number): ReturnType<typeof rngInput.d6<BoundState<Contract>>>;
@@ -292,6 +299,21 @@ export type BoundInputBuilders<Contract extends ContractWithPhases> = {
 type PhaseDefinitionWithoutState<Definition> = Definition extends unknown
   ? Omit<Definition, "state">
   : never;
+
+/** A phase-bound action with its exact submitted input map. */
+export type PhaseAction<
+  C extends ContractWithPhases,
+  S extends SchemaLike<object>,
+  Inputs extends Record<string, InputCollector>,
+> = Extract<
+  InteractionSpec<
+    Inputs,
+    BoundPhaseState<C, S>,
+    BoundManifest<C>,
+    ContractErrorCode<C>
+  >,
+  { inputs: unknown }
+>;
 
 export type PhaseAuthoring<
   Contract extends ContractWithPhases,
@@ -445,6 +467,8 @@ export type PhaseAuthoring<
     OptionsOfContract<Contract>,
     ContractErrorCode<Contract>
   > & { kind: Kind; submit?: SubmitSpec };
+  /** The compiled topology used by this phase's collectors. */
+  readonly manifest: Contract["manifest"];
   readonly inputs: BoundInputBuilders<Contract>;
   /** Compile-time only. Reading any member at runtime throws. */
   readonly types: PhaseTypes<Contract, PhaseStateSchema>;
@@ -665,7 +689,7 @@ function createBoundInputBuilders<Contract extends ContractWithPhases>(
     board: createFusedBoardInputs<Contract>(),
     card: createFusedCardInput(contract),
     position: (options) =>
-      positionInput({ zones: options.zones, definitions: contract.manifest }),
+      positionInput({ ...options, definitions: contract.manifest }),
     tile: createFusedTileInput(contract),
     form: formInput.forState<BoundState<Contract>>(),
     rng: rngInput,
@@ -695,6 +719,7 @@ function createPhaseAuthoring<
       ...definition,
       state: schema,
     })) as PhaseAuthoring<Contract, PhaseStateSchema>["define"],
+    manifest: contract.manifest,
     inputs: createBoundInputBuilders(contract),
     types: phantomTypes<PhaseTypes<Contract, PhaseStateSchema>>(),
   };

@@ -684,6 +684,8 @@ class ZoneObject {
     readonly owner: Controller,
     readonly id: string,
     readonly hostId: string,
+    readonly metadata:
+      import("../shared/interaction-schema.js").ZoneMetadata | undefined,
     readonly cards: readonly CardObject[],
     readonly tiles: readonly TileObject[],
   ) {}
@@ -1802,6 +1804,7 @@ class Controller {
                     this,
                     id,
                     hostId,
+                    zone.metadata,
                     Object.freeze(
                       zone.cardIds.map((cardId, index) =>
                         this.object(

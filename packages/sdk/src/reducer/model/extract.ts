@@ -46,11 +46,13 @@ export type PlayerIdOfManifest<Manifest> = Manifest extends {
   ? Extract<PlayerId, string>
   : string;
 export type PlayerIdOfState<State> = PlayerIdOfTable<TableOfState<State>>;
-export type ErrorCodeOfContract<Contract> = Contract extends {
-  errors: infer Errors extends Record<string, string>;
-}
-  ? (keyof Errors & string) | FrameworkErrorCode
-  : string;
+export type ErrorCodeOfContract<Contract> =
+  | FrameworkErrorCode
+  | (Contract extends {
+      errors: infer Errors extends Record<string, string>;
+    }
+      ? keyof Errors & string
+      : string);
 /**
  * Manifest-declared resource id union for a runtime table.
  *

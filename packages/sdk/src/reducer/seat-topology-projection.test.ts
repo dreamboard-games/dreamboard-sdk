@@ -9,7 +9,14 @@ describe("seat topology projection", () => {
     const manifest = compileManifest({
       players: { minPlayers: 1, maxPlayers: 2 },
       cardSets: [],
-      zones: [],
+      zones: [
+        {
+          id: "market",
+          name: "Market row",
+          scope: "shared",
+          visibility: "public",
+        },
+      ],
       boards: [
         {
           id: "island",
@@ -59,6 +66,13 @@ describe("seat topology projection", () => {
         spaces: { home: { id: "home", name: "Home", fields: {} } },
       },
     });
+    expect(projection.seats["player-1"].zones?.market?.table?.metadata).toEqual(
+      {
+        name: "Market row",
+        scope: "shared",
+        visibility: "public",
+      },
+    );
     expect(viewCalls).toBe(1);
     expect(projection.seats["player-1"].view).toEqual({
       privateSeat: "player-1",

@@ -62,6 +62,7 @@ export {
 import {
   InteractionDescriptorSchema,
   ZoneInteractionRefsSchema,
+  ZoneMetadataSchema,
 } from "../interaction-schema.js";
 import {
   visitInteractionRefs,
@@ -70,6 +71,7 @@ import {
 
 export const ZoneHandlesSnapshotSchema = z
   .object({
+    metadata: ZoneMetadataSchema.optional(),
     tiles: z.array(ProjectedTileSchema),
     cardIds: z.array(z.string()),
     cardViewsById: z.record(z.string(), ViewCardSchema),

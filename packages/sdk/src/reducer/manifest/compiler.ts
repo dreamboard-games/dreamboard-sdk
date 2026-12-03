@@ -233,6 +233,7 @@ function compileManifestRuntime(
           ...("scope" in zone
             ? { scope: zone.scope }
             : { attachedTo: zone.attachedTo }),
+          name: zone.name,
           visibility: zone.visibility ?? "public",
           allowedCardSetIds: Object.freeze([
             ...(analysis.zoneCardSetIdsById.get(zone.id) ?? []),

@@ -127,7 +127,10 @@ export type InputTarget<
 export type AnyInput<G, F extends Features, K extends InteractionKey<G>> = {
   [N in InputKey<G, K>]: Input<G, F, K, N>;
 }[InputKey<G, K>];
-export type AnyInteraction<G, F extends Features = Record<never, never>> = {
+export type AnyInteraction<
+  G = unknown,
+  F extends Features = Record<never, never>,
+> = {
   [K in InteractionKey<G>]: Interaction<G, F, K>;
 }[InteractionKey<G>];
 
@@ -599,6 +602,7 @@ export interface Tile<G, F extends Features = Record<never, never>> {
 export interface ZoneBase<G, K extends IdOf<G, "zoneId"> = IdOf<G, "zoneId">> {
   readonly id: K;
   readonly hostId: ZoneHostId<G, K>;
+  readonly metadata?: import("../shared/interaction-schema.js").ZoneMetadata;
   /** Number of projected cards and tiles; omitted inventory contributes nothing. */
   readonly count: number;
   readonly game: CoreInstance<G>;

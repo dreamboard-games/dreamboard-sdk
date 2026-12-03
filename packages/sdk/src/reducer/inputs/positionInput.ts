@@ -4,7 +4,7 @@ import {
   zonePositions,
   type PositionTarget,
 } from "../../shared/position-target.js";
-import { resolveZoneAccess } from "../table/zones";
+import { resolveZoneAccess, resolveZoneOwner } from "../table/zones";
 import type { CollectorState, InputCollector } from "../model/spec";
 import type { ZoneDefinitions } from "../model/table";
 
@@ -25,6 +25,7 @@ export function positionInput<
   const ZoneIds extends readonly string[] = readonly string[],
 >(options: {
   zones: ZoneIds;
+  hosts?: "sharedOrOwn";
   definitions: ZoneDefinitions;
 }): InputCollector<
   typeof PositionTargetSchema,
@@ -43,6 +44,14 @@ export function positionInput<
       .zones;
     return zoneIds.flatMap((zoneId) =>
       Object.entries(zones(zoneId)).flatMap(([hostId, ids]) =>
+        (options.hosts === undefined ||
+          hostId === "table" ||
+          resolveZoneOwner(
+            state.table,
+            definitions,
+            definitions.zoneDefinitions[zoneId],
+            hostId,
+          ) === playerId) &&
         resolveZoneAccess(
           state.table,
           definitions,

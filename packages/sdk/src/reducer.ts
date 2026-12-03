@@ -1,9 +1,21 @@
+export type { ChoiceInput } from "./reducer/inputs/formInput";
+export type { ManyInputCollector } from "./reducer/inputs/many";
+export type {
+  AnyPhaseBuilder,
+  ZoneIdOf,
+  ResourceIdOf,
+  CardIdOf,
+} from "./reducer/authoring/phase-types";
 export {
   type BoundInputBuilders,
   type BoundTargetPredicate,
   type ContractTypes,
+  type ContractWithPhases,
   type GameAuthoring,
   type PhaseAuthoring,
+  type PhaseAction,
+  type PhaseCardInput,
+  type PhasePositionInput,
   type PhaseTypes,
 } from "./reducer/authoring/contract-authoring";
 export { createGame } from "./reducer/authoring/game";
