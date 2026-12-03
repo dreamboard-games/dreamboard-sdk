@@ -187,6 +187,7 @@ export function createProjectionBuilder<
       Record<
         string,
         {
+          metadata: import("../../../shared/interaction-schema.js").ZoneMetadata;
           tiles: readonly ProjectedTile[];
           cardIds: string[];
           cardViewsById: Record<string, ViewCard>;
@@ -274,7 +275,13 @@ export function createProjectionBuilder<
         }
         playableByCardId[seatCardId] = perCard;
       }
+      const definition = scope.manifest.zoneDefinitions[zoneId];
       (result[zoneId] ??= {})[seatHostId] = {
+        metadata: {
+          name: definition.name ?? zoneId,
+          scope: "scope" in definition ? definition.scope : "attached",
+          visibility: definition.visibility,
+        },
         tiles,
         cardIds,
         cardViewsById,

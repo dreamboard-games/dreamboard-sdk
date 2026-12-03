@@ -25,6 +25,7 @@ export function positionInput<
   const ZoneIds extends readonly string[] = readonly string[],
 >(options: {
   zones: ZoneIds;
+  hosts?: "sharedOrOwn";
   definitions: ZoneDefinitions;
 }): InputCollector<
   typeof PositionTargetSchema,
@@ -49,6 +50,7 @@ export function positionInput<
           definitions.zoneDefinitions[zoneId],
           hostId,
           playerId,
+          options.hosts,
         )
           ? [{ zoneId, hostId, size: ids.length }]
           : [],

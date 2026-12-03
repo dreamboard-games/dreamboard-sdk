@@ -20,6 +20,7 @@ export type Brand<Value, Name extends string> = Value & {
 
 /** Static definitions belong to the compiled manifest, never a session checkpoint. */
 export type ZoneDefinition = {
+  readonly name?: string;
   readonly visibility: "public" | "ownerOnly" | "hidden";
   readonly allowedCardSetIds: readonly string[];
 } & (

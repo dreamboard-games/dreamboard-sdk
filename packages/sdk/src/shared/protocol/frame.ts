@@ -47,6 +47,8 @@ export type ActionInteractionDescriptor<Interaction extends string = string> =
   InteractionDescriptor<Interaction>;
 
 export interface ZoneHandlesSnapshot<Interaction extends string = string> {
+  /** Older projection sources may omit display metadata. */
+  readonly metadata?: import("../interaction-schema.js").ZoneMetadata;
   readonly tiles: readonly ProjectedTile[];
   readonly cardIds: readonly string[];
   /** Complete views of the cards the seat can see, by card id. */

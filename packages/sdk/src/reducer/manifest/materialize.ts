@@ -1109,6 +1109,7 @@ function materializeManifest(
         ...("scope" in zone
           ? { scope: zone.scope }
           : { attachedTo: zone.attachedTo }),
+        name: zone.name,
         visibility: zone.visibility ?? "public",
         allowedCardSetIds: zone.allowedCardSetIds ?? [],
       },

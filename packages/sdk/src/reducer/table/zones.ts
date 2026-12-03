@@ -197,18 +197,20 @@ export function resolveZoneAccess(
   definition: ZoneDefinition,
   hostId: string,
   viewerId: string,
+  hosts?: "sharedOrOwn",
 ): boolean {
-  if (definition.visibility === "public") {
-    resolveZoneHost(table, definitions, definition, hostId);
-    return true;
-  }
   const { owner, shared } = resolveZoneHost(
     table,
     definitions,
     definition,
     hostId,
   );
-  return (definition.visibility === "hidden" && shared) || owner === viewerId;
+  if (hosts === "sharedOrOwn" && !shared && owner !== viewerId) return false;
+  return (
+    definition.visibility === "public" ||
+    (definition.visibility === "hidden" && shared) ||
+    owner === viewerId
+  );
 }
 
 /** Validate the final parent graph before mutating any ordered memberships. */

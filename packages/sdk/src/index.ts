@@ -173,3 +173,6 @@ export {
   PLAYER_SEAT_COLORS,
   playerSeatColor,
 } from "./shared/protocol/players.js";
+
+export * from "./headless/table-types.js";
+export type { ZoneMetadata } from "./shared/interaction-schema.js";

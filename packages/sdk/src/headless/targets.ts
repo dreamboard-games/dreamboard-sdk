@@ -180,7 +180,7 @@ type PositionValue<G, K extends InteractionKey<G>> = unknown extends G
         : never;
     }[InputKey<G, K>];
 /** A dragged card's insertion point in a zone, as a position input takes it. */
-export type PositionDropTarget<G> = {
+export type PositionDropTarget<G = unknown> = {
   [K in InteractionKey<G>]: [KeysOfKind<G, K, "position">] extends [never]
     ? never
     : {

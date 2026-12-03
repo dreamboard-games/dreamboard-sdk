@@ -196,7 +196,16 @@ export const InteractionDescriptorSchema = InteractionBaseSchema.extend({
   kind: z.literal("action"),
 }).strict();
 
+/** Public display information for an already disclosed zone host. */
+export const ZoneMetadataSchema = z.strictObject({
+  name: z.string(),
+  scope: z.enum(["shared", "perPlayer", "attached"]),
+  visibility: z.enum(["public", "ownerOnly", "hidden"]),
+});
+export type ZoneMetadata = Readonly<z.infer<typeof ZoneMetadataSchema>>;
+
 export const ZoneInteractionRefsSchema = z.strictObject({
+  metadata: ZoneMetadataSchema.optional(),
   tiles: z.array(ProjectedTileSchema),
   cardIds: z.array(z.string()),
   cardViewsById: z.record(z.string(), ViewCardSchema),

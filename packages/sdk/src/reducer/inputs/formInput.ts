@@ -55,6 +55,14 @@ type FormCollector<
   ) => Domain;
 };
 
+/** A choice collector with its admitted value and choice-domain presentation. */
+export type ChoiceInput<Value extends ChoiceValue> = FormCollector<
+  SchemaLike<ChoiceValue>,
+  CollectorState,
+  ChoiceDomainDescriptor,
+  Value
+>;
+
 type DomainChoice<Value extends ChoiceValue> = {
   value: Value;
   label: string;
