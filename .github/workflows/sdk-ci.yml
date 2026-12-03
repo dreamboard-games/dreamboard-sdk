@@ -54,6 +54,11 @@ jobs:
       - name: Verify standalone starter against the candidate packages
         working-directory: ${{ runner.temp }}/dreamboard-game
         run: |
-          pnpm add --save-exact "$RUNNER_TEMP"/packages/*.tgz
+          for package in sdk table; do
+            archives=("$RUNNER_TEMP"/packages/dreamboard-games-"$package"-*.tgz)
+            test "${#archives[@]}" -eq 1 && test -f "${archives[0]}"
+            npm pkg set "dependencies.@dreamboard-games/$package=file:${archives[0]}"
+          done
+          pnpm install --no-frozen-lockfile
           pnpm check
           pnpm build
