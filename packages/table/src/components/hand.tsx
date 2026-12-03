@@ -389,6 +389,29 @@ export function Hand({
     const id = ids.find((candidate) => candidate === value);
     if (id !== undefined) setLastPointed(id);
   };
+  // Keep a picked-up card readable if the mouse stays in its hand. Capture
+  // and shared-layout motion can prevent the layer receiving pointerleave.
+  const draggingPointedCard = Boolean(overlay && lastPointed !== null);
+  useLayoutEffect(() => {
+    if (!draggingPointedCard || !clip) return;
+    const clearOutside = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const { left, top, right, bottom } = clip.getBoundingClientRect();
+      if (
+        event.clientX < left ||
+        event.clientX > right ||
+        event.clientY < top ||
+        event.clientY > bottom
+      )
+        setLastPointed(null);
+    };
+    window.addEventListener("pointermove", clearOutside, true);
+    window.addEventListener("pointerup", clearOutside, true);
+    return () => {
+      window.removeEventListener("pointermove", clearOutside, true);
+      window.removeEventListener("pointerup", clearOutside, true);
+    };
+  }, [clip, draggingPointedCard]);
   const focusedId =
     (menuCardId !== null && ids.includes(menuCardId) ? menuCardId : null) ??
     activeCardId ??
@@ -534,9 +557,6 @@ export function Hand({
                 {...row.props}
                 className="db-hand-layer"
                 style={{ ...row.props.style, top: headroom, height }}
-                // A pickup can move the pressed card out of this layer before
-                // it receives pointerleave. Its idle hover ends at the press.
-                onPointerDownCapture={() => setLastPointed(null)}
                 onPointerMove={pointed}
                 onPointerLeave={() => setLastPointed(null)}
               >
