@@ -161,7 +161,7 @@ export function CardControl({
         (presentation.hidden ? "Face-down card" : getCardLabel?.(card)) ??
         (card.hidden ? "Face-down card" : String(card.id))
       }
-      data-card-type={card.view?.cardType}
+      data-card-type={presentation.hidden ? undefined : card.view?.cardType}
       data-card-state={state}
       data-shake={shake ? (shake % 2 ? "a" : "b") : undefined}
       onClick={(event) => {

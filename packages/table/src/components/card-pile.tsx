@@ -47,7 +47,13 @@ export function CardPile({
     : undefined;
   const top = cards[0];
   return (
-    <div {...props} className={`db-card-pile ${className}`}>
+    <div
+      {...props}
+      data-zone-id={zoneId}
+      data-host-id={hostId}
+      data-display="pile"
+      className={`db-card-pile ${className}`}
+    >
       <Pile
         count={
           (count === undefined ? presentation.count : count + pendingDelta) -

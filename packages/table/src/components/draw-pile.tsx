@@ -406,6 +406,9 @@ export function DrawPile(props: DrawPileProps) {
         count={lifted ? count - 1 : count}
         label={label}
         empty={count === 0 ? drawControl : undefined}
+        data-zone-id={zoneId}
+        data-host-id={hostId}
+        data-display="pile"
         data-zone={zoneId}
         data-zone-host={hostId}
         className={className}

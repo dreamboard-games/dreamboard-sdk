@@ -302,6 +302,24 @@
     grid-area: more;
     margin-top: 0.5rem;
   }
+  .db-turn-banner {
+    position: fixed;
+    inset: 30% 0 auto;
+    z-index: 55;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .db-turn-banner > p {
+    margin: 0;
+    padding: 0.5rem 1.5rem;
+    border-radius: 999px;
+    background: var(--table-foreground);
+    color: #2a0e06;
+    box-shadow: var(--elevation-drag);
+    font-size: var(--text-display);
+    font-weight: 800;
+  }
   .db-move-notice-toast {
     width: 100%;
   }

@@ -480,6 +480,9 @@ export function Hand({
         {...(!overlay || canReorderHere ? area.props : {})}
         {...browsing.props}
         aria-label={label}
+        data-zone-id={zoneId}
+        data-host-id={hostId}
+        data-display="hand"
         data-zone={zoneId}
         data-zone-host={hostId}
         data-draw-target={drawTarget || undefined}

@@ -2,6 +2,7 @@ import type game from "../../../examples/reference-games/hearts/app/game";
 import { createTable, TileTableSurface } from "./index";
 import type { TableZoneDefinition, TableZoneProps } from "./types";
 type Hearts = typeof game;
+declare const seat: import("@dreamboard-games/sdk").IdOf<Hearts, "playerId">;
 const { GameTable, TableZone, Hand } = createTable<Hearts>();
 declare const zone: TableZoneDefinition<Hearts>;
 declare const hostId: TableZoneProps<Hearts>["hostId"];
@@ -45,47 +46,6 @@ export const narrowGame = (
         params: { cardId: "clubs-2" },
       }}
     />
-    {/* @ts-expect-error A shuffle command needs the chosen interaction's inputs. */}
-    <TableZone
-      zone={zone}
-      hostId={hostId}
-      shuffle={{ interaction: "playing.playCard" }}
-    />
-    {/* @ts-expect-error The other phase's payload is an array keyed by cardIds. */}
-    <TableZone
-      zone={zone}
-      hostId={hostId}
-      shuffle={{ interaction: "passing.submit", params: { cardId: "clubs-2" } }}
-    />
-    {/* @ts-expect-error Unknown shuffle action. */}
-    <TableZone
-      zone={zone}
-      hostId={hostId}
-      shuffle={{ interaction: "play.shuffle" }}
-    />
-    {/* @ts-expect-error This card id was never declared. */}
-    <TableZone
-      zone={zone}
-      hostId={hostId}
-      shuffle={{ interaction: "playing.playCard", params: { cardId: "joker" } }}
-    />
-    {/* @ts-expect-error Draw also discriminates action parameters. */}
-    <TableZone
-      zone={zone}
-      hostId={hostId}
-      draw={{
-        destinationZoneId: "hand",
-        destinationHostId: "player-1",
-        interaction: "playing.playCard",
-        params: { amount: 5 },
-      }}
-    />
-    {/* @ts-expect-error No position-input interactions in this game. */}
-    <TableZone
-      zone={zone}
-      hostId={hostId}
-      reorder={{ interaction: "playing.playCard" }}
-    />
     {/* @ts-expect-error Unknown layout slot. */}
     <GameTable layout={{ cemetery: { display: "pile" } }} />
     {/* @ts-expect-error Hand host is a player. */}
@@ -98,3 +58,31 @@ export const wideGame = (
     layout={{ community: { display: "row", size: "wide", newRow: true } }}
   />
 );
+
+// Compile the complete bound prop contracts, including parameters required by direct submissions.
+function checkZone(props: Partial<TableZoneProps<Hearts>>) {
+  return props;
+}
+// @ts-expect-error The command is missing its card input.
+checkZone({ shuffle: { interaction: "playing.playCard" } });
+checkZone({
+  // @ts-expect-error A different phase takes a multi-card parameter.
+  shuffle: { interaction: "passing.submit", params: { cardId: "clubs-2" } },
+});
+// @ts-expect-error Unknown shuffle action.
+checkZone({ shuffle: { interaction: "play.shuffle" } });
+checkZone({
+  // @ts-expect-error Undeclared card id.
+  shuffle: { interaction: "playing.playCard", params: { cardId: "joker" } },
+});
+// @ts-expect-error A concrete game without position inputs cannot reorder.
+checkZone({ reorder: { interaction: "playing.playCard" } });
+checkZone({
+  draw: {
+    destinationZoneId: "hand",
+    destinationHostId: seat,
+    interaction: "playing.playCard",
+    // @ts-expect-error Draw parameters come from the selected interaction.
+    params: { amount: 5 },
+  },
+});

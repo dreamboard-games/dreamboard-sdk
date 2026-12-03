@@ -31,6 +31,8 @@ export function DropArea({
   const incoming = useGame((game) => game.drag.active?.cardIds.length ?? 0);
   return (
     <section
+      data-zone-id={zone?.zoneId}
+      data-host-id={zone?.hostId}
       {...props}
       {...area.props}
       aria-label={label}

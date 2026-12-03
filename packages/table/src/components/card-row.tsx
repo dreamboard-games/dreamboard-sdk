@@ -198,6 +198,9 @@ export function CardRow({
           ref={row}
           data-crowded={crowded || undefined}
           className={`db-card-row ${className}`}
+          data-zone-id={zoneId}
+          data-host-id={hostId}
+          data-display="row"
           data-zone={zoneId}
           data-zone-host={hostId}
         >
