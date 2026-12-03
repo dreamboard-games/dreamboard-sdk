@@ -128,6 +128,10 @@ test("a zone reorders its own cards and routes incoming cards to its move fallba
       reorder,
     }),
   ).toEqual({
+    binding: null,
+    positionReorder: insert,
+  });
+  expect(zoneDropRoutes(zone, "A", [anotherZone], { drop: primary })).toEqual({
     binding: primary,
     positionReorder: undefined,
   });

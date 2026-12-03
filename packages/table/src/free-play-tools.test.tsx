@@ -5,6 +5,7 @@ import {
   createGame,
   z,
 } from "@dreamboard-games/sdk/reducer";
+import { zoneDropRoutes } from "./components/zone";
 import { localSource } from "@dreamboard-games/sdk/testing";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -255,6 +256,57 @@ const game = model.assemble({
 });
 
 describe("composable manual actions", () => {
+  it("routes a legal play to its primary drop and a blocked play to its insertion slot without a whole-zone fallback", async () => {
+    const source = await localSource(game, { players: 2, seed: 5 });
+    const { GameProvider, useGame } = createTable<unknown>();
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    function Route({ id }: { id: string }) {
+      const card = useGame().cards.get(id);
+      const zone = {
+        id: "table",
+        name: "Trick",
+        scope: "shared",
+        visibility: "public",
+        layout: { display: "row" },
+      } as const;
+      const { binding, positionReorder } = zoneDropRoutes(
+        zone,
+        "table",
+        [card],
+        {
+          drop: { interaction: "playing.play" },
+          insert: { interaction: "playing.placeAt" },
+        },
+      );
+      return (
+        <output data-card={id}>
+          {[binding?.interaction, positionReorder?.interaction]
+            .filter(Boolean)
+            .join(",")}
+        </output>
+      );
+    }
+    try {
+      await act(async () =>
+        root.render(
+          <GameProvider source={source}>
+            <Route id="heart" />
+            <Route id="club" />
+          </GameProvider>,
+        ),
+      );
+      expect(host.querySelector('[data-card="heart"]')?.textContent).toBe(
+        "playing.play",
+      );
+      expect(host.querySelector('[data-card="club"]')?.textContent).toBe(
+        "playing.placeAt",
+      );
+    } finally {
+      await act(async () => root.unmount());
+      source.dispose();
+    }
+  });
   it("inserts one card at a precise position in an accessible, compatible destination", async () => {
     const source = await localSource(game, { players: 2, seed: 5 });
     const place = (

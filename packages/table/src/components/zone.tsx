@@ -328,7 +328,7 @@ export function zoneDropRoutes(
     return { binding: null, positionReorder: undefined };
   const binding =
     drop &&
-    (!fallbackDrop ||
+    ((!fallbackDrop && !insert) ||
       dragged?.every((card) => {
         if (!card || (zone.scope === "perPlayer" && card.hostId !== hostId))
           return false;
