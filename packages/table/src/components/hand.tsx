@@ -382,7 +382,7 @@ export function Hand({
   // focus, so a slow sweep never drops the hand; leaving the hand clears it.
   const [lastPointed, setLastPointed] = useState<CardId | null>(null);
   const pointed = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse") return;
+    if (event.pointerType !== "mouse" || event.buttons !== 0) return;
     const value = (event.target as Element)
       .closest("[data-card]")
       ?.getAttribute("data-card");
@@ -534,6 +534,9 @@ export function Hand({
                 {...row.props}
                 className="db-hand-layer"
                 style={{ ...row.props.style, top: headroom, height }}
+                // A pickup can move the pressed card out of this layer before
+                // it receives pointerleave. Its idle hover ends at the press.
+                onPointerDownCapture={() => setLastPointed(null)}
                 onPointerMove={pointed}
                 onPointerLeave={() => setLastPointed(null)}
               >
