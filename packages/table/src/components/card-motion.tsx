@@ -204,8 +204,14 @@ export function cardEntry(
       ? `[data-zone="${CSS.escape(origin.zone)}"][data-zone-host="${CSS.escape(origin.hostId)}"]`
       : `[data-player="${CSS.escape(origin.player)}"]`,
   );
+  const groupOverlay = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-drag-cards]"),
+  ).find((element) =>
+    element.dataset.dragCards?.split("\n").includes(String(card.id)),
+  );
   const place =
     document.querySelector(`[data-drag-card="${id}"]`) ??
+    groupOverlay ??
     from?.querySelector(`[data-card="${id}"]`) ??
     from;
   if (place) {

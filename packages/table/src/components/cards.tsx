@@ -1,11 +1,13 @@
 import { motion } from "motion/react";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 
@@ -121,6 +123,14 @@ export function TableCard({
     if (!landing.current)
       setFlight({ box: { x, y, width, height, rotate: 0 }, hidden: false });
   }, []);
+  const trailingCards =
+    overlay?.cardId === card.id && overlay.cardIds.length > 1
+      ? overlay.cardIds
+          .filter((id) => id !== card.id)
+          .slice(0, 2)
+          .map((id) => game.cards.find(id))
+          .filter((entry): entry is GameCard => entry !== undefined)
+      : [];
   return (
     <CardControl
       cardId={card.id}
@@ -159,6 +169,15 @@ export function TableCard({
               overlay={overlay}
               width={anchor.offsetWidth}
               onRelease={release}
+              trailing={trailingCards.map((entry, index) => ({
+                id: entry.id,
+                depth: index + 1,
+                node: overlay.fit.concealed ? (
+                  <CardBack image={backImageOf(entry)} />
+                ) : (
+                  renderFace(entry, "idle", false)
+                ),
+              }))}
             >
               {overlay.fit.concealed ? (
                 <CardBack image={backImageOf(card)} />
@@ -167,7 +186,8 @@ export function TableCard({
               )}
               {overlay.cardIds.length > 1 ? (
                 <span className="db-table-selection-count">
-                  {overlay.cardIds.length} cards
+                  {overlay.cardIds.length}
+                  <span className="sr-only"> cards</span>
                 </span>
               ) : null}
             </DragCopy>
@@ -197,20 +217,97 @@ function placementOf(element: HTMLElement) {
   return { x, y, width, height, rotate: 0 };
 }
 
+/** Subtle pointer-velocity lag for cards trailing beneath a dragged stack. */
+function useVelocityLag(
+  targetRef: RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+) {
+  useEffect(() => {
+    const element = targetRef.current;
+    if (!element) return;
+    const clear = () => {
+      element.style.removeProperty("--drag-lag-x");
+      element.style.removeProperty("--drag-lag-y");
+      element.style.removeProperty("--drag-lag-rot");
+    };
+    if (!enabled || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      clear();
+      return;
+    }
+    let lastX: number | null = null;
+    let lastY: number | null = null;
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let raf = 0;
+    const clamp = (value: number, max: number) =>
+      Math.max(-max, Math.min(max, value));
+    const tick = () => {
+      curX += (targetX - curX) * 0.22;
+      curY += (targetY - curY) * 0.22;
+      targetX *= 0.78;
+      targetY *= 0.78;
+      element.style.setProperty("--drag-lag-x", `${curX.toFixed(2)}px`);
+      element.style.setProperty("--drag-lag-y", `${curY.toFixed(2)}px`);
+      element.style.setProperty(
+        "--drag-lag-rot",
+        `${clamp(curX * 0.45, 6).toFixed(2)}deg`,
+      );
+      if (
+        Math.abs(curX) > 0.08 ||
+        Math.abs(curY) > 0.08 ||
+        Math.abs(targetX) > 0.08 ||
+        Math.abs(targetY) > 0.08
+      ) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        raf = 0;
+        clear();
+      }
+    };
+    const onMove = (event: PointerEvent) => {
+      if (lastX !== null && lastY !== null) {
+        const dx = event.clientX - lastX;
+        const dy = event.clientY - lastY;
+        targetX = clamp(targetX - dx * 0.45, 13);
+        targetY = clamp(targetY - dy * 0.45, 10);
+        if (!raf) raf = requestAnimationFrame(tick);
+      }
+      lastX = event.clientX;
+      lastY = event.clientY;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      if (raf) cancelAnimationFrame(raf);
+      clear();
+    };
+  }, [targetRef, enabled]);
+}
+
 /** Follows the pointer, and reports where it was let go as it leaves. */
 function DragCopy({
   overlay,
   width,
   onRelease,
+  trailing = [],
   children,
 }: {
   overlay: NonNullable<ReturnType<typeof useDragOverlay>>;
   width: number;
   onRelease(box: DOMRect): void;
+  trailing?: readonly {
+    readonly id: string;
+    readonly depth: number;
+    readonly node: ReactNode;
+  }[];
   children: ReactNode;
 }) {
   const copy = useRef<HTMLDivElement>(null);
+  const stack = useRef<HTMLDivElement>(null);
   useSnapTick(overlay.fit.snapped);
+  useVelocityLag(stack, trailing.length > 0 && !overlay.fit.snapped);
   const follow = overlay.ref;
   const ref = useCallback(
     (element: HTMLDivElement | null) => {
@@ -228,6 +325,10 @@ function DragCopy({
     <div
       ref={ref}
       data-drag-card={overlay.cardId}
+      data-drag-cards={
+        overlay.cardIds.length > 1 ? overlay.cardIds.join("\n") : undefined
+      }
+      data-drag-snapped={overlay.fit.snapped || undefined}
       className="db-drag-overlay"
       style={{ "--card-w": `${width}px` } as CSSProperties}
     >
@@ -236,7 +337,19 @@ function DragCopy({
         animate={{ scale: dragCopyScale(overlay.fit) }}
         transition={overlay.fit.scale === null ? cardPickup : cardSettle}
       >
-        {children}
+        <div ref={stack} className="db-drag-stack">
+          {[...trailing].reverse().map((item) => (
+            <div
+              key={item.id}
+              aria-hidden="true"
+              className="db-drag-stack-trail"
+              data-stack-depth={item.depth}
+            >
+              <div className="db-drag-stack-card">{item.node}</div>
+            </div>
+          ))}
+          <div className="db-drag-stack-lead">{children}</div>
+        </div>
       </motion.div>
     </div>,
     document.body,

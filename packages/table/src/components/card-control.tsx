@@ -142,6 +142,10 @@ export function CardControl({
     ) : (
       renderCard(card, state)
     );
+  const draggedInOverlay = Boolean(
+    overlay?.cardIds.includes(cardId) && !presentation.isPending,
+  );
+  const dragGhost = draggedInOverlay && (overlay?.cardIds.length ?? 0) > 1;
   const control = (
     <button
       {...gesture.props}
@@ -150,12 +154,11 @@ export function CardControl({
       className={className}
       disabled={disabled || gesture.isPending}
       data-pending-move={gesture.isPending || undefined}
+      data-drag-ghost={dragGhost || undefined}
       style={{
         ...gesture.props.style,
         ...style,
-        ...(overlay?.cardIds.includes(cardId) && !presentation.isPending
-          ? { visibility: "hidden" }
-          : {}),
+        ...(draggedInOverlay && !dragGhost ? { visibility: "hidden" } : {}),
       }}
       data-value={card.id}
       data-card={card.id}

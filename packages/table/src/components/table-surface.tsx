@@ -17,6 +17,8 @@ export interface TableSurfaceProps<G = unknown> {
   renderPlayer(player: TablePlayer): ReactNode;
   /** The viewer's turn controls, opposite their seat above the hand. */
   readonly controls: ReactNode;
+  /** Quiet utility controls (such as Controls help) paired with the viewer's seat. */
+  readonly utility?: ReactNode;
 }
 
 /** Zones that wrap within the room they are given, as beside a seat. */
@@ -126,15 +128,17 @@ export function TableSlot({
   );
 }
 
-/** The viewer's seat and turn controls above a full-width hand, with their piles at its ends. */
+/** The viewer's seat and turn controls flanking the hand in landscape, or sharing a bar above it on narrow screens. */
 export function TableDock({
   seat,
+  utility,
   controls,
   start,
   hand,
   end,
 }: {
   readonly seat?: ReactNode;
+  readonly utility?: ReactNode;
   readonly controls?: ReactNode;
   /** `TableSlot`s for piles at the hand's left end. */
   readonly start?: ReactNode;
@@ -146,7 +150,10 @@ export function TableDock({
   return (
     <footer className="db-table-dock">
       <div className="db-table-player-bar">
-        {seat}
+        <div className="db-table-player-seat">
+          {seat}
+          {utility}
+        </div>
         <div className="db-table-turn-controls">{controls}</div>
       </div>
       <div className="db-table-hand-row">
@@ -215,6 +222,7 @@ export function TableSurface({
   renderZone,
   renderPlayer,
   controls,
+  utility,
 }: TableSurfaceProps) {
   const references = zones.filter(
     (zone) => zone.layout.display === "reference",
@@ -272,7 +280,34 @@ export function TableSurface({
                 className="db-table-opponent"
                 aria-label={player.name}
               >
-                <div className="db-table-opponent-summary">
+                <div
+                  className="db-table-opponent-summary"
+                  data-expandable={
+                    opponents.length > 1 && opponentCards.length > 0
+                      ? "true"
+                      : undefined
+                  }
+                  data-selected={
+                    opponents.length > 1 &&
+                    opponentCards.length > 0 &&
+                    shownOpponent === player.id
+                      ? "true"
+                      : undefined
+                  }
+                  onClick={
+                    opponents.length > 1 && opponentCards.length > 0
+                      ? (event) => {
+                          if (
+                            (event.target as Element).closest(
+                              'button, a, input, [role="button"]',
+                            )
+                          )
+                            return;
+                          setChosenOpponent(player.id);
+                        }
+                      : undefined
+                  }
+                >
                   {renderPlayer(player)}
                   <div className="db-table-seat-piles">
                     <ZoneArea
@@ -290,7 +325,10 @@ export function TableSurface({
                       aria-controls={`${id}-${player.id}`}
                       onClick={() => setChosenOpponent(player.id)}
                     >
-                      Cards
+                      <span
+                        className="db-table-opponent-chevron"
+                        aria-hidden="true"
+                      />
                     </button>
                   ) : null}
                 </div>
@@ -344,6 +382,7 @@ export function TableSurface({
       dock={
         <TableDock
           seat={viewer ? renderPlayer(viewer) : null}
+          utility={utility}
           controls={controls}
           start={own(leftPiles)}
           hand={own(handZones)}
@@ -403,6 +442,7 @@ export function TileTableSurface({
   renderZone,
   renderPlayer,
   controls,
+  utility,
   renderTile = (player, cards) => (
     <div className="db-table-tile">
       {renderPlayer(player)}
@@ -441,6 +481,7 @@ export function TileTableSurface({
       }
       dock={
         <TableDock
+          utility={utility}
           controls={controls}
           hand={
             <div className="db-table-tile-hand">
