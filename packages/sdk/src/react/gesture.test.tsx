@@ -360,11 +360,19 @@ test("a finger sliding along a row raises the card resting under it and lifting 
   expect(get("red")!.dataset.active).toBeUndefined();
   expect(get("blue")!.dataset.active).toBe("true");
   await up(touch(30));
-  // The browser's own click after the slide is swallowed.
+  // Compatibility mouse events on red must not dismiss a menu opened on blue.
+  const mouseEvent = (type: string) =>
+    new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1 });
+  for (const type of ["mousedown", "mouseup"]) {
+    expect(get("red")!.dispatchEvent(mouseEvent(type))).toBe(false);
+  }
   await click(get("red")!);
   expect(get("drafts")!.textContent).toContain('"card":"blue"');
   expect(get("drafts")!.textContent).not.toContain('"card":"red"');
   expect(get("blue")!.dataset.active).toBeUndefined();
+  await down(get("red")!, { pointerType: "mouse", x: 10, y: 10 });
+  expect(get("red")!.dispatchEvent(mouseEvent("mousedown"))).toBe(true);
+  await up({ pointerType: "mouse", x: 10, y: 10 });
 });
 
 test("a finger that slides off the row chooses nothing", async () => {

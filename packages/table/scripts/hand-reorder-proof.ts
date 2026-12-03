@@ -136,6 +136,11 @@ export async function proveHandReorder(page: Page, touch: boolean) {
   }
   await expect(gap).toHaveCount(0);
   await near("Cancelling restores the hand", () => centre(moved[6]), rest[6]);
+  await near(
+    "The cancelled card returns home",
+    () => centre(moved[0]),
+    rest[0],
+  );
   expect(await zone()).toEqual(moved);
 
   // Released away from the hand, the card goes home.

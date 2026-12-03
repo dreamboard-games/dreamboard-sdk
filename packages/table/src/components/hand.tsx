@@ -382,13 +382,36 @@ export function Hand({
   // focus, so a slow sweep never drops the hand; leaving the hand clears it.
   const [lastPointed, setLastPointed] = useState<CardId | null>(null);
   const pointed = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse") return;
+    if (event.pointerType !== "mouse" || event.buttons !== 0) return;
     const value = (event.target as Element)
       .closest("[data-card]")
       ?.getAttribute("data-card");
     const id = ids.find((candidate) => candidate === value);
     if (id !== undefined) setLastPointed(id);
   };
+  // Keep a picked-up card readable if the mouse stays in its hand. Capture
+  // and shared-layout motion can prevent the layer receiving pointerleave.
+  const draggingPointedCard = Boolean(overlay && lastPointed !== null);
+  useLayoutEffect(() => {
+    if (!draggingPointedCard || !clip) return;
+    const clearOutside = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const { left, top, right, bottom } = clip.getBoundingClientRect();
+      if (
+        event.clientX < left ||
+        event.clientX > right ||
+        event.clientY < top ||
+        event.clientY > bottom
+      )
+        setLastPointed(null);
+    };
+    window.addEventListener("pointermove", clearOutside, true);
+    window.addEventListener("pointerup", clearOutside, true);
+    return () => {
+      window.removeEventListener("pointermove", clearOutside, true);
+      window.removeEventListener("pointerup", clearOutside, true);
+    };
+  }, [clip, draggingPointedCard]);
   const focusedId =
     (menuCardId !== null && ids.includes(menuCardId) ? menuCardId : null) ??
     activeCardId ??

@@ -11,12 +11,13 @@ import { createRoot } from "react-dom/client";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createTable, type TableZoneProps } from "./index";
 import {
+  describeFreePlayMove,
   FreePlayCardFace,
   FreePlaySeat,
   FreePlaySelectionBar,
   freePlayZoneProps,
 } from "./free-play-ui";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { freePlayTools } from "./free-play-tools";
 import {
   freePlayStateSchema,
@@ -25,6 +26,17 @@ import {
   freePlaySlotId,
 } from "./free-play-state";
 import { applyFreePlaySetup } from "./free-play-setup";
+
+// React DOM and the portalled card menus discover the document at import time.
+vi.hoisted(async () => {
+  const { GlobalRegistrator } = await import("@happy-dom/global-registrator");
+  GlobalRegistrator.register();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+afterAll(async () => {
+  await GlobalRegistrator.unregister();
+  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+});
 
 const contract = compileManifest({
   players: { minPlayers: 2, maxPlayers: 2 },
@@ -59,7 +71,7 @@ const contract = compileManifest({
     },
   ],
   resources: [
-    { id: "score", name: "Score" },
+    { id: "score", name: "Score", icon: "★" },
     { id: "secret", name: "Secret", visibility: "owner" },
   ],
   cardSets: [
@@ -191,6 +203,9 @@ const game = model.assemble({
         }),
         order: manual.reorder({ zones: ["hand", "reserve", "table"] }),
         shuffle: manual.shuffle({ zones: ["deck", "hand"] }),
+        exhaust: manual.exhaust({ zones: ["hand"] }),
+        flip: manual.flip({ zones: ["hand"] }),
+        relocate: manual.move({ zones: ["hand", "table"] }),
         mark: manual.addDamage({ zones: ["reserve"] }),
         increase: manual.increaseCounter({ counters: ["secret", "score"] }),
         finish: playing.interaction({
@@ -373,8 +388,6 @@ describe("composable manual actions", () => {
 });
 
 it("uses manual UI slots with a phase that omits move and renames damage", async () => {
-  GlobalRegistrator.register();
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -391,6 +404,14 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
           handZones={["hand"]}
           increaseCounter="increase"
         />
+        <FreePlaySeat
+          player={game.players.getAll()[1]}
+          view={game.view}
+          layout={{ hand: { display: "hand" }, reserve: { display: "row" } }}
+        />
+        <p role="status">
+          {describeFreePlayMove(game.view, game.players.getAll())}
+        </p>
         <button onClick={() => game.cardSelection.toggle(card.id)}>
           Select card
         </button>
@@ -407,6 +428,16 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
         </GameProvider>,
       ),
     );
+    expect(host.querySelector(".db-seat-cards")?.textContent).toBe("1 card");
+    expect(
+      host
+        .querySelector(".db-free-play-counter [aria-hidden]")
+        ?.textContent?.trim(),
+    ).toBe("★");
+    expect(
+      host.querySelector('button[aria-label="Increase Score"]'),
+    ).not.toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("");
     const select = Array.from(host.querySelectorAll("button")).find(
       (b) => b.textContent === "Select card",
     )!;
@@ -417,11 +448,16 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
     )!;
     await act(async () => damage.click());
     expect(host.textContent).toContain("1 damage");
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+      "player-1 added damage",
+    );
     expect(host.textContent).toContain("Secret 3");
     const bindings = freePlayZoneProps({ id: "hand" }, "player-1", {
       reorder: "playing.order",
     }) satisfies Pick<TableZoneProps<typeof game>, "reorder" | "fallbackDrop">;
-    expect(bindings).toEqual({ reorder: { interaction: "playing.order" } });
+    expect(bindings).toMatchObject({
+      reorder: { interaction: "playing.order" },
+    });
     const full = freePlayZoneProps({ id: "deck" }, "table", {
       move: "sandbox.move",
       shuffle: "playing.shuffle",
@@ -433,8 +469,69 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    await GlobalRegistrator.unregister();
-    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  }
+});
+
+it("explains a blocked play alongside manual tools and exhausts an unselected opponent card", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, TableZone } = createTable<typeof game>();
+  const zone = {
+    id: "hand",
+    name: "Cards",
+    scope: "perPlayer",
+    visibility: "public",
+    layout: { display: "reference" },
+  } as const;
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          {(["player-1", "player-2"] as const).map((hostId) => (
+            <TableZone
+              key={hostId}
+              zone={zone}
+              hostId={asPlayerId(hostId)}
+              {...freePlayZoneProps(zone, hostId, {
+                move: "playing.relocate",
+                reorder: "playing.order",
+              })}
+            />
+          ))}
+        </GameProvider>,
+      ),
+    );
+    const card = (id: string) =>
+      host.querySelector<HTMLButtonElement>(`button[data-card="${id}"]`)!;
+    const command = (label: string) =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (item) => item.textContent?.includes(label),
+      );
+    await act(async () => card("club").click());
+    expect(
+      document.querySelector('[role="menu"] [role="status"]')?.textContent,
+    ).toBe("You can't play card this card now.");
+    expect(command("Move")).toBeDefined();
+    expect(command("Flip")).toBeDefined();
+    await act(async () => command("Exhaust")!.click());
+    expect(source.inspect().frame.view).toHaveProperty(
+      ["markers", freePlaySlotId("hand", "player-1"), 1, "exhausted"],
+      true,
+    );
+
+    await act(async () => card("other").click());
+    expect(document.querySelector('[role="menu"] [role="status"]')).toBeNull();
+    await act(async () => command("Exhaust")!.click());
+    expect(source.inspect().frame.view).toHaveProperty(
+      ["markers", freePlaySlotId("hand", "player-2"), 0, "exhausted"],
+      true,
+    );
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
   }
 });
 

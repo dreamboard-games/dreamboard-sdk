@@ -4,6 +4,12 @@
 .db-free-play-card {
   position: relative;
 }
+.db-free-play-card[data-exhausted] {
+  rotate: 90deg;
+}
+.db-free-play-card[data-exhausted] .db-free-play-markers > span {
+  rotate: -90deg;
+}
 .db-free-play-markers {
   position: absolute;
   inset: auto 0.25rem 0.25rem;

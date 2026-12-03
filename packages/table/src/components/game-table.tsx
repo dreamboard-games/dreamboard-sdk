@@ -61,12 +61,10 @@ export function GameTable({
   }
   const players = game.players.getAll();
   function zoneSlot(zone: TableZoneDefinition, hostId: string) {
-    if (!game.zones.find(zone.id, hostId)) return null;
-    return renderZone ? (
-      renderZone(zone, hostId, dealing)
-    ) : (
+    if (renderZone) return renderZone(zone, hostId, dealing);
+    return game.zones.find(zone.id, hostId) ? (
       <TableZone zone={zone} hostId={hostId} renderCard={renderCard} />
-    );
+    ) : null;
   }
   return (
     <DealShuffleCue value={shuffle}>

@@ -27,6 +27,8 @@ Import the compiled styles once in `ui/style.css`. If you use Tailwind, place it
 }
 ```
 
+For an editor that renders only table regions and slots, import `@dreamboard-games/table/surface.css` to apply their geometry without loading the game controls or Tailwind styles.
+
 ## Choose a layout
 
 **Tier 1 — Standard table.** Start with `GameTable`. Choose displays for manifest zones and use its slots to add status, turn controls, actions, a footer, or custom player and zone renderers.
@@ -97,3 +99,6 @@ const interactions = {
 The SDK applies the `where` predicate to seat choices and submitted plays. A single reorder interaction covers all listed zones. Each card stays in its original zone and host. A sandbox phase can register `manual.move({ zones: ["hand", "table", "deck"] })` for unrestricted moves across those zones. Leaving that action out keeps the play rule authoritative.
 
 For marker badges and last moves, compose `freePlayStateSchema(contract)` into the hidden state, initialize it with `initialFreePlayState()`, and project `freePlayView` from the game's view. The helpers own `hidden.freePlay`. The same package entry exports `FreePlaySeat`, `FreePlayCardFace`, `FreePlaySelectionBar`, and `freePlayZoneProps` for the table's UI slots. Reducer-only named imports tree-shake the UI. Import `@dreamboard-games/table/free-play.css` in the UI stylesheet and set `className="db-free-play"` on `GameTable` for manual eligibility styling.
+
+Pass the same zone `layout` to `FreePlaySeat` and `GameTable` to count each opponent’s hands. A seat displays its visible resource balances with their authored names and icons. Supply `status={describeFreePlayMove(game.view, game.players.getAll())}` to announce the most recent move visible to the viewer.
+A zone built with `freePlayZoneProps` keeps its manual actions available alongside the reason a rule action is blocked. Override `TableZone.isPrimaryCardAction` when your game gives a manual tool a custom action name.

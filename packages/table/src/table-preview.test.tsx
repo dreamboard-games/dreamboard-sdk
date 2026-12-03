@@ -88,3 +88,80 @@ test.each(["hand", "row", "pile", "reference"] as const)(
     }
   },
 );
+
+test("a custom renderer can show a count for an unprojected opponent pile", async () => {
+  const { createTable } = await import("./index");
+  const { GameProvider, GameTable, TableZone } = createTable<unknown>();
+  const source = createTestSource({
+    me: "alice",
+    players: [
+      { playerId: "alice", displayName: "Alice" },
+      { playerId: "bob", displayName: "Bob" },
+    ],
+    version: 1,
+    frame: {
+      players: ["alice", "bob"],
+      events: [],
+      view: {},
+      availableInteractions: [],
+      flow: {
+        currentPhase: "play",
+        activePlayers: ["alice"],
+        simultaneousPhase: null,
+      },
+      zones: {
+        deck: {
+          alice: {
+            metadata: {
+              name: "Deck",
+              scope: "perPlayer",
+              visibility: "hidden",
+            },
+            tiles: [],
+            cardIds: [],
+            cardViewsById: {},
+            cardBacksById: {},
+            playableByCardId: {},
+          },
+        },
+      },
+    },
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const opponentPile = () =>
+    host.querySelector(
+      '.db-card-pile[data-zone-id="deck"][data-host-id="bob"]',
+    );
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <GameTable />
+        </GameProvider>,
+      ),
+    );
+    expect(opponentPile()).toBeNull();
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <GameTable
+            renderZone={(zone, hostId) => (
+              <TableZone
+                zone={zone}
+                hostId={hostId}
+                count={hostId === "bob" ? 7 : undefined}
+              />
+            )}
+          />
+        </GameProvider>,
+      ),
+    );
+    expect(opponentPile()?.textContent).toContain("7 cards");
+    expect(opponentPile()?.querySelector("[data-card]")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

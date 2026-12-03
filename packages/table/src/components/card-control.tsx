@@ -8,12 +8,19 @@ import {
   useGame,
   useCardPresentation,
 } from "../runtime";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   CardActions,
   getCardActions,
   getCardActionInput,
   getCardBlockedReason,
+  PrimaryCardActions,
 } from "./card-actions";
 import { TouchCardPreview, useCardBrowsingContext } from "./card-browsing";
 import { CardPreview } from "./card-preview";
@@ -90,6 +97,7 @@ export function CardControl({
   const overlay = useDragOverlay();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [inspecting, setInspecting] = useState(false);
+  const isPrimary = useContext(PrimaryCardActions);
   const [open, setOpen] = useState(false);
   const [shake, setShake] = useState(0);
   const dragging = overlay !== null;
@@ -169,7 +177,8 @@ export function CardControl({
           selection.toggle();
           return;
         }
-        const pick = actions.length === 1 ? actions[0] : null;
+        const blocked = getCardBlockedReason(card, isPrimary);
+        const pick = !blocked && actions.length === 1 ? actions[0] : null;
         const input = pick ? getCardActionInput(pick, cardId) : undefined;
         if (pick && input && input.selectionMode === "many") {
           if (onChooseAction) onChooseAction(pick);
@@ -179,7 +188,7 @@ export function CardControl({
         setOpen(actions.length ? !open : true);
         // Only a card the game's own actions are meant for, but can't take
         // now, shakes; a card nothing is meant for just opens to inspection.
-        if (!open && getCardBlockedReason(card)) setShake((value) => value + 1);
+        if (!open && blocked) setShake((value) => value + 1);
       }}
     >
       {face}
