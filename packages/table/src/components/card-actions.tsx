@@ -8,7 +8,14 @@ import {
   type GameCard as Card,
   type CardId,
 } from "../runtime";
-import { useCallback, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  type ReactNode,
+} from "react";
+import type { TableZoneProps } from "../types";
 
 /** The bound game's canonical interaction type. */
 export type CardAction = ReturnType<Card["getInteractions"]>[number];
@@ -33,17 +40,22 @@ export function getCardActions(card: Card) {
  * unaffordable card in hand. Null when none is meant for it here, as in a
  * discard pile, or when another player holds it.
  */
-export function getCardBlockedReason(card: Card) {
+export function getCardBlockedReason(
+  card: Card,
+  isPrimary?: TableZoneProps["isPrimaryCardAction"],
+) {
   if (card.game.players.getAll().some((p) => p.id === card.hostId && !p.isMe))
     return null;
-  const meant = card.game.interactions.list().filter((route) =>
-    route.getInputs().some((input) => {
-      const domain = input.getDomain();
-      return (
-        domain.type === "cardTarget" &&
-        (domain.zoneIds?.includes(card.zone) ?? false)
-      );
-    }),
+  const meant = card.game.interactions.list().filter(
+    (route) =>
+      (isPrimary?.(route) ?? true) &&
+      route.getInputs().some((input) => {
+        const domain = input.getDomain();
+        return (
+          domain.type === "cardTarget" &&
+          (domain.zoneIds?.includes(card.zone) ?? false)
+        );
+      }),
   );
   if (
     !meant.length ||
@@ -53,6 +65,9 @@ export function getCardBlockedReason(card: Card) {
   // Interaction reasons describe the whole action, such as no legal input.
   return `You can't ${meant[0].label.toLowerCase()} this card now.`;
 }
+
+export const PrimaryCardActions =
+  createContext<TableZoneProps["isPrimaryCardAction"]>(undefined);
 
 export interface CardActionsProps {
   cardId: CardId;
@@ -95,11 +110,12 @@ export function CardActions({
     });
     return () => cancelAnimationFrame(frame);
   }, []);
+  const isPrimary = useContext(PrimaryCardActions);
   const hints = useShortcutHints({ kind: "card", value: cardId });
   const card = useGame((game) => game.cards.find(cardId));
   if (!card) return null;
   const actions = getCardActions(card);
-  const blocked = getCardBlockedReason(card);
+  const blocked = getCardBlockedReason(card, isPrimary);
   function choose(action: CardAction) {
     if (onChooseAction) onChooseAction(action);
     else getCardActionInput(action, cardId)?.getSelectHandler(cardId)();

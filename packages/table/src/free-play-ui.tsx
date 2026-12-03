@@ -5,7 +5,7 @@ import { Seat } from "./components/seat";
 import { Card, CardBack, type CardState } from "./components/card";
 import { ImageCard } from "./components/image-card";
 import { useGame } from "./runtime";
-import type { ZoneLayout } from "./types";
+import type { TableZoneProps, ZoneLayout } from "./types";
 import {
   freePlaySlotId,
   type FreePlayMove,
@@ -18,18 +18,21 @@ type WhenBound<A, K extends PropertyKey, Props> = K extends keyof A
     ? Partial<Props>
     : Props
   : object;
-type ManualZoneProps<A extends ZoneActions> = WhenBound<
-  A,
-  "move",
-  {
-    fallbackDrop: {
-      interaction: NonNullable<A["move"]>;
-      params: { destination: string };
-    };
-    batchDrag: { interaction: NonNullable<A["move"]> };
-    selectable: true;
-  }
+type ManualZoneProps<A extends ZoneActions> = Required<
+  Pick<TableZoneProps, "isPrimaryCardAction">
 > &
+  WhenBound<
+    A,
+    "move",
+    {
+      fallbackDrop: {
+        interaction: NonNullable<A["move"]>;
+        params: { destination: string };
+      };
+      batchDrag: { interaction: NonNullable<A["move"]> };
+      selectable: true;
+    }
+  > &
   WhenBound<
     A,
     "reorder",
@@ -46,6 +49,17 @@ type ManualZoneProps<A extends ZoneActions> = WhenBound<
     }
   >;
 
+const tableTools = new Set([
+  "move",
+  "reorder",
+  "draw",
+  "shuffle",
+  "flip",
+  "exhaust",
+  "addDamage",
+  "removeDamage",
+]);
+
 /** Pass only the interaction keys the phase registers for this zone. Literal keys survive the spread into TableZone. */
 export function freePlayZoneProps<
   const A extends ZoneActions = Record<never, never>,
@@ -56,7 +70,10 @@ export function freePlayZoneProps(
   bindings: ZoneActions = {},
 ) {
   const slot = freePlaySlotId(zone.id, hostId);
+  const boundTools = Object.values(bindings);
   return {
+    isPrimaryCardAction: ({ id, key }: { id: string; key: string }) =>
+      !tableTools.has(id) && !boundTools.includes(key),
     ...(bindings.move && {
       fallbackDrop: {
         interaction: bindings.move,

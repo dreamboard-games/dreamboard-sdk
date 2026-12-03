@@ -70,6 +70,10 @@ export interface TableZoneProps<G = unknown> {
   readonly count?: number;
   readonly openingBack?: string | null;
   readonly renderCard?: RenderCard<G>;
+  /** Which rules to explain when a card is blocked. Every legal action remains in its menu. */
+  readonly isPrimaryCardAction?: (
+    action: Pick<TableAction<G>, "id" | "key">,
+  ) => boolean;
   readonly onChooseCardAction?: (
     card: TableCard<G>,
     action: TableAction<G>,

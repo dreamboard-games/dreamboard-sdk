@@ -23,7 +23,11 @@ import {
   type CardId,
   type GameCard,
 } from "../runtime";
-import { getCardActionInput, type CardAction } from "./card-actions";
+import {
+  PrimaryCardActions,
+  getCardActionInput,
+  type CardAction,
+} from "./card-actions";
 import { TableCard, renderCard as defaultRenderCard, cardLabel } from "./cards";
 export function TableZone({
   zone,
@@ -36,6 +40,7 @@ export function TableZone({
   draw,
   shuffle,
   count: explicitCount,
+  isPrimaryCardAction,
   onChooseCardAction = selectable ? chooseSelectedCards : undefined,
   renderCard = defaultRenderCard,
   openingBack,
@@ -120,7 +125,7 @@ export function TableZone({
   // A gathered pile opens its actions from the pile itself, so its name is
   // only a caption.
   const collapsed = pile;
-  return (
+  const content = (
     <DropArea
       ref={area}
       data-zone-id={zone.id}
@@ -291,6 +296,11 @@ export function TableZone({
       )}
     </DropArea>
   );
+  return (
+    <PrimaryCardActions.Provider value={isPrimaryCardAction}>
+      {content}
+    </PrimaryCardActions.Provider>
+  );
 }
 
 /** Select the outer zone route and the nested row or hand position route for this drag. */
@@ -337,13 +347,17 @@ export function zoneDropRoutes(
 function chooseSelectedCards(card: GameCard, route: CardAction) {
   const input = route.getInputs().find(isMultiCardTargetInput);
   const selected = card.game.cardSelection.cardIds;
-  if (!input || !selected.includes(card.id)) {
+  if (!input) {
     getCardActionInput(route, card.id)?.getSelectHandler(card.id)();
     return;
   }
-  route.reset();
-  input.setValue([...selected]);
-  route.activate();
+  if (selected.includes(card.id)) {
+    route.reset();
+    input.setValue([...selected]);
+    route.activate();
+  } else {
+    input.getSelectHandler(card.id)();
+  }
   const current = card.game.interactions.get(route.key);
   if (current.getInputs().length === 1 && current.getIsReady())
     current.getSubmitProps().onClick();
