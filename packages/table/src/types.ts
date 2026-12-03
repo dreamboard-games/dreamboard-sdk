@@ -86,6 +86,7 @@ export interface GameTableProps<G = unknown> {
   dealIntro?: boolean;
   renderCard?: RenderCard<G>;
   renderPlayer?(player: Player<G>): ReactNode;
+  /** The surface may request a hidden seat slot whose contents the viewer cannot see. */
   renderZone?(
     zone: TableZoneDefinition<G>,
     hostId: ZoneHostId<G>,
