@@ -30,25 +30,29 @@ export function getCardActionInput(route: CardAction, cardId: CardId) {
 }
 
 /** The interactions this card can start now, in the game's order. */
-export function getCardActions(card: Card) {
+export function getCardActions(card: Card, bindings: CardActionBindings) {
   return card
     .getInteractions()
-    .filter((route) => getCardActionInput(route, card.id));
+    .filter(
+      (route) =>
+        route.key !== bindings.reorder?.interaction &&
+        route.key !== bindings.insert?.interaction &&
+        getCardActionInput(route, card.id),
+    );
 }
 /**
  * Why the game's own actions for this card's zone can't take it now, as for an
  * unaffordable card in hand. Null when none is meant for it here, as in a
  * discard pile, or when another player holds it.
  */
-export function getCardBlockedReason(
-  card: Card,
-  isPrimary?: TableZoneProps["isPrimaryCardAction"],
-) {
+export function getCardBlockedReason(card: Card, bindings: CardActionBindings) {
   if (card.game.players.getAll().some((p) => p.id === card.hostId && !p.isMe))
     return null;
   const meant = card.game.interactions.list().filter(
     (route) =>
-      (isPrimary?.(route) ?? true) &&
+      route.key !== bindings.reorder?.interaction &&
+      route.key !== bindings.insert?.interaction &&
+      (bindings.isPrimaryCardAction?.(route) ?? true) &&
       route.getInputs().some((input) => {
         const domain = input.getDomain();
         return (
@@ -66,8 +70,11 @@ export function getCardBlockedReason(
   return `You can't ${meant[0].label.toLowerCase()} this card now.`;
 }
 
-export const PrimaryCardActions =
-  createContext<TableZoneProps["isPrimaryCardAction"]>(undefined);
+type CardActionBindings = Pick<
+  TableZoneProps,
+  "reorder" | "insert" | "isPrimaryCardAction"
+>;
+export const ZoneCardActions = createContext<CardActionBindings>({});
 
 export interface CardActionsProps {
   cardId: CardId;
@@ -110,12 +117,12 @@ export function CardActions({
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-  const isPrimary = useContext(PrimaryCardActions);
+  const bindings = useContext(ZoneCardActions);
   const hints = useShortcutHints({ kind: "card", value: cardId });
   const card = useGame((game) => game.cards.find(cardId));
   if (!card) return null;
-  const actions = getCardActions(card);
-  const blocked = getCardBlockedReason(card, isPrimary);
+  const actions = getCardActions(card, bindings);
+  const blocked = getCardBlockedReason(card, bindings);
   function choose(action: CardAction) {
     if (onChooseAction) onChooseAction(action);
     else getCardActionInput(action, cardId)?.getSelectHandler(cardId)();

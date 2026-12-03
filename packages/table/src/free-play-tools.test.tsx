@@ -5,6 +5,7 @@ import {
   createGame,
   z,
 } from "@dreamboard-games/sdk/reducer";
+import { zoneDropRoutes } from "./components/zone";
 import { localSource } from "@dreamboard-games/sdk/testing";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -69,6 +70,13 @@ const contract = compileManifest({
       visibility: "ownerOnly",
       allowedCardSetIds: ["cards"],
     },
+    {
+      id: "chips",
+      name: "Chips",
+      scope: "shared",
+      visibility: "public",
+      allowedCardSetIds: ["tokens"],
+    },
   ],
   resources: [
     { id: "score", name: "Score", icon: "★" },
@@ -125,6 +133,13 @@ const contract = compileManifest({
         },
       ],
     },
+    {
+      id: "tokens",
+      name: "Tokens",
+      cardSchema: z.object({}),
+      defaultHome: { type: "zone", zoneId: "chips" },
+      cards: [],
+    },
   ],
 } as const);
 const model = createGame({
@@ -146,6 +161,10 @@ function verifyManualTypes() {
   manual.shuffle({ zones: ["typo"] });
   // @ts-expect-error All reorder zones belong to this manifest.
   manual.reorder({ zones: ["hand", "typo"] });
+  // @ts-expect-error The position destination must be in this manifest.
+  manual.place({ from: ["hand"], to: ["typo"] });
+  // @ts-expect-error The source zone must be in this manifest.
+  manual.place({ from: ["typo"], to: ["hand"] });
   // @ts-expect-error Manual counters retain the manifest resource names.
   manual.increaseCounter({ counters: ["undeclared"] });
   manual.playCard({
@@ -201,6 +220,10 @@ const game = model.assemble({
             },
           },
         }),
+        placeAt: manual.place({
+          from: ["hand", "reserve"],
+          to: ["table", "reserve", "chips"],
+        }),
         order: manual.reorder({ zones: ["hand", "reserve", "table"] }),
         shuffle: manual.shuffle({ zones: ["deck", "hand"] }),
         exhaust: manual.exhaust({ zones: ["hand"] }),
@@ -233,6 +256,97 @@ const game = model.assemble({
 });
 
 describe("composable manual actions", () => {
+  it("routes a legal play to its primary drop and a blocked play to its insertion slot without a whole-zone fallback", async () => {
+    const source = await localSource(game, { players: 2, seed: 5 });
+    const { GameProvider, useGame } = createTable<unknown>();
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    function Route({ id }: { id: string }) {
+      const card = useGame().cards.get(id);
+      const zone = {
+        id: "table",
+        name: "Trick",
+        scope: "shared",
+        visibility: "public",
+        layout: { display: "row" },
+      } as const;
+      const { binding, positionReorder } = zoneDropRoutes(
+        zone,
+        "table",
+        [card],
+        {
+          drop: { interaction: "playing.play" },
+          insert: { interaction: "playing.placeAt" },
+        },
+      );
+      return (
+        <output data-card={id}>
+          {[binding?.interaction, positionReorder?.interaction]
+            .filter(Boolean)
+            .join(",")}
+        </output>
+      );
+    }
+    try {
+      await act(async () =>
+        root.render(
+          <GameProvider source={source}>
+            <Route id="heart" />
+            <Route id="club" />
+          </GameProvider>,
+        ),
+      );
+      expect(host.querySelector('[data-card="heart"]')?.textContent).toBe(
+        "playing.play",
+      );
+      expect(host.querySelector('[data-card="club"]')?.textContent).toBe(
+        "playing.placeAt",
+      );
+    } finally {
+      await act(async () => root.unmount());
+      source.dispose();
+    }
+  });
+  it("inserts one card at a precise position in an accessible, compatible destination", async () => {
+    const source = await localSource(game, { players: 2, seed: 5 });
+    const place = (
+      cardId: "club" | "lead",
+      zoneId: "table" | "chips" | "reserve",
+      hostId: string,
+      index: number,
+    ) =>
+      source.apply({
+        actor: { seat: 0 },
+        interactionId: "placeAt",
+        params: { cardId, to: { zoneId, hostId, index } },
+      });
+    try {
+      const before = source.inspect();
+      expect(await place("club", "reserve", "player-2", 0)).toMatchObject({
+        accepted: false,
+      });
+      expect(await place("club", "chips", "table", 0)).toMatchObject({
+        accepted: false,
+        errorCode: "INVALID_PARAMS",
+      });
+      expect(await place("lead", "table", "table", 0)).toMatchObject({
+        accepted: false,
+      });
+      expect(await place("club", "table", "table", 3)).toMatchObject({
+        accepted: false,
+      });
+      expect(source.inspect()).toBe(before);
+      expect(await place("club", "table", "table", 0)).toEqual({
+        accepted: true,
+      });
+      expect(source.inspect().frame.zones.table.table.cardIds).toEqual([
+        "club",
+        "lead",
+      ]);
+    } finally {
+      source.dispose();
+    }
+  });
   it("uses the same follow-suit predicate for the visible choices and server submissions", async () => {
     const source = await localSource(game, { players: 2, seed: 5 });
     const actor = { seat: 0 };
@@ -497,6 +611,7 @@ it("explains a blocked play alongside manual tools and exhausts an unselected op
               {...freePlayZoneProps(zone, hostId, {
                 move: "playing.relocate",
                 reorder: "playing.order",
+                insert: "playing.placeAt",
               })}
             />
           ))}
@@ -513,6 +628,8 @@ it("explains a blocked play alongside manual tools and exhausts an unselected op
     expect(
       document.querySelector('[role="menu"] [role="status"]')?.textContent,
     ).toBe("You can't play card this card now.");
+    expect(command("Choose position")).toBeUndefined();
+    expect(command("Place at position")).toBeUndefined();
     expect(command("Move")).toBeDefined();
     expect(command("Flip")).toBeDefined();
     await act(async () => command("Exhaust")!.click());
@@ -587,6 +704,22 @@ it("distinguishes a shared host from a player whose id is table", () => {
   }
   const state = { table, flow: { currentPhase: "playing" } };
   const q = createTableQueries(table, contract);
+  const place = manual.place({
+    from: ["reserve", "hand"],
+    to: ["reserve", "hand"],
+  }).inputs;
+  const publicHands = Object.keys(table.zones.hand);
+  const targetSlots = place.to.domain(state, "actor", q).zones;
+  expect(
+    targetSlots
+      .filter((slot) => slot.zoneId === "hand")
+      .map((slot) => slot.hostId),
+  ).toEqual(publicHands);
+  expect(
+    targetSlots
+      .filter((slot) => slot.zoneId === "reserve")
+      .map((slot) => slot.hostId),
+  ).toEqual(["actor"]);
   const reorder = manual.reorder({ zones: ["hand"] }).inputs;
   expect(reorder.cardId.eligibleTargets!(state, "actor", q)).not.toContain(
     "heart",
@@ -608,4 +741,16 @@ it("distinguishes a shared host from a player whose id is table", () => {
   expect(
     shuffle.domain(state, "table", q).choices.map((slot) => slot.value),
   ).toEqual([freePlaySlotId("hand", "table")]);
+  table.zones.hand[id].pop();
+  table.zones.reserve[id].push("club");
+  table.componentLocations.club = {
+    type: "InZone",
+    zoneId: "reserve",
+    hostId: "table",
+    playedBy: null,
+  };
+  expect(place.cardId.eligibleTargets!(state, "actor", q)).not.toContain(
+    "club",
+  );
+  expect(place.cardId.eligibleTargets!(state, "table", q)).toContain("club");
 });

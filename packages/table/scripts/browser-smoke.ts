@@ -1,5 +1,9 @@
+import { proveStandaloneSurface } from "./standalone-surface-proof.ts";
 import { proveZoneActions } from "./zone-actions-proof.ts";
-import { proveCardSelection } from "./card-selection-proof.ts";
+import {
+  proveCardSelection,
+  proveSelectionToolbar,
+} from "./card-selection-proof.ts";
 import { provePrivateTiles } from "./private-tiles-proof.ts";
 import {
   perPlayerInstanceId,
@@ -73,6 +77,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   browser = await chromium.launch(process.env.CI ? {} : { channel: "chrome" });
+  await proveStandaloneSurface(browser);
   const errors: string[] = [];
   const index = (await (await fetch(`${base}/index.json`)).json()) as {
     entries: Record<string, { id: string; type: string }>;
@@ -150,6 +155,8 @@ try {
         await proveCardActionComposition(page);
       if (story.id === "table-zone-actions--authored-actions")
         await proveZoneActions(page, touch);
+      if (story.id === "card-selection--selection-toolbar")
+        await proveSelectionToolbar(page, touch);
       if (story.id === "card-selection--marquee-and-group-drop" && !touch)
         await proveCardSelection(page);
       if (story.id.startsWith("actual-scenarios--")) {
