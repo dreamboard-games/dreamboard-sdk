@@ -24,19 +24,17 @@ export function format(write: boolean): void {
 }
 
 export function lint(): void {
-  run(
-    "pnpm",
-    [
-      "exec",
-      "eslint",
-      "packages",
-      "registry",
-      "examples/reference-games",
-      "templates/game",
-      "scripts",
-    ],
-    { cwd: rootDir },
-  );
+  // Each typed ESLint project retains its TypeScript program until the process exits.
+  for (const directory of [
+    "packages/sdk",
+    "packages/table",
+    "registry",
+    "examples/reference-games",
+    "templates/game",
+    "scripts",
+  ]) {
+    run("pnpm", ["exec", "eslint", directory], { cwd: rootDir });
+  }
 }
 
 export function typecheck(): void {
