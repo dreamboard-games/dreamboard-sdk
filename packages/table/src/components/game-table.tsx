@@ -1,0 +1,117 @@
+import { useEffect } from "react";
+import type { ShortcutBinding } from "@dreamboard-games/sdk";
+import { useGame, useGameShortcuts } from "../runtime";
+import type { GameTableProps, TableZoneDefinition, ZoneLayout } from "../types";
+import { TableSurface } from "./table-surface";
+import { TableZone } from "./zone";
+import { Controls, PendingAction, SeatSummary } from "./controls";
+import { DealShuffleCue } from "./pile-riffle";
+import { useDealIntro } from "./deal-intro";
+
+const EMPTY_BINDINGS: readonly ShortcutBinding<unknown>[] = [];
+function defaultLayout(
+  zone: Pick<TableZoneDefinition, "scope" | "visibility">,
+): ZoneLayout {
+  if (zone.visibility === "ownerOnly" && zone.scope === "perPlayer")
+    return { display: "hand" };
+  return { display: zone.visibility === "hidden" ? "pile" : "row" };
+}
+export function GameTable({
+  className = "",
+  bindings = EMPTY_BINDINGS,
+  layout,
+  renderZone,
+  renderCard,
+  renderPlayer,
+  actions,
+  turn,
+  status,
+  footer,
+  dealIntro = false,
+  surface: Surface = TableSurface,
+}: GameTableProps) {
+  const game = useGame();
+  const { dealing, shuffle } = useDealIntro(dealIntro);
+  useGameShortcuts({ bindings });
+  useEffect(() => {
+    function clear(event: KeyboardEvent) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector('[role="dialog"]')
+      )
+        game.cardSelection.clear();
+    }
+    document.addEventListener("keydown", clear);
+    return () => document.removeEventListener("keydown", clear);
+  }, [game.cardSelection]);
+  if (!game.snapshot || !game.me)
+    return (
+      <main className="db-table-game grid place-items-center">Connecting…</main>
+    );
+  const definitions = new Map<string, TableZoneDefinition>();
+  const projected = game.zones.getAll();
+  for (const { id, metadata } of projected) {
+    if (metadata && !definitions.has(id))
+      definitions.set(id, {
+        id,
+        ...metadata,
+        layout: layout?.[id] ?? defaultLayout(metadata),
+      });
+  }
+  const players = game.players.getAll();
+  function zoneSlot(zone: TableZoneDefinition, hostId: string) {
+    if (!game.zones.find(zone.id, hostId)) return null;
+    return renderZone ? (
+      renderZone(zone, hostId, dealing)
+    ) : (
+      <TableZone zone={zone} hostId={hostId} renderCard={renderCard} />
+    );
+  }
+  return (
+    <DealShuffleCue value={shuffle}>
+      <main
+        className={`db-table-game db-table ${className}`}
+        data-phase={game.phase.current ?? undefined}
+        data-dealing={dealing || undefined}
+      >
+        <Surface
+          zones={[...definitions.values()]}
+          players={players}
+          viewerId={game.me.id}
+          renderZone={zoneSlot}
+          renderPlayer={(player) => {
+            const full = game.players.get(player.id);
+            return renderPlayer ? (
+              renderPlayer(full)
+            ) : (
+              <SeatSummary player={full} />
+            );
+          }}
+          controls={
+            <>
+              <Controls bindings={bindings} />
+              {actions}
+              {turn}
+            </>
+          }
+          attached={projected.flatMap(({ id, hostId }) => {
+            const zone = definitions.get(id);
+            return zone?.scope === "attached"
+              ? [
+                  <div key={JSON.stringify([id, hostId])}>
+                    {zoneSlot(zone, hostId)}
+                  </div>,
+                ]
+              : [];
+          })}
+        />
+        {footer}
+        <p className="sr-only" role="status" aria-atomic="true">
+          {status}
+        </p>
+        <PendingAction />
+      </main>
+    </DealShuffleCue>
+  );
+}

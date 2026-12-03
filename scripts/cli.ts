@@ -100,7 +100,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
       requireNoArgs(parsed.command, parsed.args);
       const candidate = await verifyRelease();
       console.log(
-        `Verified ${candidate.package.name}@${candidate.package.version} at build/release/candidate.`,
+        `Verified ${candidate.packages.map(({ name, version }) => `${name}@${version}`).join(", ")} at build/release/candidate.`,
       );
       return;
     }
@@ -132,7 +132,7 @@ export function rootHelp(): string {
 Usage: pnpm <command> [options]
 
 Commands:
-  build                         Build the public SDK and non-published inputs
+  build                         Build the public packages and workspace inputs
   check                         Run the browser-free clean-checkout gate
   format                        Format maintained files
   format:check                  Check formatting without writing

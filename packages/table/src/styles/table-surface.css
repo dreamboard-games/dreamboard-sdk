@@ -1,0 +1,524 @@
+/* The preview and the live game share the table's regions and zone geometry.
+   The top and dock keep their size, and the bands share what is left.
+   When those fixed regions exceed the window, the table itself scrolls. */
+.db-table-table {
+  /* A row's cards shrink no further than this; below it the middle scrolls. */
+  --card-min: 3rem;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--table);
+  color: var(--table-foreground);
+  font-family: ui-rounded, system-ui, sans-serif;
+}
+
+.db-table-table *,
+.db-table-table *::before,
+.db-table-table *::after {
+  box-sizing: border-box;
+}
+
+.db-table-table-top {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  min-height: 0;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem 0;
+}
+
+.db-table-opponents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 0.75rem;
+  overflow: visible;
+}
+
+.db-table-opponent {
+  min-width: 0;
+  --card-w: clamp(4rem, min(7cqi, 10cqh), 4.75rem);
+  --card-w-hand: var(--card-w);
+}
+
+/* Each seat sits centred over its own cards, like a chair at the table. */
+.db-table-opponent-summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  margin-bottom: 0.375rem;
+}
+
+.db-table-opponent-summary > :first-child {
+  min-width: 0;
+}
+
+/* Another player's piles are small stacks beside their seat. */
+.db-table-seat-piles {
+  flex: none;
+}
+
+.db-table-opponent-summary > .db-table-seat-piles {
+  margin-left: 0.5rem;
+}
+
+.db-table-seat-piles .db-table-zone-area {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+.db-table-seat-piles .db-table-row-break {
+  display: none;
+}
+
+.db-table-opponent .db-table-seat-piles .db-table-zone-slot[data-display] {
+  --card-w: 1.75rem;
+}
+
+.db-table-opponent-toggle {
+  display: none;
+  flex-shrink: 0;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.6875rem;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.db-table-opponent-toggle[aria-pressed="true"] {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.db-table-opponent-toggle:focus-visible {
+  outline: 2px solid currentColor;
+}
+
+.db-table-tooltip {
+  z-index: 100;
+  max-width: 18rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  background: #2b2925;
+  color: #faf8f5;
+  font:
+    0.75rem/1.4 ui-rounded,
+    system-ui,
+    sans-serif;
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 18%);
+}
+
+.db-table-opponent-cards:empty {
+  display: none;
+}
+
+/* At their smallest, the middle's rows scroll while the top and dock stay
+   in place. The table can also scroll if those fixed regions cannot fit. */
+.db-table-table-middle {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 0.5rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* The regions name their bands for assistive technology; the bands lay out
+   in the middle directly. */
+.db-table-opponent-area,
+.db-table-shared,
+.db-table-player-area {
+  display: contents;
+}
+
+/* One line of zones across the table. Piles keep their size; bands holding a
+   row share the height that is left, and the row's cards fill it. */
+.db-table-band {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.db-table-band:has(> [data-display="row"]) {
+  flex: 1 1 0;
+  align-items: stretch;
+}
+
+.db-table-table .db-table-band .db-card-row {
+  --card-w: clamp(var(--card-min), 100cqh * var(--card-aspect), 8.5rem);
+  container-type: size;
+  min-height: calc(var(--card-min) / (var(--card-aspect)) + 0.75rem);
+  padding-block: 0.375rem;
+}
+
+/* A pile's name never widens its place in a band. */
+.db-table-band > .db-table-zone-slot[data-display="pile"] .db-table-zone-label {
+  max-width: calc(var(--card-w) + 1.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.db-table-band
+  > .db-table-zone-slot[data-display="pile"]
+  .db-table-zone-caption {
+  display: block;
+}
+
+/* References share the top edge with the seats, leaving the playing surface clear. */
+.db-table-references {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: clamp(2.75rem, 5cqi, 3.5rem);
+  min-height: 0;
+}
+
+.db-table-references .db-table-zone-area {
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.db-table-zone-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.db-table-zone-area:empty {
+  display: none;
+}
+
+.db-table-zone-slot {
+  flex: 1 1 calc(var(--card-w) * 2.5 + 1rem);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.db-table-zone-slot[data-display="row"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.db-table-zone-slot[data-display="row"] > * {
+  flex: 1;
+}
+
+.db-table-zone-slot[data-size="standard"] {
+  flex-grow: 2;
+}
+
+.db-table-zone-slot[data-size="wide"] {
+  flex-grow: 4;
+}
+
+.db-table-zone-slot[data-display="pile"] {
+  flex: 0 0 auto;
+  align-self: center;
+  --card-w-pile: var(--card-w);
+}
+
+/* Pile sizes change the physical stack, rather than an enclosing panel. */
+.db-table-zone-slot[data-display="pile"][data-size="compact"] {
+  --card-w: clamp(3.25rem, min(10cqi, 12cqh), 5.5rem);
+}
+
+.db-table-zone-slot[data-display="pile"][data-size="standard"] {
+  --card-w: clamp(4rem, min(12cqi, 16cqh), 8.5rem);
+}
+
+.db-table-zone-slot[data-display="pile"][data-size="wide"] {
+  --card-w: clamp(4.5rem, min(16cqi, 20cqh), 10rem);
+}
+
+.db-table-zone-slot[data-display="reference"] {
+  flex: 0 0 auto;
+  align-self: center;
+  --card-w: clamp(2.75rem, 5cqi, 3.5rem);
+  width: var(--card-w);
+}
+
+.db-table-opponent .db-table-zone-slot[data-display] {
+  --card-w: clamp(4rem, min(7cqi, 10cqh), 4.75rem);
+  --card-w-hand: var(--card-w);
+}
+
+.db-table-row-break {
+  flex-basis: 100%;
+  height: 0;
+}
+
+/* The hand runs to both screen edges; only the player bar keeps a margin. */
+.db-table-dock {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-width: 0;
+  padding-top: 0.375rem;
+}
+
+/* The viewer's seat and turn controls share one row above a full-width hand. */
+.db-table-player-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.25rem max(0.75rem, env(safe-area-inset-right)) 0.5rem
+    max(0.75rem, env(safe-area-inset-left));
+}
+
+.db-table-turn-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  min-width: 0;
+  margin-left: auto;
+}
+
+/* The viewer's piles sit at the ends of their hand, clear of the screen edge. */
+.db-table-hand-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Pile groups never scroll, so a swipe over a pile never moves it. Piles
+   that do not fit beside the hand wrap onto another line. */
+.db-table-hand-row > .db-table-seat-piles {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+}
+
+.db-table-hand-row > .db-table-seat-piles > .db-table-zone-area {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+/* Keep room for a readable hand when authored piles exceed the dock width. */
+.db-table-hand-row > .db-table-zone-area {
+  flex: 1 0 calc(var(--card-w-hand) + 1.5rem);
+}
+
+.db-table-hand-row > .db-table-zone-area > .db-table-zone-slot {
+  flex-basis: 100%;
+}
+
+.db-table-hand-row > .db-table-seat-piles:first-child {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+}
+
+.db-table-hand-row > .db-table-seat-piles:last-child {
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.db-table-hand-row .db-table-zone-slot[data-display="pile"] {
+  --card-w: clamp(2.75rem, 9cqi, 4.5rem);
+}
+
+/* A short or wide table keeps the seat and turn controls beside the hand,
+   leaving its height to the cards. */
+@container (height < 44rem) or (aspect-ratio > 4 / 3) {
+  .db-table-dock {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    align-items: end;
+  }
+
+  .db-table-hand-row {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .db-table-player-bar {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 14rem;
+  }
+}
+
+@container (max-width: 35rem) {
+  /* Narrow tables put controls above the hand so neither pile group collapses. */
+  .db-table-dock {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .db-table-hand-row {
+    grid-row: 2;
+  }
+
+  .db-table-player-bar {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: none;
+  }
+
+  .db-table-table-middle {
+    --card-w: clamp(5rem, 22cqi, 6rem);
+  }
+
+  .db-table-zone-slot {
+    flex-basis: calc(var(--card-w) * 1.25 + 1rem);
+  }
+
+  .db-table-band
+    > .db-table-zone-slot[data-display="pile"]
+    .db-table-zone-label {
+    max-width: var(--card-w);
+    padding-inline: 0;
+  }
+
+  .db-table-player-bar {
+    flex-direction: row;
+    align-items: center;
+    font-size: 0.75rem;
+  }
+}
+
+/* Compact opponents whenever the dock sits beside the hand, keeping room
+   for both fixed regions before the middle receives its scrolling space. */
+@container (max-width: 35rem) or (height < 44rem) {
+  .db-table-opponents {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(8rem, 1fr);
+    grid-template-columns: none;
+    gap: 0.375rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .db-table-opponent {
+    display: contents;
+  }
+
+  .db-table-opponent-summary {
+    grid-row: 1;
+  }
+
+  .db-table-opponent-toggle {
+    display: block;
+  }
+
+  .db-table-opponent-cards {
+    display: none;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    position: sticky;
+    left: 0;
+    width: 100%;
+    --card-w: clamp(3.75rem, 16cqi, 4.5rem);
+  }
+
+  .db-table-opponent-cards[data-shown="true"] {
+    display: block;
+  }
+
+  .db-table-opponent-cards .db-table-zone-slot[data-display] {
+    --card-w: clamp(3.75rem, 16cqi, 4.5rem);
+  }
+}
+
+/* A tile table keeps every player in view, so names sit on the tiles. */
+.db-table-tile-top {
+  --card-w: clamp(3.25rem, min(9cqi, 15cqh), 5.5rem);
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.db-table-tile-status {
+  flex: 1;
+  min-width: 0;
+}
+
+.db-table-tile-hand {
+  --card-w-hand: clamp(4.5rem, 11cqi, 5.5rem);
+  display: contents;
+}
+
+.db-table-tiles {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+  align-content: safe center;
+}
+
+/* A tile's first card fills it; an exposed side rests on its corner. */
+.db-table-tile {
+  --card-w-tile: clamp(4.5rem, min(13cqi, 27cqh), 9rem);
+  --card-w: var(--card-w-tile);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.db-table-tile-hand .db-table-zone-label,
+.db-table-tile .db-table-zone-label {
+  display: none;
+}
+
+.db-table-tile .db-table-cards {
+  position: relative;
+}
+
+.db-table-tile[data-exposed] .db-table-cards > :first-child {
+  opacity: 0.6;
+}
+
+.db-table-tile .db-table-cards > :nth-child(2) {
+  --card-w: calc(var(--card-w-tile) * 0.42);
+  position: absolute;
+  top: -0.25rem;
+  right: 0;
+}
+
+@container (max-width: 35rem) {
+  .db-table-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .db-table-tile {
+    --card-w-tile: clamp(4.5rem, min(27cqi, 18cqh), 8rem);
+  }
+
+  .db-table-tile .db-seat-you {
+    display: none;
+  }
+}

@@ -1,0 +1,95 @@
+import type {
+  AnyInteraction,
+  DropAreaBinding,
+  IdOf,
+  InteractionKey,
+  InteractionParams,
+  Player,
+  ShortcutBinding,
+  ShortcutZoneTarget,
+  ZoneHostId,
+  ZoneMetadata,
+} from "@dreamboard-games/sdk";
+import type { CardGestureOptions } from "@dreamboard-games/sdk/react";
+import type { ComponentType, ReactNode } from "react";
+import type { TableCard, TableFeatures } from "./runtime";
+import type { CardState } from "./components/card";
+import type { TableSurfaceProps } from "./components/table-surface";
+
+export interface ZoneLayout {
+  readonly display: "pile" | "row" | "hand" | "reference";
+  readonly size?: "compact" | "standard" | "wide";
+  readonly newRow?: boolean;
+}
+export interface TableZoneDefinition<G = unknown> extends ZoneMetadata {
+  readonly id: IdOf<G, "zoneId">;
+  readonly layout: ZoneLayout;
+}
+export type TableAddress<G> =
+  ShortcutZoneTarget<G> extends infer T
+    ? T extends { zoneId: infer Z; hostId: infer H }
+      ? { zoneId: Z; hostId: H }
+      : never
+    : never;
+export type TableDestination<G> =
+  TableAddress<G> extends infer T
+    ? T extends { zoneId: infer Z; hostId: infer H }
+      ? { destinationZoneId: Z; destinationHostId: H }
+      : never
+    : never;
+export type TableAction<G> = AnyInteraction<G, TableFeatures<G>>;
+type CommandParams<P> = keyof P extends never
+  ? { params?: never }
+  : Record<never, never> extends P
+    ? { params?: P }
+    : { params: P };
+export type TableCommand<G> = {
+  [K in InteractionKey<G>]: { interaction: K } & CommandParams<
+    InteractionParams<G, K>
+  >;
+}[InteractionKey<G>];
+type PickRoute<T> = T extends { interaction: unknown; position: unknown }
+  ? Pick<T, Extract<keyof T, "interaction" | "input">>
+  : never;
+export type ReorderBinding<G> = PickRoute<DropAreaBinding<G>>;
+export type RenderCard<G> = (
+  card: TableCard<G>,
+  state: CardState,
+  layout?: boolean,
+) => ReactNode;
+export interface TableZoneProps<G = unknown> {
+  readonly zone: TableZoneDefinition<G>;
+  readonly hostId: ZoneHostId<G>;
+  readonly drop?: DropAreaBinding<G> | null;
+  readonly fallbackDrop?: DropAreaBinding<G> | null;
+  readonly reorder?: ReorderBinding<G>;
+  readonly selectable?: boolean;
+  readonly batchDrag?: CardGestureOptions<G>["drag"];
+  readonly draw?: TableDestination<G> & TableCommand<G>;
+  readonly shuffle?: TableCommand<G>;
+  readonly count?: number;
+  readonly openingBack?: string | null;
+  readonly renderCard?: RenderCard<G>;
+  readonly onChooseCardAction?: (
+    card: TableCard<G>,
+    action: TableAction<G>,
+  ) => void;
+}
+export interface GameTableProps<G = unknown> {
+  className?: string;
+  bindings?: readonly ShortcutBinding<G>[];
+  layout?: Partial<Record<IdOf<G, "zoneId">, ZoneLayout>>;
+  actions?: ReactNode;
+  turn?: ReactNode;
+  status?: ReactNode;
+  footer?: ReactNode;
+  dealIntro?: boolean;
+  renderCard?: RenderCard<G>;
+  renderPlayer?(player: Player<G>): ReactNode;
+  renderZone?(
+    zone: TableZoneDefinition<G>,
+    hostId: ZoneHostId<G>,
+    dealing: boolean,
+  ): ReactNode;
+  surface?: ComponentType<TableSurfaceProps<G>>;
+}

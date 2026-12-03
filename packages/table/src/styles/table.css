@@ -1,0 +1,745 @@
+/* Live table defaults live on :root so portalled menus, previews and sheets
+   inherit them, and game overrides in style.css apply everywhere. */
+:where(:root) {
+  --table: color-mix(in oklab, var(--brand) 28%, #332e2a);
+  --table-foreground: #faf8f5;
+  --table-line: color-mix(in srgb, var(--table-foreground) 18%, transparent);
+  /* Gold marks whose turn it is: the seat's ring and End turn. */
+  --turn: #f2c14e;
+  --recess:
+    inset 0 2px 10px rgb(0 0 0 / 0.35),
+    inset 0 -1px 0 color-mix(in srgb, var(--table-foreground) 7%, transparent);
+}
+
+.db-table-game {
+  height: 100dvh;
+  margin: 0;
+}
+
+/* The live table is lit felt: a soft spotlight on the play area, darker
+   toward the edges, with a fine grain. */
+.db-table-game .db-table-table {
+  --card-w-pile: var(--card-w);
+  padding-top: env(safe-area-inset-top);
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"),
+    radial-gradient(
+      60% 50% at 50% 42%,
+      color-mix(in oklab, #ffd9a8 14%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse at 50% 40%,
+      color-mix(in oklab, var(--brand) 46%, #332e2a),
+      var(--table) 70%,
+      color-mix(in oklab, var(--table) 70%, #000) 100%
+    );
+}
+
+.db-table-game .db-table-zone {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  scale: none;
+}
+
+/* The middle of the table is the only vertical scroll owner. */
+.db-table-game .db-table-table-middle {
+  scrollbar-color: var(--table-line) transparent;
+}
+
+/* Rows are mats pressed into the felt: depth, not a border, sets them apart,
+   and a card let go anywhere on one lands there. In a band, the band's
+   height sets theirs. */
+.db-table-game .db-table-zone[data-display="row"] {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--card-w) / (var(--card-aspect)) + 2rem);
+  padding: 1.5rem 0.5rem 0.5rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.08));
+  box-shadow: var(--recess);
+}
+
+/* The dock (the hand, the piles at its ends and the seat) runs edge to edge
+   along the bottom; a soft shade marks it. */
+.db-table-game .db-table-dock {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, #000 22%, transparent),
+    transparent
+  );
+}
+
+.db-table-game .db-table-hand-zone {
+  border-radius: 0;
+}
+
+.db-table-game .db-table-zone[data-drop-target="true"] {
+  outline: 1px dashed
+    color-mix(in srgb, var(--table-foreground) 45%, transparent);
+  outline-offset: 0.375rem;
+}
+
+.db-table-game .db-table-zone[data-drop-over="true"] {
+  outline: 2px solid var(--brand);
+  background: color-mix(in srgb, var(--table-foreground) 8%, transparent);
+}
+
+/* Mats light their own inside edge, so a drag never draws past the screen.
+   The one under the card glows warm. */
+.db-table-game .db-table-zone[data-display="row"][data-drop-target="true"] {
+  outline: none;
+  box-shadow:
+    var(--recess),
+    inset 0 0 0 1.5px
+      color-mix(in srgb, var(--table-foreground) 30%, transparent);
+}
+
+.db-table-game .db-table-zone[data-display="row"][data-drop-over="true"] {
+  outline: none;
+  background: linear-gradient(
+    color-mix(in srgb, var(--turn) 16%, transparent),
+    color-mix(in srgb, var(--turn) 6%, transparent)
+  );
+  box-shadow:
+    inset 0 2px 10px rgb(0 0 0 / 0.25),
+    inset 0 0 0 2px color-mix(in srgb, var(--turn) 75%, transparent),
+    inset 0 0 28px color-mix(in srgb, var(--turn) 28%, transparent);
+}
+
+/* The borderless hand lights its top edge instead. */
+.db-table-game .db-table-hand-zone[data-drop-target="true"] {
+  outline: none;
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--table-foreground) 45%, transparent);
+}
+
+.db-table-game .db-table-hand-zone[data-drop-over="true"] {
+  outline: none;
+  box-shadow: inset 0 2px 0 var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+}
+
+.db-table-zone .db-pile {
+  --card-w-pile: inherit;
+  margin: 0 auto;
+}
+
+.db-table-pile {
+  position: relative;
+  width: max-content;
+  margin-inline: auto;
+}
+
+/* Measure the card face for riffles, keeping the top-card control independent. */
+.db-table-pile-riffle {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  aspect-ratio: var(--card-aspect);
+  pointer-events: none;
+}
+
+/* The zone's label names a pile; its caption stays for screen readers. */
+.db-table-zone .db-pile figcaption {
+  padding: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A zone's name opens its actions, so a menu never reads as a neighbour's. */
+.db-table-zone-label {
+  display: flex;
+  align-items: center;
+  gap: 0.375em;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.25rem auto 0;
+  padding: 0.125rem 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-size: 0.6875rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  opacity: 0.75;
+  cursor: pointer;
+  user-select: none;
+}
+
+button.db-table-zone-label::after {
+  content: "";
+  flex: none;
+  width: 0.375em;
+  height: 0.375em;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  rotate: 45deg;
+  translate: 0 -0.15em;
+}
+
+.db-table-zone-label:hover,
+.db-table-zone-label:focus-visible,
+.db-table-zone-label[data-popup-open] {
+  opacity: 1;
+  background: color-mix(in srgb, var(--table-foreground) 10%, transparent);
+}
+
+.db-table-zone-label:focus-visible {
+  outline: 2px solid var(--brand);
+}
+
+/* A mat or the tray names itself in its top-left corner. */
+.db-table-zone[data-display="row"] > .db-table-zone-label,
+.db-table-hand-zone > .db-table-zone-label {
+  position: absolute;
+  top: 0.375rem;
+  left: 0.5rem;
+  z-index: 1;
+  margin: 0;
+}
+
+/* On the live table, names are small caption pills. */
+.db-table-game .db-table-zone-label {
+  padding: 0.125rem 0.625rem;
+  background: rgb(20 12 9 / 0.72);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--table-foreground) 8%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1.125rem;
+  opacity: 0.9;
+}
+
+.db-table-game .db-table-zone-label:hover,
+.db-table-game .db-table-zone-label:focus-visible,
+.db-table-game .db-table-zone-label[data-popup-open] {
+  background: rgb(20 12 9 / 0.9);
+}
+
+.db-table-game .db-table-zone-caption:hover {
+  background: rgb(20 12 9 / 0.72);
+}
+
+/* An empty pile is a hollow in the felt, the count a cream badge. */
+.db-table-game .db-pile[data-empty] .db-pile-stack {
+  border: 0;
+  background: rgb(0 0 0 / 0.14);
+  box-shadow: var(--recess);
+}
+
+.db-table-game .db-pile-count {
+  padding: 0.1875rem 0.5rem;
+  background: #fff1d2;
+  color: #2b1a10;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.35);
+  font-weight: 800;
+}
+
+/* While a new game deals, each hand card waits for its copy to land. */
+.db-table-game[data-dealing] .db-hand-card:not([data-dealt]) {
+  visibility: hidden;
+}
+
+/* The hovered card in the hand catches the light. */
+@media (hover: hover) and (pointer: fine) {
+  .db-table-game .db-hand-card:hover .db-card {
+    box-shadow:
+      0 0 0 2px rgb(255 236 190 / 0.9),
+      var(--elevation-drag);
+  }
+}
+
+.db-table-references .db-table-cards {
+  padding: 0;
+}
+
+/* References sit at the table's right edge, so a long name such as "Rules
+   & scoring" grows left into the top strip instead of past the screen. */
+.db-table-references .db-table-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.db-table-references .db-table-zone-label {
+  max-width: none;
+  margin-inline: 0;
+}
+
+.db-table-cards {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: safe center;
+  gap: 0.625rem;
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow: visible;
+  padding: 0.375rem;
+}
+
+.db-table-cards:empty::before {
+  content: "";
+  flex: none;
+  width: var(--card-w);
+  aspect-ratio: var(--card-aspect);
+  border: 1px dashed var(--table-line);
+  border-radius: var(--card-radius);
+}
+
+.db-table-table-card {
+  flex: none;
+  display: block;
+  width: var(--card-w);
+  padding: 0;
+  border: 0;
+  border-radius: var(--card-radius);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.db-table-table-card:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+
+.db-table-hand {
+  min-width: 0;
+}
+
+/* An empty hand is just shade; the drop highlight shows where cards go. */
+.db-table-hand .db-hand-empty {
+  display: none;
+}
+
+/* A seat is a compact chip: held cards beside the name, counters beneath it.
+   Studio's history shows moves, so the seat does not repeat them. */
+.db-table-game .db-seat {
+  grid-template-areas: "avatar name cards" "avatar score score";
+  grid-template-columns: auto minmax(0, auto) minmax(0, auto);
+  justify-content: start;
+  gap: 0.125rem 0.5rem;
+  padding: 0.3125rem 0.875rem 0.3125rem 0.3125rem;
+  border: 0;
+  border-radius: 1.75rem;
+  background: rgb(0 0 0 / 0.28);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--table-foreground) 7%, transparent);
+}
+
+/* A flat medallion in the seat's colour; gold rings whose turn it is. */
+.db-table-game .db-seat-avatar {
+  width: 2.25rem;
+  box-shadow: none;
+  font-size: 0.6875rem;
+  font-weight: 800;
+}
+
+.db-table-game .db-seat[data-active] .db-seat-avatar {
+  box-shadow:
+    0 0 0 2px rgb(0 0 0 / 0.45),
+    0 0 0 4px var(--turn);
+}
+
+/* Held cards show as a small fan of backs. */
+.db-table-game .db-seat-backs > span:first-child {
+  rotate: -10deg;
+}
+
+.db-table-game .db-seat-backs > span:last-child:not(:first-child) {
+  rotate: 10deg;
+}
+
+.db-table-game .db-seat-avatar::after {
+  display: none;
+}
+
+.db-table-game .db-seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+
+.db-table-game .db-seat-score,
+.db-table-game .db-seat-cards {
+  font-size: 0.6875rem;
+}
+
+/* The viewer's own seat has no held-card count, so the name takes its row. */
+.db-table-player-bar .db-seat {
+  grid-template-areas: "avatar name name" "avatar score score";
+}
+
+/* Template controls wrap inside the dock instead of widening the whole table. */
+.db-table-game .db-table-turn-controls {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.db-table-game .db-table-turn-controls > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.db-table-help {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--table-line);
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font:
+    600 0.8125rem / 1 ui-rounded,
+    system-ui,
+    sans-serif;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+.db-table-help:hover,
+.db-table-help:focus-visible,
+.db-table-help[data-popup-open] {
+  opacity: 1;
+  background: color-mix(in srgb, var(--table-foreground) 10%, transparent);
+}
+
+.db-table-help:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .db-table-help {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+.db-table-action-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(0 0 0 / 35%);
+}
+
+.db-table-action-dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 61;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  translate: -50% -50%;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 25%);
+}
+
+.db-table-action-title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.db-table-choice-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem;
+  border: 0;
+}
+
+.db-table-choice-list button {
+  height: auto;
+  min-height: 2.75rem;
+  white-space: normal;
+}
+
+.db-table-choice-list legend {
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.db-table-choice-list button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 15%, var(--background));
+}
+
+.db-table-action-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* Controls read as a reference: titled sections of actions, each with its
+   key or gesture. The popup is portalled outside the table. */
+.db-table-controls.db-card-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-content: stretch;
+  gap: 0.875rem;
+  width: min(18rem, calc(100vw - 1rem));
+  padding: 0.625rem 0.875rem 0.875rem;
+}
+
+.db-table-controls header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.db-table-controls h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.db-table-controls-close {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: -0.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 0.875rem;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.db-table-controls-close:hover,
+.db-table-controls-close:focus-visible {
+  opacity: 1;
+  background: var(--muted);
+}
+
+.db-table-controls-close:focus-visible {
+  outline: 2px solid var(--ring);
+}
+
+.db-table-controls-keys,
+.db-table-controls-touch {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.db-table-controls-device {
+  display: none;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.db-table-controls-section h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.db-table-controls-section h3 span {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.db-table-controls-section dl {
+  margin: 0;
+}
+
+.db-table-controls-section dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8125rem;
+}
+
+.db-table-controls-section dl > div:first-child {
+  border-top: 0;
+}
+
+.db-table-controls-section dd {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: color-mix(in srgb, var(--foreground) 60%, transparent);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.db-table-controls-section .db-kbd {
+  color: var(--foreground);
+}
+
+/* Keys wherever a mouse or trackpad can hover, gestures wherever a finger
+   can touch; a hybrid lists both under their device. */
+.db-table-controls-touch {
+  display: none;
+}
+
+@media (any-hover: none) {
+  .db-table-controls-keys {
+    display: none;
+  }
+}
+
+@media (any-pointer: coarse) {
+  .db-table-controls-touch {
+    display: grid;
+  }
+
+  .db-table-controls-close {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-right: -0.75rem;
+  }
+}
+
+@media (any-hover: hover) and (any-pointer: coarse) {
+  .db-table-controls-device {
+    display: block;
+  }
+}
+
+/* Empty space around these cards starts a marquee; card presses retain dragging. */
+.db-table-cards[data-selectable] {
+  padding: 1rem;
+}
+/* Browse shares the zone's height; the card row still needs a whole face. */
+.db-table-cards.db-card-row {
+  min-height: calc(var(--card-w) / var(--card-aspect) + 0.75rem);
+  flex-wrap: nowrap;
+  overflow: clip;
+}
+.db-table-marquee {
+  position: fixed;
+  pointer-events: none;
+  z-index: 60;
+  border: 1px solid var(--brand);
+  background: color-mix(in srgb, var(--brand) 20%, transparent);
+}
+.db-table-selection-count {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--brand);
+  color: white;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* A gathered pile opens its actions from the pile itself, so its name is
+   only a caption. A pile beside a seat is too small for one: the count badge
+   says how many cards it holds and its accessible name stays on the pile. */
+.db-table-zone-caption {
+  cursor: default;
+}
+.db-table-zone-caption:hover {
+  background: none;
+}
+.db-table-seat-piles .db-table-zone > .db-table-zone-caption {
+  display: none;
+}
+
+/* A pile's own actions follow its top card's, under the pile's name. */
+.db-table-menu-section {
+  flex-basis: 100%;
+  margin: 0.25rem 0 -0.25rem;
+  font-size: 0.6875rem;
+  text-align: center;
+  opacity: 0.65;
+}
+
+/* Browse shares the title line and never takes width away from the cards. */
+.db-table-game .db-table-zone:has(.db-card-browse) {
+  padding-top: 3.25rem;
+}
+/* The viewer's hand keeps Browse in the band its cards lift into, adding only
+   the rest of Browse's line: a draw that crowds the hand never resizes the
+   dock, and no resting card reaches Browse. */
+.db-table-game .db-table-dock .db-table-hand-zone {
+  padding-top: 0;
+}
+.db-table-dock .db-hand {
+  padding-top: max(0px, 3.25rem - var(--db-hand-lift));
+}
+.db-table-zone .db-card-browse {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0.25rem;
+}
+.db-table-zone .db-hand,
+.db-table-zone .db-card-row-group {
+  position: static;
+}
+.db-table-zone:has(.db-card-browse) > .db-table-zone-label {
+  max-width: calc(100% - 9rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.db-table-zone .db-card-row-group {
+  padding-top: 0;
+  isolation: auto;
+}
+.db-table-zone .db-card-browse {
+  z-index: 3;
+}
+
+/* In a band, a mat's header line always has room for Browse, so Browse
+   coming and going never resizes the mat's cards. Its touch target reaches
+   past its compact face. */
+.db-table-game .db-table-band .db-table-zone[data-display="row"],
+.db-table-game
+  .db-table-band
+  .db-table-zone[data-display="row"]:has(.db-card-browse) {
+  min-height: 0;
+  padding-block: 1.875rem 0.25rem;
+}
+.db-table-band .db-table-zone[data-display="row"] > .db-table-zone-label {
+  top: 0.25rem;
+}
+.db-table-band .db-table-zone .db-card-browse {
+  height: 1.5rem;
+  min-height: 0;
+  margin: 0.1875rem 0.25rem;
+  padding-inline: 0.5rem;
+  font-size: 0.75rem;
+}
+.db-table-band .db-table-zone .db-card-browse::before {
+  content: "";
+  position: absolute;
+  inset: -0.5rem -0.25rem;
+}

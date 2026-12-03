@@ -1,3 +1,4 @@
+import { publicPackageNames } from "../lib/public-packages.ts";
 import { readJson } from "../lib/files.ts";
 import { readPackageJson, type PackageJson } from "../lib/package-json.ts";
 import { existsSync } from "node:fs";
@@ -89,11 +90,12 @@ function validateDependencies(
   }
 
   for (const { section, name, specifier } of entries) {
+    const isPublic = publicPackageNames.some((pkg) => pkg === name);
     if (specifier.startsWith("catalog:")) {
       catalogVersion(catalogs, name, specifier);
     }
     if (
-      (specifier.startsWith("workspace:") && name !== SDK_PACKAGE_NAME) ||
+      (specifier.startsWith("workspace:") && !isPublic) ||
       specifier.startsWith("link:") ||
       specifier.startsWith("file:")
     ) {
@@ -104,7 +106,7 @@ function validateDependencies(
     if (
       (name.startsWith("@dreamboard-games/") ||
         name.startsWith("@dreamboard/")) &&
-      name !== SDK_PACKAGE_NAME
+      !isPublic
     ) {
       throw new Error(
         `${gameId}: ${section}.${name} is not a public SDK dependency`,

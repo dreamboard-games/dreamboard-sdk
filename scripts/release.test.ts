@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -56,45 +56,37 @@ test("classifies unpublished, publishable, and published registry states", () =>
   );
 });
 
-test("validates the single-package candidate and tarball integrity", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "sdk-candidate-test-"));
+test("verifies both release archives and rejects unexpected, modified and mismatched entries", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "package-set-test-"));
   try {
     const bytes = Buffer.from("candidate bytes");
+    const sdk = { ...releasePackage, integrity: sha512Integrity(bytes) };
+    const table = {
+      ...sdk,
+      name: "@dreamboard-games/table" as const,
+      file: "table.tgz",
+    };
     const candidate: ReleaseCandidate = {
-      schemaVersion: 1,
-      release: deriveReleaseMetadata(releasePackage.version),
-      package: {
-        ...releasePackage,
-        integrity: sha512Integrity(bytes),
-      },
+      schemaVersion: 2,
+      release: deriveReleaseMetadata(sdk.version),
+      packages: [sdk, table],
     };
     const candidatePath = path.join(directory, "candidate.json");
-    await writeFile(path.join(directory, releasePackage.file), bytes);
-    await writeFile(candidatePath, `${JSON.stringify(candidate)}\n`);
-    assert.deepEqual(await readCandidate(candidatePath), candidate);
-
-    await writeFile(path.join(directory, releasePackage.file), "changed");
-    await assert.rejects(readCandidate(candidatePath), /integrity mismatch/);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("rejects candidate directories containing more than one tarball", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "sdk-candidate-count-"));
-  try {
-    await mkdir(directory, { recursive: true });
-    const bytes = Buffer.from("candidate bytes");
-    const candidate: ReleaseCandidate = {
-      schemaVersion: 1,
-      release: deriveReleaseMetadata(releasePackage.version),
-      package: { ...releasePackage, integrity: sha512Integrity(bytes) },
-    };
-    const candidatePath = path.join(directory, "candidate.json");
-    await writeFile(path.join(directory, releasePackage.file), bytes);
-    await writeFile(path.join(directory, "unexpected.tgz"), bytes);
-    await writeFile(candidatePath, `${JSON.stringify(candidate)}\n`);
+    await writeFile(candidatePath, JSON.stringify(candidate));
+    await writeFile(path.join(directory, sdk.file), bytes);
     await assert.rejects(readCandidate(candidatePath), /exactly/);
+    await writeFile(path.join(directory, table.file), bytes);
+    assert.deepEqual(await readCandidate(candidatePath), candidate);
+    await writeFile(path.join(directory, table.file), "changed");
+    await assert.rejects(readCandidate(candidatePath), /integrity mismatch/);
+    await writeFile(path.join(directory, "unexpected.tgz"), bytes);
+    await assert.rejects(readCandidate(candidatePath), /exactly/);
+    table.version = "1.0.0";
+    await writeFile(candidatePath, JSON.stringify(candidate));
+    await assert.rejects(
+      readCandidate(candidatePath),
+      /Invalid release candidate/,
+    );
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

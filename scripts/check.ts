@@ -9,7 +9,7 @@ import { run } from "./lib/process.ts";
 import {
   assertPublicationBoundary,
   assertSdkExportParity,
-  packAndVerifySdk,
+  packAndVerifyPackages,
 } from "./package.ts";
 import { verifyReferenceGames } from "./reference/index.ts";
 
@@ -29,7 +29,7 @@ export function lint(): void {
     [
       "exec",
       "eslint",
-      "packages/sdk",
+      "packages",
       "registry",
       "examples/reference-games",
       "templates/game",
@@ -88,7 +88,6 @@ export async function runCoreCheck(
 ): Promise<void> {
   const includeReferenceGames = options.referenceGames !== false;
   format(false);
-  // pnpm runs workspace tasks in dependency order, including the registry.
   run("pnpm", ["--dir", "registry", "validate"], { cwd: rootDir });
   build();
   lint();
@@ -105,8 +104,8 @@ export async function runCoreCheck(
     path.join(tmpdir(), "dreamboard-sdk-check-package-"),
   );
   try {
-    const packed = await packAndVerifySdk(temporary);
-    await verifyReferenceGames({ root: rootDir, sdkTarball: packed.path });
+    const packed = await packAndVerifyPackages(temporary);
+    await verifyReferenceGames({ root: rootDir, tarballs: packed.tarballs });
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

@@ -1,0 +1,339 @@
+import { Shuffle } from "lucide-react";
+import { ActionContents, ActionMenuItem } from "./action-menu-item";
+import { Popover } from "@base-ui/react/popover";
+import { handFanPresets } from "@dreamboard-games/sdk";
+import { useMarqueeSelection } from "@dreamboard-games/sdk/react";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Button } from "../ui/button";
+import { CardBack } from "./card";
+import { CardRow } from "./card-row";
+import { Hand } from "./hand";
+import { DrawPile } from "./draw-pile";
+import { DropArea } from "./drop-area";
+import { CardPile } from "./card-pile";
+import { PileRiffle } from "./pile-riffle";
+import { ZoneActions } from "./zone-actions";
+import type { TableZoneProps } from "../types";
+import { isMultiCardTargetInput } from "@dreamboard-games/sdk";
+import {
+  useGame,
+  useZonePresentation,
+  useShortcutHints,
+  type CardId,
+  type GameCard,
+} from "../runtime";
+import { getCardActionInput, type CardAction } from "./card-actions";
+import {
+  TableCard,
+  renderCard as defaultRenderCard,
+  renderPreview,
+  cardLabel,
+} from "./cards";
+export function TableZone({
+  zone,
+  hostId,
+  drop = null,
+  fallbackDrop = null,
+  reorder,
+  selectable = false,
+  batchDrag,
+  draw,
+  shuffle,
+  count: explicitCount,
+  onChooseCardAction = selectable ? chooseSelectedCards : undefined,
+  renderCard = defaultRenderCard,
+  openingBack,
+}: TableZoneProps) {
+  const game = useGame();
+  const [selecting, setSelecting] = useState(false);
+  const cardArea = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLElement>(null);
+  const zoneId = zone.id;
+  const zoneHost = hostId;
+  const zoneAddress = { zoneId, hostId };
+  const { cards, count, arrivingIds } = useZonePresentation(zoneId, zoneHost);
+  const mine = hostId === game.me?.id;
+  const owned = zone.scope === "shared" || mine;
+  const total = explicitCount ?? count;
+  const pile = zone.layout.display === "pile";
+  // Returning the collapsed pile's top card is cancellation, not a move.
+  const dragIds = game.drag.active?.cardIds;
+  const returningToPile =
+    pile &&
+    dragIds?.every((cardId) => {
+      const card = game.cards.find(cardId);
+      return card?.zone === zoneId && card.hostId === zoneHost;
+    });
+  // Prefer the zone action when it admits every dragged card.
+  const binding = returningToPile
+    ? null
+    : drop &&
+        (!fallbackDrop ||
+          dragIds?.every((cardId) => {
+            const card = game.cards.find(cardId);
+            const route = card
+              ?.getInteractions()
+              .find((route) => route.key === drop.interaction);
+            return (
+              route &&
+              (zone.scope === "shared" || card!.hostId === hostId) &&
+              getCardActionInput(route, cardId)
+            );
+          }))
+      ? drop
+      : fallbackDrop;
+  // Let the preset receive incoming cards instead of the nested position
+  // target. Within-zone reordering and plain cross-zone moves stay available.
+  const positionReorder = binding === drop && drop ? undefined : reorder;
+  const shuffleAction = shuffle
+    ? game.interactions.find(shuffle.interaction)
+    : undefined;
+  const shuffleProps = shuffleAction?.getSubmitProps(shuffle?.params);
+  const zoneHints = useShortcutHints({
+    kind: "zone",
+    ...zoneAddress,
+  });
+  const shuffleKeys = shuffle
+    ? zoneHints.flatMap((hint) =>
+        hint.kind === "interaction" && hint.interaction === shuffle.interaction
+          ? hint.keys
+          : [],
+      )
+    : [];
+  const drawPile =
+    pile &&
+    owned &&
+    draw &&
+    (draw.destinationZoneId !== zoneId || draw.destinationHostId !== zoneHost);
+  const handDisplay = zone.layout.display === "hand" && mine;
+  const rowDisplay = zone.layout.display === "row";
+  const marquee = useMarqueeSelection<CardId>({
+    enabled:
+      selectable && !!game.me && game.turn.activePlayerIds.includes(game.me.id),
+    getCards: () =>
+      cards.flatMap((card) => {
+        const element = cardArea.current?.querySelector(
+          `[data-card="${CSS.escape(card.id)}"]`,
+        );
+        return element ? [{ id: card.id, element }] : [];
+      }),
+    onSelect: (ids, additive) =>
+      game.cardSelection.set(
+        additive ? [...game.cardSelection.cardIds, ...ids] : ids,
+      ),
+  });
+
+  const ownedActions =
+    owned && pile && zone.visibility !== "public" && shuffleAction ? (
+      <>
+        <Popover.Close
+          render={
+            <Button
+              {...shuffleProps}
+              variant="outline"
+              disabled={count < 2 || shuffleProps?.disabled}
+            />
+          }
+        >
+          Shuffle
+          {shuffleKeys.map((key) => (
+            <kbd key={key} aria-hidden="true" className="db-kbd ml-2">
+              {key}
+            </kbd>
+          ))}
+        </Popover.Close>
+      </>
+    ) : null;
+  // A gathered pile opens its actions from the pile itself, so its name is
+  // only a caption.
+  const collapsed = pile;
+  return (
+    <DropArea
+      ref={area}
+      data-zone-id={zone.id}
+      data-host-id={hostId}
+      data-zone-actions-root
+      data-display={zone.layout.display}
+      binding={binding}
+      zone={zoneAddress}
+      visibility={zone.visibility}
+      index={pile ? 0 : undefined}
+      label={handDisplay ? `${zone.name} drop area` : zone.name}
+      className={`db-table-zone${handDisplay ? " db-table-hand-zone" : ""}`}
+      data-zone={handDisplay || rowDisplay || drawPile ? undefined : zone.id}
+      data-zone-host={
+        handDisplay || rowDisplay || drawPile ? undefined : hostId
+      }
+    >
+      {handDisplay ? (
+        <Hand
+          zoneId={zoneId}
+          hostId={zoneHost}
+          label={zone.name}
+          className="db-table-hand"
+          options={handFanPresets.tucked}
+          renderCard={renderCard}
+          renderPreview={renderPreview}
+          reorder={positionReorder}
+          getCardLabel={cardLabel}
+          onChooseCardAction={onChooseCardAction}
+        />
+      ) : rowDisplay ? (
+        <CardRow
+          label={zone.name}
+          className="db-table-cards"
+          ref={cardArea}
+          zoneId={zoneId}
+          hostId={zoneHost}
+          reorder={positionReorder}
+          {...marquee.props}
+          data-selectable={selectable || undefined}
+          renderCard={(card, arriving) => (
+            <TableCard
+              renderCard={renderCard}
+              card={card}
+              onChooseAction={
+                onChooseCardAction
+                  ? (action) => onChooseCardAction(card, action)
+                  : undefined
+              }
+              arriving={arriving}
+              selectable={selectable}
+              selecting={selecting}
+              batchDrag={batchDrag}
+            />
+          )}
+        />
+      ) : pile ? (
+        drawPile ? (
+          <DrawPile {...zoneAddress} {...draw} label={zone.name}>
+            {ownedActions}
+          </DrawPile>
+        ) : (
+          <div className="db-table-pile">
+            <CardPile
+              zoneId={zoneId}
+              hostId={zoneHost}
+              count={!owned && zone.visibility !== "public" ? total : undefined}
+              label={zone.name}
+              empty={
+                openingBack === undefined ? undefined : (
+                  <div aria-hidden data-opening-deck>
+                    <CardBack image={openingBack} />
+                  </div>
+                )
+              }
+              renderCard={(card, arriving) => (
+                <TableCard
+                  renderCard={renderCard}
+                  card={card}
+                  onChooseAction={
+                    onChooseCardAction
+                      ? (action) => onChooseCardAction(card, action)
+                      : undefined
+                  }
+                  arriving={arriving}
+                  layout={false}
+                  moreActions={
+                    ownedActions ? (
+                      <>
+                        <p className="db-table-menu-section">{zone.name}</p>
+                        <ActionMenuItem
+                          disabled={count < 2 || shuffleProps?.disabled}
+                          onClick={() => shuffleProps?.onClick()}
+                          label="Shuffle"
+                        >
+                          <ActionContents
+                            icon={Shuffle}
+                            label="Shuffle"
+                            keys={shuffleKeys}
+                          />
+                        </ActionMenuItem>
+                      </>
+                    ) : undefined
+                  }
+                />
+              )}
+              renderFace={(card) => renderCard(card, "idle")}
+            />
+            <div className="db-table-pile-riffle">
+              <PileRiffle {...zoneAddress} openingBack={openingBack} />
+            </div>
+          </div>
+        )
+      ) : (
+        <>
+          <div
+            ref={cardArea}
+            className="db-table-cards"
+            {...marquee.props}
+            data-selectable={selectable || undefined}
+          >
+            {cards.map((card) => (
+              <TableCard
+                renderCard={renderCard}
+                key={card.id}
+                card={card}
+                onChooseAction={
+                  onChooseCardAction
+                    ? (action) => onChooseCardAction(card, action)
+                    : undefined
+                }
+                arriving={arrivingIds.includes(card.id)}
+                selectable={selectable}
+                selecting={selecting}
+                batchDrag={batchDrag}
+              />
+            ))}
+            {!cards.length && total > 0 ? <CardBack /> : null}
+          </div>
+        </>
+      )}
+      {marquee.bounds
+        ? createPortal(
+            <div className="db-table-marquee" style={marquee.bounds} />,
+            document.body,
+          )
+        : null}
+      {!collapsed &&
+      (ownedActions || selecting || (selectable && cards.length > 0)) ? (
+        <ZoneActions label={zone.name} className="db-table-zone-label">
+          {selectable ? (
+            <Popover.Close
+              render={
+                <Button
+                  variant="outline"
+                  onClick={() => setSelecting(!selecting)}
+                />
+              }
+            >
+              {selecting ? "Finish selecting" : "Select cards"}
+            </Popover.Close>
+          ) : null}
+          {ownedActions}
+        </ZoneActions>
+      ) : (
+        <span className="db-table-zone-label db-table-zone-caption">
+          {zone.name}
+        </span>
+      )}
+    </DropArea>
+  );
+}
+
+/** Batch actions start from the table's selection, or from this card alone. */
+function chooseSelectedCards(card: GameCard, route: CardAction) {
+  const input = route.getInputs().find(isMultiCardTargetInput);
+  const selected = card.game.cardSelection.cardIds;
+  if (!input || !selected.includes(card.id)) {
+    getCardActionInput(route, card.id)?.getSelectHandler(card.id)();
+    return;
+  }
+  route.reset();
+  input.setValue([...selected]);
+  route.activate();
+  const current = card.game.interactions.get(route.key);
+  if (current.getInputs().length === 1 && current.getIsReady())
+    current.getSubmitProps().onClick();
+}

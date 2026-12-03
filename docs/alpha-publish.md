@@ -1,8 +1,7 @@
 # Publishing checklist
 
 The `Release` GitHub Actions workflow is the supported publisher for
-`@dreamboard-games/sdk`. It uses npm Trusted Publishing and publishes the exact
-tarball produced by release verification.
+`@dreamboard-games/sdk` and `@dreamboard-games/table`. Both packages share a version. The workflow publishes each verified archive with npm Trusted Publishing.
 
 ## Prepare the version
 
@@ -23,27 +22,7 @@ pnpm ui test
 git status --short
 ```
 
-`pnpm release:verify` runs the browser-free core checks, packs the SDK once,
-validates and smoke-installs that exact tarball, then verifies both
-reference games against it. UI browser proof is intentionally separate.
-
-The release candidate directory contains exactly one tarball and
-`build/release/candidate/candidate.json`:
-
-```json
-{
-  "schemaVersion": 1,
-  "release": { "gitTag": "v0.4.0-alpha.13", "npmTag": "alpha" },
-  "package": {
-    "name": "@dreamboard-games/sdk",
-    "version": "0.4.0-alpha.13",
-    "file": "dreamboard-games-sdk-0.4.0-alpha.13.tgz",
-    "integrity": "sha512-..."
-  }
-}
-```
-
-Do not repack after verification.
+`pnpm release:verify` packs both packages, checks their public exports and verifies the reference games against those same archives. The candidate directory holds both tarballs and `build/release/candidate/candidate.json`. Its ordered `packages` entries record each name, version, file and SHA-512 integrity. Run `pnpm ui test` for browser coverage.
 
 ## Publish
 
@@ -53,12 +32,14 @@ state:
 ```sh
 git rev-parse HEAD
 SDK_VERSION="$(node -p "require('./packages/sdk/package.json').version")"
-npm view "@dreamboard-games/sdk@$SDK_VERSION" version --registry=https://registry.npmjs.org/ || true
+for package in sdk table; do
+  npm view "@dreamboard-games/$package@$SDK_VERSION" version --registry=https://registry.npmjs.org/ || true
+done
 ```
 
 Dispatch the workflow from the default branch at the intended commit and
 version. It verifies the checkout, uploads the candidate, and publishes the
-verified tarball with provenance.
+verified tarballs with provenance.
 
 If publishing fails, use GitHub's **Re-run failed jobs** action. The resumed
 job reuses the uploaded candidate and classifies the registry state:
@@ -75,8 +56,10 @@ After publication:
 
 ```sh
 SDK_VERSION="$(node -p "require('./packages/sdk/package.json').version")"
-npm view "@dreamboard-games/sdk@$SDK_VERSION" version dist.tarball dist.integrity --registry=https://registry.npmjs.org/
-npm view @dreamboard-games/sdk dist-tags --json --registry=https://registry.npmjs.org/
+for package in sdk table; do
+  npm view "@dreamboard-games/$package@$SDK_VERSION" version dist.integrity
+  npm view "@dreamboard-games/$package" dist-tags --json
+done
 pnpm reference
 ```
 
@@ -88,15 +71,17 @@ version.
 
 ## Trusted Publishing setup
 
-Configure the package for the repository's `release.yml` workflow and
+Configure both packages for the repository's `release.yml` workflow and
 `release` environment:
 
 ```sh
-npm trust github @dreamboard-games/sdk \
+for package in sdk table; do
+  npm trust github "@dreamboard-games/$package" \
   --repo dreamboard-games/dreamboard-sdk \
   --file release.yml \
   --environment release \
   --allow-publish
+done
 ```
 
 The publish job requests GitHub OIDC with `id-token: write` and uses Node 24.
