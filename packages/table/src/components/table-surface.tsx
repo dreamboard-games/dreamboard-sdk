@@ -412,11 +412,15 @@ export function TileTableSurface({
   status,
 }: TileTableSurfaceProps) {
   const shared = zones.filter((zone) => zone.scope === "shared");
-  const rows = zones.filter(
-    (zone) => zone.scope === "perPlayer" && zone.layout.display !== "hand",
+  const playerZones = zones.filter((zone) => zone.scope === "perPlayer");
+  const hands = playerZones.filter((zone) => zone.layout.display === "hand");
+  const viewerRows = playerZones.filter(
+    (zone) => zone.layout.display !== "hand",
   );
-  const hands = zones.filter(
-    (zone) => zone.scope === "perPlayer" && zone.layout.display === "hand",
+  const opponentRows = playerZones.filter((zone) =>
+    zone.layout.display === "hand"
+      ? zone.visibility === "public"
+      : zone.visibility !== "ownerOnly",
   );
   return (
     <TableLayout
@@ -451,9 +455,13 @@ export function TileTableSurface({
           <Fragment key={player.id}>
             {renderTile(
               player,
-              rows.map((zone) => (
-                <Fragment key={zone.id}>{renderZone(zone, player.id)}</Fragment>
-              )),
+              (player.id === viewerId ? viewerRows : opponentRows).map(
+                (zone) => (
+                  <Fragment key={zone.id}>
+                    {renderZone(zone, player.id)}
+                  </Fragment>
+                ),
+              ),
             )}
           </Fragment>
         ))}

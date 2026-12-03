@@ -1,0 +1,90 @@
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { createTestSource } from "@dreamboard-games/sdk/testing";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+
+beforeAll(() => {
+  GlobalRegistrator.register();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+afterAll(() => GlobalRegistrator.unregister());
+
+test.each(["hand", "row", "pile", "reference"] as const)(
+  "inspects the authored card face in a %s zone",
+  async (display) => {
+    const { createTable } = await import("./index");
+    const { GameProvider, GameTable } = createTable<unknown>();
+    // The fan measures its clip and probe before making individual cards interactive.
+    const styles = document.createElement("style");
+    styles.textContent =
+      ".db-hand-clip { padding: 0px; } .db-hand-layer > [aria-hidden] { width: 60px !important; height: 80px; }";
+    document.head.append(styles);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
+    const source = createTestSource({
+      me: "alice",
+      players: [{ playerId: "alice", displayName: "Alice" }],
+      version: 1,
+      frame: {
+        players: ["alice"],
+        events: [],
+        view: {},
+        flow: {
+          currentPhase: "play",
+          activePlayers: ["alice"],
+          simultaneousPhase: null,
+        },
+        availableInteractions: [],
+        zones: {
+          cards: {
+            alice: {
+              metadata: {
+                name: "Cards",
+                scope: "perPlayer",
+                visibility: "public",
+              },
+              tiles: [],
+              cardIds: ["ace"],
+              cardViewsById: {
+                ace: { id: "ace", cardType: "pip", properties: {} },
+              },
+              cardBacksById: {},
+              playableByCardId: {},
+            },
+          },
+        },
+      },
+    });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <GameProvider source={source}>
+            <GameTable
+              layout={{ cards: { display } }}
+              renderCard={(card) => <strong>Authored {card.id}</strong>}
+            />
+          </GameProvider>,
+        ),
+      );
+      const button = host.querySelector<HTMLButtonElement>(
+        'button[data-card="ace"]',
+      )!;
+      await act(async () => button.click());
+      const inspect = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find((item) => item.textContent?.includes("Inspect card"))!;
+      await act(async () => inspect.click());
+      expect(
+        document.querySelector('[role="dialog"] strong')?.textContent,
+      ).toBe("Authored ace");
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+      styles.remove();
+      vi.restoreAllMocks();
+    }
+  },
+);

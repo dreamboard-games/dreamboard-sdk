@@ -25,6 +25,13 @@ const zones: TableZoneDefinition[] = [
     visibility: "ownerOnly",
     layout: { display: "hand" },
   },
+  {
+    id: "open-hand",
+    name: "Open hand",
+    scope: "perPlayer",
+    visibility: "public",
+    layout: { display: "hand" },
+  },
 ];
 test("the tile layout addresses each public seat and docks only the viewer's hand", () => {
   const html = renderToStaticMarkup(
@@ -54,6 +61,11 @@ test("the tile layout addresses each public seat and docks only the viewer's han
     "Pass",
   ])
     expect(html).toContain(label);
+  const [tiles, dock] = html.split("<footer");
+  expect(tiles).toContain("Open hand/B");
+  expect(tiles).not.toContain("Open hand/A");
+  expect(dock).toContain("Open hand/A");
+  expect(dock).not.toContain("Open hand/B");
   expect(html).not.toContain("Hand/B");
 });
 test("zone slots expose stable selectors independent of their display label", () => {

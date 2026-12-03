@@ -24,12 +24,7 @@ import {
   type GameCard,
 } from "../runtime";
 import { getCardActionInput, type CardAction } from "./card-actions";
-import {
-  TableCard,
-  renderCard as defaultRenderCard,
-  renderPreview,
-  cardLabel,
-} from "./cards";
+import { TableCard, renderCard as defaultRenderCard, cardLabel } from "./cards";
 export function TableZone({
   zone,
   hostId,
@@ -174,7 +169,6 @@ export function TableZone({
           className="db-table-hand"
           options={handFanPresets.tucked}
           renderCard={renderCard}
-          renderPreview={renderPreview}
           reorder={positionReorder}
           getCardLabel={cardLabel}
           onChooseCardAction={onChooseCardAction}

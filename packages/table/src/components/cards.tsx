@@ -35,7 +35,6 @@ export function cardLabel(card: GameCard) {
   return card.view?.name ?? "Face-down card";
 }
 
-/** Hold and Alt/Option inspect the face without table markers. */
 function CardArtwork({
   card,
   state,
@@ -70,10 +69,6 @@ function CardArtwork({
     </Card>
   );
 }
-export function renderPreview(card: GameCard) {
-  return <CardArtwork card={card} state="idle" />;
-}
-
 export function renderCard(card: GameCard, state: CardState, layout = false) {
   return <CardArtwork card={card} state={state} layout={layout} />;
 }
@@ -149,7 +144,7 @@ export function TableCard({
       disabled={!!flight}
       style={flight ? { visibility: "hidden" } : undefined}
       renderCard={(card, state) => renderFace(card, state, layout)}
-      renderPreview={renderPreview}
+      renderPreview={(card) => renderFace(card, "idle", false)}
       getCardLabel={cardLabel}
       className="db-table-table-card"
       moreActions={moreActions}
