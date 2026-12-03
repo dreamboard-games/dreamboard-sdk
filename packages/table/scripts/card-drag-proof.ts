@@ -180,8 +180,11 @@ export async function proveCardDrag(page: Page, touch: boolean) {
     // A sideways finger slides along the hand instead of dragging. Lifting it
     // over a card opens that card's menu once, without selecting it.
     for (const distance of [9, 12, 40]) {
-      await pointer.down(origin);
-      await pointer.move({ x: origin.x + distance, y: origin.y });
+      // Wait for the previous release or menu dismissal to return the card.
+      await card.tap({ trial: true });
+      const start = await center(card);
+      await pointer.down(start);
+      await pointer.move({ x: start.x + distance, y: start.y });
       await expect(active).toHaveText("null");
       await expect(card).not.toHaveAttribute("data-dragging", "true");
       await pointer.up();
@@ -202,8 +205,8 @@ export async function proveCardDrag(page: Page, touch: boolean) {
     }
     // Holding still inspects; the click that follows does not select. The
     // hand first settles from the last raised card.
-    await page.waitForTimeout(650);
-    await pointer.down(origin);
+    await card.tap({ trial: true });
+    await pointer.down(await center(card));
     await expect(card).toHaveAttribute("data-inspecting", "hold");
     await pointer.up();
     await expect(card).not.toHaveAttribute("data-inspecting", "hold");
