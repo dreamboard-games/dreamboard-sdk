@@ -131,7 +131,9 @@ const manual = freePlayTools(playing);
 const unrestricted = freePlayTools(sandbox);
 function verifyManualTypes() {
   // @ts-expect-error Manual inputs retain this manifest's zone ids.
-  manual.shuffle({ zone: "typo" });
+  manual.shuffle({ zones: ["typo"] });
+  // @ts-expect-error All reorder zones belong to this manifest.
+  manual.reorder({ zones: ["hand", "typo"] });
   // @ts-expect-error Manual counters retain the manifest resource names.
   manual.increaseCounter({ counters: ["undeclared"] });
   manual.playCard({
@@ -187,8 +189,8 @@ const game = model.assemble({
             },
           },
         }),
-        order: manual.reorder({ zone: "hand" }),
-        shuffle: manual.shuffle({ zone: "deck" }),
+        order: manual.reorder({ zones: ["hand", "reserve", "table"] }),
+        shuffle: manual.shuffle({ zones: ["deck", "hand"] }),
         mark: manual.addDamage({ zones: ["reserve"] }),
         increase: manual.increaseCounter({ counters: ["secret", "score"] }),
         finish: playing.interaction({
@@ -242,6 +244,40 @@ describe("composable manual actions", () => {
         params: { cardId: "other" },
       }),
     ).toMatchObject({ accepted: false });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "order",
+        params: {
+          cardId: "club",
+          to: { zoneId: "reserve", hostId: "player-1", index: 0 },
+        },
+      }),
+    ).toMatchObject({ accepted: false, errorCode: "INVALID_PARAMS" });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "order",
+        params: {
+          cardId: "lead",
+          to: { zoneId: "table", hostId: "table", index: 0 },
+        },
+      }),
+    ).toEqual({ accepted: true });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "shuffle",
+        params: { slot: freePlaySlotId("hand", "player-1") },
+      }),
+    ).toEqual({ accepted: true });
+    expect(
+      await source.apply({
+        actor,
+        interactionId: "shuffle",
+        params: { slot: freePlaySlotId("deck", "table") },
+      }),
+    ).toEqual({ accepted: true });
     expect(
       await source.apply({
         actor,
@@ -422,7 +458,7 @@ it("composes into an author's unrelated hidden state without recording manual mo
       draft: draft.define({
         kind: "player",
         initialState: () => ({}),
-        interactions: { shuffle: manual.shuffle({ zone: "deck" }) },
+        interactions: { shuffle: manual.shuffle({ zones: ["deck"] }) },
       }),
     },
     view: custom.view(({ state }) => ({ ...state.hiddenState })),
@@ -454,7 +490,7 @@ it("distinguishes a shared host from a player whose id is table", () => {
   }
   const state = { table, flow: { currentPhase: "playing" } };
   const q = createTableQueries(table, contract);
-  const reorder = manual.reorder({ zone: "hand" }).inputs;
+  const reorder = manual.reorder({ zones: ["hand"] }).inputs;
   expect(reorder.cardId.eligibleTargets!(state, "actor", q)).not.toContain(
     "heart",
   );
@@ -464,7 +500,13 @@ it("distinguishes a shared host from a player whose id is table", () => {
   expect(
     reorder.to.domain(state, "table", q).zones.map((slot) => slot.hostId),
   ).toEqual(["table"]);
-  const shuffle = manual.shuffle({ zone: "hand" }).inputs.slot;
+  const emptyOrder = manual.reorder({ zones: [] }).inputs;
+  expect(emptyOrder.cardId.eligibleTargets!(state, "actor", q)).toEqual([]);
+  expect(emptyOrder.to.domain(state, "actor", q).zones).toEqual([]);
+  expect(
+    manual.shuffle({ zones: [] }).inputs.slot.domain(state, "actor", q).choices,
+  ).toEqual([]);
+  const shuffle = manual.shuffle({ zones: ["hand"] }).inputs.slot;
   expect(shuffle.domain(state, "actor", q).choices).toHaveLength(0);
   expect(
     shuffle.domain(state, "table", q).choices.map((slot) => slot.value),

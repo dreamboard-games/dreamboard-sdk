@@ -87,18 +87,18 @@ export interface FreePlayTools<
     to: ZoneOf<C>;
     where?: Where<C>;
   }): PhaseAction<C, S, { cardId: PhaseCardInput<C, readonly [From]> }>;
-  reorder<const Z extends ZoneOf<C>>(options: {
-    zone: Z;
+  reorder<const Z extends readonly ZoneOf<C>[]>(options: {
+    zones: Z;
   }): PhaseAction<
     C,
     S,
     {
-      cardId: PhaseCardInput<C, readonly [Z]>;
-      to: PhasePositionInput<C, readonly [Z]>;
+      cardId: PhaseCardInput<C, Z>;
+      to: PhasePositionInput<C, Z>;
     }
   >;
   shuffle(options: {
-    zone: ZoneOf<C>;
+    zones: readonly ZoneOf<C>[];
   }): PhaseAction<C, S, { slot: ChoiceInput<string> }>;
   move<const Z extends readonly ZoneOf<C>[]>(options: {
     zones: Z;
@@ -300,14 +300,14 @@ export function freePlayTools<
         },
       });
     },
-    reorder({ zone }) {
+    reorder({ zones }) {
       return phase.interaction({
         presentation: { label: "Choose position" },
         inputs: {
           cardId: phase.inputs.card({
-            from: [zone],
+            from: zones,
             where: {
-              id: "own-hand",
+              id: "own-slot",
               errorCode: "INVALID_PARAMS",
               test: ({ state, playerId, targetId }) => {
                 const loc = state.table.componentLocations[targetId];
@@ -318,7 +318,7 @@ export function freePlayTools<
               },
             },
           }),
-          to: phase.inputs.position({ zones: [zone], hosts: "sharedOrOwn" }),
+          to: phase.inputs.position({ zones, hosts: "sharedOrOwn" }),
         },
         reduce({ tx, input }) {
           const actions: PhysicalTx = tx;
@@ -344,13 +344,13 @@ export function freePlayTools<
         },
       });
     },
-    shuffle({ zone }: { zone: Zone }) {
+    shuffle({ zones }) {
       return phase.interaction({
         presentation: { label: "Shuffle" },
-        inputs: { slot: choice([zone], true, 2) },
+        inputs: { slot: choice(zones, true, 2) },
         reduce({ tx, input }) {
           const actions: PhysicalTx = tx;
-          actions.shuffle({ zone: slot(tx.state, [zone], input.params.slot) });
+          actions.shuffle({ zone: slot(tx.state, zones, input.params.slot) });
           track(actions, input.playerId, { kind: "shuffle" });
         },
       });

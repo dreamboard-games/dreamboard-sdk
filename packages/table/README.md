@@ -89,11 +89,11 @@ Import `freePlayTools` from `@dreamboard-games/table/free-play` in the reducer. 
 const manual = freePlayTools(playing);
 const interactions = {
   play: manual.playCard({ from: "hand", to: "table", where: followSuit }),
-  reorder: manual.reorder({ zone: "hand" }),
-  shuffle: manual.shuffle({ zone: "deck" }),
+  reorder: manual.reorder({ zones: ["hand", "table"] }),
+  shuffle: manual.shuffle({ zones: ["deck"] }),
 };
 ```
 
-The SDK applies the `where` predicate to seat choices and submitted plays. Reorder uses the same zone and host. A sandbox phase can register `manual.move({ zones: ["hand", "table", "deck"] })` for unrestricted moves across those zones. Leaving that action out keeps the play rule authoritative.
+The SDK applies the `where` predicate to seat choices and submitted plays. A single reorder interaction covers all listed zones. Each card stays in its original zone and host. A sandbox phase can register `manual.move({ zones: ["hand", "table", "deck"] })` for unrestricted moves across those zones. Leaving that action out keeps the play rule authoritative.
 
 For marker badges and last moves, compose `freePlayStateSchema(contract)` into the hidden state, initialize it with `initialFreePlayState()`, and project `freePlayView` from the game's view. The helpers own `hidden.freePlay`. The same package entry exports `FreePlaySeat`, `FreePlayCardFace`, `FreePlaySelectionBar`, and `freePlayZoneProps` for the table's UI slots. Reducer-only named imports tree-shake the UI. Import `@dreamboard-games/table/free-play.css` in the UI stylesheet and set `className="db-free-play"` on `GameTable` for manual eligibility styling.
