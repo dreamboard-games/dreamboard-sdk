@@ -1,3 +1,4 @@
+import { copyFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import tailwind from "@tailwindcss/vite";
 import { build } from "vite";
@@ -17,3 +18,7 @@ await build({
     },
   },
 });
+await copyFile(
+  new URL("../src/free-play.css", import.meta.url),
+  new URL("../dist/free-play.css", import.meta.url),
+);

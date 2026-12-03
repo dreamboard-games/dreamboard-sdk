@@ -76,3 +76,24 @@ export function PlayerHand() {
 ```
 
 Use `[data-phase]` on the table, `[data-zone-id]`, `[data-host-id]` and `[data-display]` on zones, and `[data-card-type]` and `[data-card-state]` on cards. Card states are `idle`, `eligible`, `selected` and `dimmed`. Set theme tokens on `:root` so menus, preview portals and Browse sheets inherit them. Tokens include `--table`, `--table-foreground`, `--table-line`, `--turn`, `--recess`, `--brand`, `--playable`, `--card-w`, `--card-w-hand` and `--card-back`.
+
+The `@dreamboard-games/table/free-play` entrypoint supplies manual tabletop actions and UI slots for games that allow players to move pieces directly. A game can combine manual actions with its own rules in the same phase.
+
+Read the [component reference](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/docs/table) for gesture behavior, props and styling. The [reference games](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/examples/reference-games) show a trick-taking hand and a hex board with typed placement targets.
+
+## Manual table actions
+
+Import `freePlayTools` from `@dreamboard-games/table/free-play` in the reducer. Each method builds one interaction. The phase owns its name, registration and rules.
+
+```ts
+const manual = freePlayTools(playing);
+const interactions = {
+  play: manual.playCard({ from: "hand", to: "table", where: followSuit }),
+  reorder: manual.reorder({ zones: ["hand", "table"] }),
+  shuffle: manual.shuffle({ zones: ["deck"] }),
+};
+```
+
+The SDK applies the `where` predicate to seat choices and submitted plays. A single reorder interaction covers all listed zones. Each card stays in its original zone and host. A sandbox phase can register `manual.move({ zones: ["hand", "table", "deck"] })` for unrestricted moves across those zones. Leaving that action out keeps the play rule authoritative.
+
+For marker badges and last moves, compose `freePlayStateSchema(contract)` into the hidden state, initialize it with `initialFreePlayState()`, and project `freePlayView` from the game's view. The helpers own `hidden.freePlay`. The same package entry exports `FreePlaySeat`, `FreePlayCardFace`, `FreePlaySelectionBar`, and `freePlayZoneProps` for the table's UI slots. Reducer-only named imports tree-shake the UI. Import `@dreamboard-games/table/free-play.css` in the UI stylesheet and set `className="db-free-play"` on `GameTable` for manual eligibility styling.

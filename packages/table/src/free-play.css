@@ -1,0 +1,45 @@
+.db-free-play .db-card[data-card-state="eligible"] {
+  box-shadow: none;
+}
+.db-free-play-card {
+  position: relative;
+}
+.db-free-play-markers {
+  position: absolute;
+  inset: auto 0.25rem 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  pointer-events: none;
+}
+.db-free-play-markers > span {
+  background: var(--table-foreground);
+  color: var(--table);
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.25rem;
+  font-size: 0.7rem;
+}
+.db-free-play-counter,
+.db-free-play-selection {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.db-free-play-selection {
+  padding: 0.5rem;
+  background: var(--recess);
+  color: var(--table-foreground);
+}
+.db-free-play-selection button,
+.db-free-play-selection select,
+.db-free-play-counter button {
+  background: var(--table);
+  border: 1px solid var(--table-line);
+  border-radius: 0.35rem;
+  padding: 0.2rem 0.45rem;
+}
+.db-free-play-selection button:disabled,
+.db-free-play-counter button:disabled {
+  opacity: 0.5;
+}
