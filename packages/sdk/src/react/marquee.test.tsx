@@ -1,6 +1,7 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { act } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { useMarqueeSelection } from "./marquee.js";
 
@@ -23,6 +24,7 @@ test("marquee selects intersecting cards, supports additive selection, and cance
     return (
       <div data-surface {...marquee.props}>
         <button>Card</button>
+        {createPortal(<div role="menuitem">Flip</div>, document.body)}
         <output>{JSON.stringify(marquee.bounds)}</output>
       </div>
     );
@@ -54,6 +56,14 @@ test("marquee selects intersecting cards, supports additive selection, and cance
       );
     });
   };
+  await pointer(
+    "pointerdown",
+    0,
+    0,
+    document.querySelector('[role="menuitem"]')!,
+  );
+  await pointer("pointerup", 0, 0);
+  expect(onSelect).not.toHaveBeenCalled();
   await pointer("pointerdown", 0, 0, surface, { shiftKey: true });
   await pointer("pointermove", 30, 30);
   expect(host.querySelector("output")!.textContent).toContain('"width":30');

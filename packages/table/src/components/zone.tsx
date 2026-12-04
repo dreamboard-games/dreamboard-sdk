@@ -63,6 +63,9 @@ export function TableZone({
     hostId,
     game.drag.active?.cardIds.map((id) => game.cards.find(id)),
     { drop, fallbackDrop, reorder, insert },
+    game.drag.active && game.drag.active.cardIds.length > 1
+      ? game.drag.getDropTargets()
+      : undefined,
   );
   const shuffleAction = shuffle
     ? game.interactions.find(shuffle.interaction)
@@ -185,6 +188,7 @@ export function TableZone({
       ) : pile ? (
         drawPile ? (
           <DrawPile {...zoneAddress} {...draw} label={zone.name}>
+            {draw.menu}
             {ownedActions}
           </DrawPile>
         ) : (
@@ -319,6 +323,7 @@ export function zoneDropRoutes(
     reorder,
     insert,
   }: Pick<TableZoneProps, "drop" | "fallbackDrop" | "reorder" | "insert">,
+  groupTargets?: readonly { interactionKey: string }[],
 ) {
   const sameSlot = dragged?.every(
     (card) => card?.zone === zone.id && card.hostId === hostId,
@@ -328,6 +333,10 @@ export function zoneDropRoutes(
     return { binding: null, positionReorder: undefined };
   const binding =
     drop &&
+    (!groupTargets ||
+      groupTargets.some(
+        (target) => target.interactionKey === drop.interaction,
+      )) &&
     ((!fallbackDrop && !insert) ||
       dragged?.every((card) => {
         if (!card || (zone.scope === "perPlayer" && card.hostId !== hostId))

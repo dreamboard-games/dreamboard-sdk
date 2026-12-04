@@ -260,7 +260,7 @@ function manyLimit(domain: {
 }
 
 /** − and + around the number, which can also be typed. */
-function Stepper({
+export function Stepper({
   label,
   value,
   bounds: { min, max, step },
@@ -272,7 +272,7 @@ function Stepper({
   value: number | undefined;
   bounds: { min: number; max: number; step: number };
   disabled: boolean;
-  inputProps: InputControl["props"];
+  inputProps?: InputControl["props"];
   onChange(value: number | undefined): void;
 }) {
   const id = useId();
@@ -301,6 +301,7 @@ function Stepper({
           id={id}
           className="min-h-11 w-16 text-center tabular-nums"
           {...inputProps}
+          disabled={disabled}
           type="number"
           inputMode="numeric"
           min={min}

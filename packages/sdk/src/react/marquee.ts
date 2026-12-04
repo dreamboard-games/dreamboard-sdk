@@ -33,6 +33,7 @@ export function useMarqueeSelection<Id extends string>(options: {
       onPointerDown(event: PointerEvent<HTMLElement>) {
         if (
           !latest.current.enabled ||
+          !event.currentTarget.contains(event.target as Node) ||
           event.button !== 0 ||
           event.pointerType === "touch" ||
           event.altKey ||

@@ -126,6 +126,14 @@ export interface FreePlayTools<
     S,
     { source: ChoiceInput<string>; destination: ChoiceInput<string> }
   >;
+  deal(options: { from: readonly ZoneOf<C>[]; to: ZoneOf<C> }): PhaseAction<
+    C,
+    S,
+    {
+      source: ChoiceInput<string>;
+      cardsPerPlayer: ReturnType<Phase<C>["inputs"]["form"]["number"]>;
+    }
+  >;
   flip: GroupAction<C, S>;
   exhaust: GroupAction<C, S>;
   addDamage: GroupAction<C, S>;
@@ -423,6 +431,77 @@ export function freePlayTools<
             kind: "move",
             ...(ids.length === 1 ? { cardId: ids[0] } : {}),
           });
+        },
+      });
+    },
+    deal({ from, to }) {
+      const sources: readonly string[] = from;
+      const hand: string = to;
+      const scope = (id: string) => {
+        const zone = manifest.zoneDefinitions[id];
+        return "scope" in zone ? zone.scope : undefined;
+      };
+      if (
+        scope(hand) !== "perPlayer" ||
+        sources.some((id) => scope(id) !== "shared")
+      )
+        throw new Error(
+          "Deal requires shared source piles and a per-player destination.",
+        );
+      const maxRounds = (state: PhysicalState) =>
+        sources.reduce(
+          (max, id) =>
+            Math.max(
+              max,
+              Math.floor(
+                state.table.zones[id].table.length /
+                  state.table.playerOrder.length,
+              ),
+            ),
+          0,
+        );
+      return phase.interaction({
+        presentation: { label: "Deal" },
+        inputs: {
+          source: phase.inputs.form.choice<string>({
+            choices: sources.map((id) => ({
+              value: id,
+              label: manifest.zoneDefinitions[id].name ?? id,
+            })),
+            defaultValue: ({ choices }) => choices[0]?.value,
+          }),
+          cardsPerPlayer: phase.inputs.form.number({
+            min: 1,
+            max: ({ state }) => Math.max(1, maxRounds(state)),
+            defaultValue: 1,
+          }),
+        },
+        rules: [
+          {
+            id: "full-rounds",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) => maxRounds(state) > 0,
+            validate: ({ state, input }) => {
+              const stock = state.table.zones[input.params.source].table;
+              const count =
+                input.params.cardsPerPlayer * state.table.playerOrder.length;
+              return (
+                count <= stock.length &&
+                stock.slice(0, count).every((id) => allowed(state, id, to))
+              );
+            },
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          for (let round = 0; round < input.params.cardsPerPlayer; round++)
+            for (const hostId of tx.state.table.playerOrder)
+              actions.deal({
+                from: { zoneId: input.params.source, hostId: "table" },
+                to: { zoneId: hand, hostId },
+                count: 1,
+              });
+          track(actions, input.playerId, { kind: "deal" });
         },
       });
     },

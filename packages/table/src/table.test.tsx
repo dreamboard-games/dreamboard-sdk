@@ -147,6 +147,11 @@ test("a zone reorders its own cards and routes incoming cards to its move fallba
   ).toBeUndefined();
   const primary = { interaction: "play.card" };
   expect(
+    zoneDropRoutes(zone, "A", [own, anotherZone], { drop: primary }, [
+      { interactionKey: fallbackDrop.interaction },
+    ]).binding,
+  ).toBeNull();
+  expect(
     zoneDropRoutes(zone, "A", [anotherZone], {
       drop: primary,
       insert,

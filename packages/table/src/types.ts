@@ -67,7 +67,7 @@ export interface TableZoneProps<G = unknown> {
   readonly insert?: ReorderBinding<G>;
   readonly selectable?: boolean;
   readonly batchDrag?: CardGestureOptions<G>["drag"];
-  readonly draw?: TableDestination<G> & TableCommand<G>;
+  readonly draw?: TableDestination<G> & TableCommand<G> & { menu?: ReactNode };
   readonly shuffle?: TableCommand<G>;
   readonly count?: number;
   readonly openingBack?: string | null;
