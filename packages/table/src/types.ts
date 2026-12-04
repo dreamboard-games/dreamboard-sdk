@@ -72,6 +72,8 @@ export interface TableZoneProps<G = unknown> {
   readonly count?: number;
   readonly openingBack?: string | null;
   readonly renderCard?: RenderCard<G>;
+  /** Draws the inspected face. Defaults to the idle card. */
+  readonly renderPreview?: (card: TableCard<G>) => ReactNode;
   /** Which rules to explain when a card is blocked. */
   readonly isPrimaryCardAction?: (
     action: Pick<TableAction<G>, "id" | "key">,
