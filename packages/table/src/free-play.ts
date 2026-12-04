@@ -12,6 +12,7 @@ export { applyFreePlaySetup, type FreePlaySetup } from "./free-play-setup";
 export {
   describeFreePlayMove,
   FreePlaySeat,
+  FreePlayDealButton,
   FreePlayCardFace,
   FreePlaySelectionBar,
   freePlayZoneProps,

@@ -129,7 +129,7 @@ const contract = compileManifest({
           cardType: "pip",
           name: "Stock",
           properties: { suit: "club" },
-          count: 2,
+          count: 4,
         },
       ],
     },
@@ -225,6 +225,7 @@ const game = model.assemble({
           to: ["table", "reserve", "chips"],
         }),
         order: manual.reorder({ zones: ["hand", "reserve", "table"] }),
+        deal: manual.deal({ from: ["deck", "table"], to: "hand" }),
         shuffle: manual.shuffle({ zones: ["deck", "hand"] }),
         exhaust: manual.exhaust({ zones: ["hand"] }),
         flip: manual.flip({ zones: ["hand"] }),
@@ -304,6 +305,37 @@ describe("composable manual actions", () => {
       );
     } finally {
       await act(async () => root.unmount());
+      source.dispose();
+    }
+  });
+  it("rejects partial rounds and deals only from the chosen shared pile", async () => {
+    const source = await localSource(game, { players: 2, seed: 5 });
+    const deal = (pile: string, cardsPerPlayer: number) =>
+      source.submit("deal", { source: pile, cardsPerPlayer });
+    const table = () =>
+      source.checkpoint().state.domain
+        .table as (typeof playing.types.State)["table"];
+    try {
+      const before = table();
+      for (const [pile, count] of [
+        ["deck", 0],
+        ["deck", 1 + Number.EPSILON],
+        ["deck", 3],
+        ["table", 1],
+        ["reserve", 1],
+      ] as const)
+        expect(await deal(pile, count)).toMatchObject({ accepted: false });
+      expect(source.checkpoint().state.domain.table).toEqual(before);
+      expect(await deal("deck", 2)).toEqual({ accepted: true });
+      const after = table();
+      expect(after.zones.deck.table).toEqual([]);
+      for (const [seat, id] of before.playerOrder.entries())
+        expect(after.zones.hand[id]).toEqual([
+          ...before.zones.hand[id],
+          before.zones.deck.table[seat],
+          before.zones.deck.table[seat + 2],
+        ]);
+    } finally {
       source.dispose();
     }
   });

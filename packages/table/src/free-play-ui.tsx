@@ -64,6 +64,7 @@ const tableTools = new Set([
   "reorder",
   "place",
   "draw",
+  "deal",
   "shuffle",
   "flip",
   "exhaust",
@@ -152,6 +153,7 @@ export function FreePlayCardFace({
 }
 
 const moveText: Record<FreePlayMove["kind"], string> = {
+  deal: "dealt cards to everyone",
   draw: "drew a card",
   playCard: "played a card",
   move: "moved cards",
@@ -328,3 +330,5 @@ export function FreePlaySelectionBar({
     </div>
   );
 }
+
+export { FreePlayDealButton } from "./components/free-play-deal-button";
