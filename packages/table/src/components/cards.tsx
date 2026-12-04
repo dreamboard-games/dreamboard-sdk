@@ -88,6 +88,7 @@ export function TableCard({
   batchDrag,
   layout = true,
   renderCard: renderFace = renderCard,
+  renderPreview = (card) => renderFace(card, "idle", false),
   moreActions,
   onChooseAction,
 }: {
@@ -98,6 +99,7 @@ export function TableCard({
   batchDrag?: CardDrag;
   layout?: boolean;
   renderCard?: import("../types").RenderCard<unknown>;
+  renderPreview?: import("../types").TableZoneProps["renderPreview"];
   /** More actions after the card's own, such as its pile's. */
   moreActions?: ReactNode;
   onChooseAction?(action: CardAction): void;
@@ -154,7 +156,7 @@ export function TableCard({
       disabled={!!flight}
       style={flight ? { visibility: "hidden" } : undefined}
       renderCard={(card, state) => renderFace(card, state, layout)}
-      renderPreview={(card) => renderFace(card, "idle", false)}
+      renderPreview={renderPreview}
       getCardLabel={cardLabel}
       className="db-table-table-card"
       moreActions={moreActions}

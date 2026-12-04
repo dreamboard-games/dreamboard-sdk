@@ -44,6 +44,7 @@ export function TableZone({
   isPrimaryCardAction,
   onChooseCardAction = selectable ? chooseSelectedCards : undefined,
   renderCard = defaultRenderCard,
+  renderPreview,
   openingBack,
 }: TableZoneProps) {
   const game = useGame();
@@ -155,6 +156,7 @@ export function TableZone({
           className="db-table-hand"
           options={handFanPresets.tucked}
           renderCard={renderCard}
+          renderPreview={renderPreview}
           reorder={positionReorder}
           getCardLabel={cardLabel}
           onChooseCardAction={onChooseCardAction}
@@ -172,6 +174,7 @@ export function TableZone({
           renderCard={(card, arriving) => (
             <TableCard
               renderCard={renderCard}
+              renderPreview={renderPreview}
               card={card}
               onChooseAction={
                 onChooseCardAction
@@ -208,6 +211,7 @@ export function TableZone({
               renderCard={(card, arriving) => (
                 <TableCard
                   renderCard={renderCard}
+                  renderPreview={renderPreview}
                   card={card}
                   onChooseAction={
                     onChooseCardAction
@@ -254,6 +258,7 @@ export function TableZone({
             {cards.map((card) => (
               <TableCard
                 renderCard={renderCard}
+                renderPreview={renderPreview}
                 key={card.id}
                 card={card}
                 onChooseAction={

@@ -67,7 +67,7 @@ export async function proveStandaloneSurface(browser: Browser) {
 }
 
 export async function proveLiveTableControls(browser: Browser) {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ hasTouch: true });
   try {
     const score = ["Energy 2", "Health 5"].map((label) =>
       createElement(
@@ -114,8 +114,16 @@ export async function proveLiveTableControls(browser: Browser) {
             you: true,
             score,
           }),
-        controls: createElement("button", null, "End turn"),
-        utility: createElement("button", { className: "db-table-help" }, "?"),
+        controls: createElement(
+          "button",
+          { style: { minWidth: "8rem", minHeight: "2.75rem" } },
+          "End turn",
+        ),
+        utility: createElement(
+          "button",
+          { className: "db-table-help", "aria-label": "Controls" },
+          "?",
+        ),
       }),
     );
     await page.setContent(`<main class="db-table-game">${surface}</main>`);
@@ -127,8 +135,19 @@ export async function proveLiveTableControls(browser: Browser) {
       });
     }
 
-    for (const width of [1280, 320]) {
+    for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
+      const controls = page.getByRole("button", { name: "Controls" });
+      await controls.evaluate((button) => {
+        button.removeAttribute("data-activated");
+        button.addEventListener(
+          "click",
+          () => button.setAttribute("data-activated", ""),
+          { once: true },
+        );
+      });
+      await controls.tap();
+      await expect(controls).toHaveAttribute("data-activated", "");
       const counter = page.locator(".db-free-play-counter").first();
       const [label, minus, plus] = await counter
         .locator(":scope > *")

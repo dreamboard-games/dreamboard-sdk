@@ -14,7 +14,7 @@ test.each(["hand", "row", "pile", "reference"] as const)(
   "inspects the authored card face in a %s zone",
   async (display) => {
     const { createTable } = await import("./index");
-    const { GameProvider, GameTable } = createTable<unknown>();
+    const { GameProvider, GameTable, TableZone } = createTable<unknown>();
     // The fan measures its clip and probe before making individual cards interactive.
     const styles = document.createElement("style");
     styles.textContent =
@@ -64,7 +64,14 @@ test.each(["hand", "row", "pile", "reference"] as const)(
           <GameProvider source={source}>
             <GameTable
               layout={{ cards: { display } }}
-              renderCard={(card) => <strong>Authored {card.id}</strong>}
+              renderZone={(zone, hostId) => (
+                <TableZone
+                  zone={zone}
+                  hostId={hostId}
+                  renderCard={(card) => <strong>Table {card.id}</strong>}
+                  renderPreview={(card) => <strong>Inspect {card.id}</strong>}
+                />
+              )}
             />
           </GameProvider>,
         ),
@@ -72,6 +79,7 @@ test.each(["hand", "row", "pile", "reference"] as const)(
       const button = host.querySelector<HTMLButtonElement>(
         'button[data-card="ace"]',
       )!;
+      expect(button.textContent).toBe("Table ace");
       await act(async () => button.click());
       const inspect = Array.from(
         document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
@@ -79,7 +87,7 @@ test.each(["hand", "row", "pile", "reference"] as const)(
       await act(async () => inspect.click());
       expect(
         document.querySelector('[role="dialog"] strong')?.textContent,
-      ).toBe("Authored ace");
+      ).toBe("Inspect ace");
     } finally {
       await act(async () => root.unmount());
       host.remove();

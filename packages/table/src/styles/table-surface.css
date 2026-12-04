@@ -441,7 +441,7 @@
 
   .db-table-player-bar {
     display: flex;
-    flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     font-size: 0.75rem;
@@ -454,6 +454,7 @@
   }
 
   .db-table-turn-controls {
+    min-width: min-content;
     margin-left: auto;
   }
 

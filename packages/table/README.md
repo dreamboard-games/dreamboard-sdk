@@ -45,6 +45,8 @@ export function App() {
 }
 ```
 
+When customizing a zone with `TableZone`, use `renderPreview` to draw its inspected face separately from `renderCard`. This lets you show clean artwork during inspection while the table face reflects playability.
+
 **Tier 2 — Custom tabletop arrangement.** Use `TableLayout`, `TableBand`, `TableSlot` and `TableDock` for a different seating or lane arrangement. For a tile per player, the existing tile surface can be passed directly to the surface slot.
 
 ```tsx
