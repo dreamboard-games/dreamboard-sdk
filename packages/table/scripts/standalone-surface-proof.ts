@@ -52,7 +52,8 @@ export async function proveStandaloneSurface(browser: Browser) {
         element.getBoundingClientRect().width,
       ),
     );
-    expect(available).toBeGreaterThan(650);
+    const tableWidth = (await table.boundingBox())!.width;
+    expect(available).toBeGreaterThan(tableWidth * 0.8);
     expect((await slot.boundingBox())!.width).toBeCloseTo(available, 0);
     await page.locator("main").evaluate((host) => {
       host.style.setProperty("--card-w-hand", "120px");
