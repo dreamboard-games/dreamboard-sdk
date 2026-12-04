@@ -1,6 +1,6 @@
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { Minus, Plus } from "lucide-react";
 import type { InputControl, RuntimeJson } from "@dreamboard-games/sdk";
 import { useGame } from "../runtime";
 import { useId, useRef, type ReactNode } from "react";
@@ -238,7 +238,7 @@ function Control({ control, label }: { control: InputControl; label: string }) {
         {control.options.map((option, index) => (
           <Button
             variant="outline"
-            className="h-auto min-h-11 max-w-full rounded-full px-4 py-2 break-all whitespace-normal aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            className="h-auto min-h-11 max-w-full px-4 py-2 break-all whitespace-normal aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             key={index}
             {...option.props}
             aria-pressed={option.selected}
@@ -282,24 +282,25 @@ export function Stepper({
     field.stepUp(direction);
     onChange(field.valueAsNumber);
   };
+  const stepButton =
+    "grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-11";
   return (
-    <div className="db-stepper grid gap-1">
+    <div className="db-stepper grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="outline"
-          className="size-11 text-lg"
+      <div className="flex w-fit items-center rounded-lg border border-input bg-background transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+        <button
           type="button"
+          className={stepButton}
           aria-label={`Decrease ${label}`}
           disabled={disabled || (value ?? min) <= min}
           onClick={() => changeStep(-1)}
         >
-          −
-        </Button>
-        <Input
+          <Minus className="size-4" />
+        </button>
+        <input
           ref={input}
           id={id}
-          className="min-h-11 w-16 text-center tabular-nums"
+          className="h-9 w-10 min-w-0 border-0 bg-transparent p-0 text-center text-sm font-semibold tabular-nums outline-none [appearance:textfield] disabled:opacity-50 pointer-coarse:h-11 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           {...inputProps}
           disabled={disabled}
           type="number"
@@ -316,16 +317,15 @@ export function Stepper({
             )
           }
         />
-        <Button
-          variant="outline"
-          className="size-11 text-lg"
+        <button
           type="button"
+          className={stepButton}
           aria-label={`Increase ${label}`}
           disabled={disabled || (value !== undefined && value >= max)}
           onClick={() => (value === undefined ? onChange(min) : changeStep(1))}
         >
-          +
-        </Button>
+          <Plus className="size-4" />
+        </button>
       </div>
     </div>
   );

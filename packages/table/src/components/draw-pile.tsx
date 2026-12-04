@@ -40,6 +40,7 @@ import { useCardMotion, type CardBox, type CardPlacement } from "./card-motion";
 
 import type { GameModel as Model } from "../runtime";
 import type { TableAddress, TableDestination, TableCommand } from "../types";
+import { hostCollisionPadding } from "./host-insets";
 export type DrawPileProps<G = unknown> = TableAddress<G> &
   TableDestination<G> &
   TableCommand<G> & {
@@ -436,7 +437,7 @@ export function DrawPile(props: DrawPileProps) {
               anchor={control.current}
               side="top"
               sideOffset={10}
-              collisionPadding={8}
+              collisionPadding={hostCollisionPadding()}
               className="z-50"
             >
               <Popover.Popup

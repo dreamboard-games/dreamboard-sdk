@@ -44,7 +44,12 @@
   --border: #c7d4db;
   --input: #c7d4db;
   --ring: #147f97;
-  --radius: 0.5rem;
+  --radius: 0.625rem;
+  /* Two shapes, as in Studio: controls (buttons, fields, menus' items) and
+     the surfaces that hold them (HUD panels, popovers, dialogs, bars). Only
+     avatars and count badges are round. */
+  --radius-control: var(--radius);
+  --radius-surface: calc(var(--radius) + 0.25rem);
 }
 .dark {
   --background: #172c35;

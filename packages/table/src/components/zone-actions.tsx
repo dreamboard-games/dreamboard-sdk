@@ -1,6 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import type { ReactNode } from "react";
+import { hostCollisionPadding } from "./host-insets";
 
 export interface ZoneActionsProps {
   label: string;
@@ -44,9 +45,10 @@ export function ZoneActions({
       </Tooltip.Root>
       <Popover.Portal>
         <Popover.Positioner
-          side="top"
-          sideOffset={8}
-          collisionPadding={8}
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          collisionPadding={hostCollisionPadding()}
           className="z-50"
         >
           <Popover.Popup

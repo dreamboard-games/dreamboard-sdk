@@ -75,10 +75,8 @@ export async function proveSelectionToolbar(page: Page, touch: boolean) {
   const toolbar = page.getByRole("toolbar", { name: "Selected cards" });
   await expect(toolbar.getByRole("status")).toHaveText("1 selected");
   await expect(toolbar).toBeInViewport({ ratio: 1 });
-  const playArea = (await surface.boundingBox())!;
-  const bar = (await toolbar.boundingBox())!;
-  expect(playArea.y + playArea.height).toBeLessThanOrEqual(bar.y + 1);
-  expect(playArea.height).toBeGreaterThan(fullHeight / 2);
+  // The bar floats over the table, so the play area never shifts.
+  expect((await surface.boundingBox())!.height).toBe(fullHeight);
   const damage = toolbar.getByRole("button", {
     name: "+1 damage",
     exact: true,
