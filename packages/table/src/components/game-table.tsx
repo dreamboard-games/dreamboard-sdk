@@ -86,9 +86,9 @@ export function GameTable({
               <SeatSummary player={full} />
             );
           }}
+          utility={<Controls bindings={bindings} />}
           controls={
             <>
-              <Controls bindings={bindings} />
               {actions}
               {turn}
             </>

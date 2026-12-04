@@ -69,6 +69,31 @@ test("the tile layout addresses each public seat and docks only the viewer's han
   expect(dock).not.toContain("Open hand/B");
   expect(html).not.toContain("Hand/B");
 });
+test("the table dock separates seat utility controls from turn controls", () => {
+  const html = renderToStaticMarkup(
+    <TileTableSurface
+      zones={zones}
+      players={[{ id: "A", name: "Alice" }]}
+      viewerId="A"
+      utility={<button>Help</button>}
+      controls={<button>End turn</button>}
+      renderPlayer={(player) => <b>{player.name}</b>}
+      renderZone={(zone, hostId) => (
+        <span>
+          {zone.name}/{hostId}
+        </span>
+      )}
+    />,
+  );
+  const seatCluster = html.split("db-table-player-seat")[1].split("</div>")[0];
+  const turnCluster = html
+    .split("db-table-turn-controls")[1]
+    .split("</div>")[0];
+  expect(seatCluster).toContain("Help");
+  expect(seatCluster).not.toContain("End turn");
+  expect(turnCluster).toContain("End turn");
+  expect(turnCluster).not.toContain("Help");
+});
 test("zone slots expose stable selectors independent of their display label", () => {
   const html = renderToStaticMarkup(
     <TableSlot zoneId="draw" hostId="table" display="pile">

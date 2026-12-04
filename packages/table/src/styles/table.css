@@ -208,26 +208,40 @@ button.db-table-zone-label::after {
   margin: 0;
 }
 
-/* On the live table, names are small caption pills. */
-.db-table-game .db-table-zone-label {
+/* On the live table, interactive zone menus wear small caption pills; passive
+   captions sit quietly engraved on the felt so they don't compete with cards. */
+.db-table-game button.db-table-zone-label {
   padding: 0.125rem 0.625rem;
-  background: rgb(20 12 9 / 0.72);
+  background: rgb(20 12 9 / 0.68);
   box-shadow: 0 0 0 1px
-    color-mix(in srgb, var(--table-foreground) 8%, transparent);
+    color-mix(in srgb, var(--table-foreground) 10%, transparent);
   font-size: 0.6875rem;
   font-weight: 650;
   line-height: 1.125rem;
   opacity: 0.9;
 }
 
-.db-table-game .db-table-zone-label:hover,
-.db-table-game .db-table-zone-label:focus-visible,
-.db-table-game .db-table-zone-label[data-popup-open] {
+.db-table-game button.db-table-zone-label:hover,
+.db-table-game button.db-table-zone-label:focus-visible,
+.db-table-game button.db-table-zone-label[data-popup-open] {
   background: rgb(20 12 9 / 0.9);
 }
 
+.db-table-game .db-table-zone-caption {
+  padding: 0.125rem 0.25rem;
+  background: none;
+  box-shadow: none;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.125rem;
+  opacity: 0.62;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.38);
+}
+
 .db-table-game .db-table-zone-caption:hover {
-  background: rgb(20 12 9 / 0.72);
+  background: none;
+  opacity: 0.62;
 }
 
 /* An empty pile is a hollow in the felt, the count a cream badge. */
@@ -647,16 +661,86 @@ button.db-table-zone-label::after {
   border: 1px solid var(--brand);
   background: color-mix(in srgb, var(--brand) 20%, transparent);
 }
+.db-drag-stack {
+  position: relative;
+}
+.db-drag-stack-lead {
+  position: relative;
+  z-index: 3;
+}
+.db-drag-stack-trail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.db-drag-stack-trail[data-stack-depth="1"] {
+  z-index: 2;
+  transform: translate(var(--drag-lag-x, 0px), var(--drag-lag-y, 0px))
+    rotate(var(--drag-lag-rot, 0deg));
+}
+.db-drag-stack-trail[data-stack-depth="2"] {
+  z-index: 1;
+  transform: translate(
+      calc(var(--drag-lag-x, 0px) * 1.65),
+      calc(var(--drag-lag-y, 0px) * 1.65)
+    )
+    rotate(calc(var(--drag-lag-rot, 0deg) * 1.35));
+}
+.db-drag-stack-card {
+  width: 100%;
+  height: 100%;
+  transition: transform var(--duration-quick, 120ms)
+    var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+.db-drag-stack-trail[data-stack-depth="1"] > .db-drag-stack-card {
+  transform: translate(7px, 4px) rotate(4.5deg);
+  filter: brightness(0.94);
+}
+.db-drag-stack-trail[data-stack-depth="2"] > .db-drag-stack-card {
+  transform: translate(-9px, 6px) rotate(-5.5deg);
+  filter: brightness(0.88);
+}
+.db-drag-overlay[data-drag-snapped="true"]
+  .db-drag-stack-trail[data-stack-depth="1"]
+  > .db-drag-stack-card {
+  transform: translate(2px, 2px) rotate(1deg);
+}
+.db-drag-overlay[data-drag-snapped="true"]
+  .db-drag-stack-trail[data-stack-depth="2"]
+  > .db-drag-stack-card {
+  transform: translate(-2px, 4px) rotate(-1deg);
+}
 .db-table-selection-count {
   position: absolute;
-  bottom: 0;
-  right: 0;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--brand);
-  color: white;
+  top: -0.55rem;
+  right: -0.55rem;
+  z-index: 4;
+  min-width: 1.625rem;
+  padding: 0.1875rem 0.45rem;
+  border: 1.5px solid rgb(43 26 16 / 0.22);
+  border-radius: 999px;
+  background: #fff1d2;
+  color: #2b1a10;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.4);
   font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
   white-space: nowrap;
+  pointer-events: none;
+}
+[data-drag-ghost="true"] {
+  pointer-events: none;
+  opacity: 0.28;
+  filter: saturate(0.35);
+  outline: 1.5px dashed
+    color-mix(in srgb, var(--table-foreground) 45%, transparent);
+  outline-offset: -1.5px;
+  border-radius: var(--card-radius);
+  transition: opacity var(--duration-quick, 120ms)
+    var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 
 /* A gathered pile opens its actions from the pile itself, so its name is

@@ -199,6 +199,8 @@ export function Hand({
     table.drop?.zone.zoneId === zoneId && table.drop.zone.hostId === hostId;
   const drawOver = drawTarget && table.drop?.over;
   const probe = useRef<HTMLDivElement>(null);
+  // Remember the real card aspect ratio so emptying a hand never jumps to 5/7.
+  const [knownAspect, setKnownAspect] = useState<number | null>(null);
   const latestOptions = useRef(options);
   latestOptions.current = options;
   const browsing = useCardBrowsing();
@@ -209,6 +211,7 @@ export function Hand({
     room: Infinity,
     windowHeight: Infinity,
   });
+  const hasFirstCard = firstCard !== undefined;
   useLayoutEffect(() => {
     if (!clip) return;
     const measure = () => {
@@ -219,6 +222,23 @@ export function Hand({
       const cardHeight = probe.current
         ? parseFloat(getComputedStyle(probe.current).height)
         : 0;
+      if (hasFirstCard && card > 0 && cardHeight > 0) {
+        const ratio = card / cardHeight;
+        setKnownAspect((prev) =>
+          prev !== null && Math.abs(prev - ratio) < 0.005 ? prev : ratio,
+        );
+      } else if (!hasFirstCard) {
+        const gameUI = clip.closest("[data-game-ui]");
+        const sample = gameUI?.querySelector<HTMLImageElement>(
+          ".db-image-card > img",
+        );
+        if (sample && sample.naturalWidth > 0 && sample.naturalHeight > 0) {
+          const ratio = sample.naturalWidth / sample.naturalHeight;
+          setKnownAspect((prev) =>
+            prev !== null && Math.abs(prev - ratio) < 0.005 ? prev : ratio,
+          );
+        }
+      }
       const width =
         clip.clientWidth -
         parseFloat(style.paddingLeft) -
@@ -276,7 +296,7 @@ export function Hand({
       removeEventListener("resize", measure);
       removeEventListener("scroll", scrolled, true);
     };
-  }, [clip, ids.length, drawOver]);
+  }, [clip, ids.length, drawOver, hasFirstCard, knownAspect]);
 
   // Room for a lifted card above the fan and beside its end cards.
   const lift = size.cardHeight * 0.28;
@@ -572,7 +592,14 @@ export function Hand({
                   {firstCard ? (
                     renderCard(firstCard, "idle")
                   ) : (
-                    <div className="db-card" />
+                    <div
+                      className="db-card"
+                      style={
+                        knownAspect !== null
+                          ? { aspectRatio: String(knownAspect) }
+                          : undefined
+                      }
+                    />
                   )}
                 </div>
                 {ready &&

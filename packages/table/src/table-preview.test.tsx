@@ -165,3 +165,82 @@ test("a custom renderer can show a count for an unprojected opponent pile", asyn
     host.remove();
   }
 });
+
+test("an empty hand preserves the card aspect ratio measured before it emptied", async () => {
+  const { createTable } = await import("./index");
+  const { GameProvider, Hand } = createTable<unknown>();
+  const styles = document.createElement("style");
+  styles.textContent =
+    ".db-hand-clip { padding: 0px; } .db-hand-layer > [aria-hidden] { width: 60px !important; height: 96px; }";
+  document.head.append(styles);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
+  const frame = (cardIds: string[]) => ({
+    players: ["alice"],
+    events: [],
+    view: {},
+    flow: {
+      currentPhase: "play",
+      activePlayers: ["alice"],
+      simultaneousPhase: null,
+    },
+    availableInteractions: [],
+    zones: {
+      hand: {
+        alice: {
+          metadata: {
+            name: "Hand",
+            scope: "perPlayer" as const,
+            visibility: "ownerOnly" as const,
+          },
+          tiles: [],
+          cardIds,
+          cardViewsById: Object.fromEntries(
+            cardIds.map((id) => [id, { id, cardType: "pip", properties: {} }]),
+          ),
+          cardBacksById: {},
+          playableByCardId: {},
+        },
+      },
+    },
+  });
+  const source = createTestSource({
+    me: "alice",
+    players: [{ playerId: "alice", displayName: "Alice" }],
+    version: 1,
+    frame: frame(["ace"]),
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <Hand
+            zoneId="hand"
+            hostId="alice"
+            renderCard={(card) => <div>{card.id}</div>}
+          />
+        </GameProvider>,
+      ),
+    );
+    await act(async () => {
+      source.emit({
+        me: "alice",
+        players: [{ playerId: "alice", displayName: "Alice" }],
+        version: 2,
+        frame: frame([]),
+      });
+    });
+    const fallback = host.querySelector<HTMLElement>(
+      ".db-hand-layer > [aria-hidden] > .db-card",
+    );
+    expect(fallback).not.toBeNull();
+    expect(parseFloat(fallback!.style.aspectRatio)).toBeCloseTo(60 / 96, 3);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    styles.remove();
+    vi.restoreAllMocks();
+  }
+});

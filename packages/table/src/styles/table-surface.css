@@ -107,21 +107,38 @@
 .db-table-opponent-toggle {
   display: none;
   flex-shrink: 0;
-  min-width: 2.75rem;
-  height: 2.75rem;
-  padding: 0 0.5rem;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-left: 0.25rem;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: inherit;
-  font-size: 0.6875rem;
-  opacity: 0.6;
+  opacity: 0.65;
   cursor: pointer;
+}
+
+.db-table-opponent-chevron {
+  display: block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.75px solid currentColor;
+  border-bottom: 1.75px solid currentColor;
+  rotate: 45deg;
+  translate: 0 -0.1rem;
+  transition: rotate 140ms ease;
 }
 
 .db-table-opponent-toggle[aria-pressed="true"] {
   opacity: 1;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.db-table-opponent-toggle[aria-pressed="true"] .db-table-opponent-chevron {
+  rotate: -135deg;
+  translate: 0 0.1rem;
 }
 
 .db-table-opponent-toggle:focus-visible {
@@ -155,7 +172,7 @@
   flex-direction: column;
   gap: 0.5rem;
   min-height: 0;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem clamp(0.75rem, 2cqi, 1.375rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -313,6 +330,18 @@
     max(0.75rem, env(safe-area-inset-left));
 }
 
+.db-table-player-seat {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.db-table-player-seat:empty,
+.db-table-turn-controls:empty {
+  display: none;
+}
+
 .db-table-turn-controls {
   display: flex;
   align-items: center;
@@ -363,45 +392,69 @@
   --card-w: clamp(2.75rem, 9cqi, 4.5rem);
 }
 
-/* A short or wide table keeps the seat and turn controls beside the hand,
-   leaving its height to the cards. */
+/* A short or wide table flanks the centered hand: viewer seat on bottom-left,
+   turn controls on bottom-right, leaving vertical room to the cards. */
 @container (height < 44rem) or (aspect-ratio > 4 / 3) {
   .db-table-dock {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     column-gap: 0.75rem;
     align-items: end;
-  }
-
-  .db-table-hand-row {
-    grid-column: 1;
-    grid-row: 1;
+    padding-inline: max(0.75rem, env(safe-area-inset-left))
+      max(0.75rem, env(safe-area-inset-right));
   }
 
   .db-table-player-bar {
+    display: contents;
+  }
+
+  .db-table-player-seat {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    max-width: 15rem;
+    padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+  }
+
+  .db-table-hand-row {
     grid-column: 2;
     grid-row: 1;
-    align-self: start;
-    flex-direction: column;
-    align-items: flex-end;
-    max-width: 14rem;
+  }
+
+  .db-table-turn-controls {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: end;
+    max-width: 15rem;
+    margin-left: 0;
+    padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
   }
 }
 
 @container (max-width: 35rem) {
   /* Narrow tables put controls above the hand so neither pile group collapses. */
   .db-table-dock {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .db-table-hand-row {
-    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    padding-inline: 0;
   }
 
   .db-table-player-bar {
-    grid-column: 1;
-    grid-row: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+  }
+
+  .db-table-player-seat,
+  .db-table-turn-controls {
     max-width: none;
+    padding-bottom: 0;
+  }
+
+  .db-table-turn-controls {
+    margin-left: auto;
   }
 
   .db-table-table-middle {
@@ -417,12 +470,6 @@
     .db-table-zone-label {
     max-width: var(--card-w);
     padding-inline: 0;
-  }
-
-  .db-table-player-bar {
-    flex-direction: row;
-    align-items: center;
-    font-size: 0.75rem;
   }
 }
 
@@ -446,8 +493,17 @@
     grid-row: 1;
   }
 
+  .db-table-opponent-summary[data-expandable="true"] {
+    cursor: pointer;
+    border-radius: 1.75rem;
+  }
+
+  .db-table-opponent-summary[data-selected="true"] .db-seat {
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, currentColor 38%, transparent);
+  }
+
   .db-table-opponent-toggle {
-    display: block;
+    display: grid;
   }
 
   .db-table-opponent-cards {
