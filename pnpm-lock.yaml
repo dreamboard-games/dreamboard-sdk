@@ -400,10 +400,10 @@ importers:
   templates/game:
     dependencies:
       '@dreamboard-games/sdk':
-        specifier: 0.5.0-alpha.42
+        specifier: 0.5.0-alpha.43
         version: link:../../packages/sdk
       '@dreamboard-games/table':
-        specifier: 0.5.0-alpha.42
+        specifier: 0.5.0-alpha.43
         version: link:../../packages/table
       '@tanstack/react-store':
         specifier: 0.11.1
