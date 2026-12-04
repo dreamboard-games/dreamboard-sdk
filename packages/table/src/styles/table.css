@@ -55,11 +55,14 @@
    and a card let go anywhere on one lands there. In a band, the band's
    height sets theirs. */
 .db-table-game .db-table-zone[data-display="row"] {
+  --row-radius: 0.75rem;
+  --row-control-inset: 0.25rem;
+  --row-control-radius: calc(var(--row-radius) - var(--row-control-inset));
   display: flex;
   flex-direction: column;
   min-height: calc(var(--card-w) / (var(--card-aspect)) + 2rem);
   padding: 1.5rem 0.5rem 0.5rem;
-  border-radius: 1.25rem;
+  border-radius: var(--row-radius);
   background: linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.08));
   box-shadow: var(--recess);
 }
@@ -219,6 +222,12 @@ button.db-table-zone-label::after {
   font-weight: 650;
   line-height: 1.125rem;
   opacity: 0.9;
+}
+
+.db-table-game .db-table-zone[data-display="row"] > .db-table-zone-label {
+  top: var(--row-control-inset);
+  left: var(--row-control-inset);
+  border-radius: var(--row-control-radius);
 }
 
 .db-table-game button.db-table-zone-label:hover,
@@ -813,7 +822,7 @@ button.db-table-zone-label::after {
   padding-block: 1.875rem 0.25rem;
 }
 .db-table-band .db-table-zone[data-display="row"] > .db-table-zone-label {
-  top: 0.25rem;
+  top: var(--row-control-inset, 0.25rem);
 }
 .db-table-band .db-table-zone .db-card-browse {
   height: 1.5rem;
@@ -821,6 +830,10 @@ button.db-table-zone-label::after {
   margin: 0.1875rem 0.25rem;
   padding-inline: 0.5rem;
   font-size: 0.75rem;
+}
+.db-table-game .db-table-zone[data-display="row"] .db-card-browse {
+  margin: var(--row-control-inset);
+  border-radius: var(--row-control-radius);
 }
 .db-table-band .db-table-zone .db-card-browse::before {
   content: "";

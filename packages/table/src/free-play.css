@@ -30,7 +30,12 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  flex-wrap: wrap;
+}
+.db-free-play-counter {
+  max-inline-size: 100%;
+}
+.db-free-play-counter > span {
+  overflow-wrap: anywhere;
 }
 /* Reserve space below the scrollable table when selection controls appear. */
 .db-table-game:has(.db-free-play-selection) {
@@ -46,6 +51,7 @@
   max-height: 45dvh;
   overflow: auto;
   flex: none;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
@@ -71,6 +77,10 @@
   color: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+.db-free-play-counter > button {
+  flex: none;
+  padding-inline: 0.5rem;
 }
 .db-free-play-selection button:hover:not(:disabled),
 .db-free-play-counter button:hover:not(:disabled) {
