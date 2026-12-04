@@ -1,4 +1,7 @@
-import { proveStandaloneSurface } from "./standalone-surface-proof.ts";
+import {
+  proveLiveTableControls,
+  proveStandaloneSurface,
+} from "./standalone-surface-proof.ts";
 import { proveZoneActions } from "./zone-actions-proof.ts";
 import {
   proveCardSelection,
@@ -78,6 +81,7 @@ try {
   }
   browser = await chromium.launch(process.env.CI ? {} : { channel: "chrome" });
   await proveStandaloneSurface(browser);
+  await proveLiveTableControls(browser);
   const errors: string[] = [];
   const index = (await (await fetch(`${base}/index.json`)).json()) as {
     entries: Record<string, { id: string; type: string }>;
