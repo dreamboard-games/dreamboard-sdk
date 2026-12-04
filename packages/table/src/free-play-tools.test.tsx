@@ -129,7 +129,7 @@ const contract = compileManifest({
           cardType: "pip",
           name: "Stock",
           properties: { suit: "club" },
-          count: 2,
+          count: 4,
         },
       ],
     },
@@ -319,20 +319,21 @@ describe("composable manual actions", () => {
       const before = table();
       for (const [pile, count] of [
         ["deck", 0],
-        ["deck", 0.5],
-        ["deck", 2],
+        ["deck", 1 + Number.EPSILON],
+        ["deck", 3],
         ["table", 1],
         ["reserve", 1],
       ] as const)
         expect(await deal(pile, count)).toMatchObject({ accepted: false });
       expect(source.checkpoint().state.domain.table).toEqual(before);
-      expect(await deal("deck", 1)).toEqual({ accepted: true });
+      expect(await deal("deck", 2)).toEqual({ accepted: true });
       const after = table();
       expect(after.zones.deck.table).toEqual([]);
       for (const [seat, id] of before.playerOrder.entries())
         expect(after.zones.hand[id]).toEqual([
           ...before.zones.hand[id],
           before.zones.deck.table[seat],
+          before.zones.deck.table[seat + 2],
         ]);
     } finally {
       source.dispose();

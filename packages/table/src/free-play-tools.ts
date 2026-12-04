@@ -486,6 +486,7 @@ export function freePlayTools<
               const count =
                 input.params.cardsPerPlayer * state.table.playerOrder.length;
               return (
+                Number.isInteger(input.params.cardsPerPlayer) &&
                 count <= stock.length &&
                 stock.slice(0, count).every((id) => allowed(state, id, to))
               );
