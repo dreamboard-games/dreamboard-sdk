@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Button } from "../ui/button";
 import { Seat, type SeatNumber } from "./seat";
 import { useGame, type Game, type GamePlayer } from "../runtime";
+import { hostCollisionPadding } from "./host-insets";
 const CHOICE_DOMAINS: readonly string[] = ["choice", "choiceList"];
 const CHOICE_LEGENDS: Readonly<Record<string, string>> = {
   source: "From",
@@ -183,7 +184,7 @@ export function Controls({
           side="top"
           align="end"
           sideOffset={8}
-          collisionPadding={8}
+          collisionPadding={hostCollisionPadding()}
           className="z-50"
         >
           <Popover.Popup className="db-card-actions db-table-controls">

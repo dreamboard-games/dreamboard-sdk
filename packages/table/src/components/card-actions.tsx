@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import type { TableZoneProps } from "../types";
+import { hostCollisionPadding } from "./host-insets";
 
 /** The bound game's canonical interaction type. */
 export type CardAction = ReturnType<Card["getInteractions"]>[number];
@@ -151,7 +152,7 @@ export function CardActions({
           anchor={anchor}
           side="top"
           sideOffset={10}
-          collisionPadding={8}
+          collisionPadding={hostCollisionPadding()}
           className="z-50"
         >
           <Menu.Popup

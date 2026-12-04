@@ -589,8 +589,8 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
     )!;
     await act(async () => select.click());
     expect(host.querySelector("select")).toBeNull();
-    const damage = Array.from(host.querySelectorAll("button")).find(
-      (b) => b.textContent === "+1 damage",
+    const damage = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="+1 damage"]',
     )!;
     await act(async () => damage.click());
     expect(host.textContent).toContain("1 damage");

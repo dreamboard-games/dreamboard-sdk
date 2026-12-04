@@ -1,6 +1,9 @@
 import type { AnyCard } from "@dreamboard-games/sdk";
-import { useState } from "react";
+import { Menu } from "@base-ui/react/menu";
+import { ChevronDown, Minus, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { ActionContents, ActionMenuItem } from "./components/action-menu-item";
+import { hostCollisionPadding } from "./components/host-insets";
 import { Seat } from "./components/seat";
 import { Card, CardBack, type CardState } from "./components/card";
 import { ImageCard } from "./components/image-card";
@@ -222,25 +225,30 @@ export function FreePlaySeat({
         <span key={counter.id} className="db-free-play-counter">
           <span>
             {counter.icon && <span aria-hidden="true">{counter.icon} </span>}
-            {counter.name} {balances[counter.id]}
+            {counter.name}{" "}
           </span>
-          {minus && (
-            <button
-              {...minus}
-              disabled={balances[counter.id] === 0 || minus.disabled}
-              aria-label={"Decrease " + counter.name}
-            >
-              −
-            </button>
-          )}
-          {increase && (
-            <button
-              {...increase.getSubmitProps(params)}
-              aria-label={"Increase " + counter.name}
-            >
-              +
-            </button>
-          )}
+          <span className="db-free-play-stepper">
+            {minus && (
+              <button
+                {...minus}
+                disabled={balances[counter.id] === 0 || minus.disabled}
+                aria-label={"Decrease " + counter.name}
+              >
+                <Minus aria-hidden="true" />
+              </button>
+            )}
+            <span className="db-free-play-stepper-value">
+              {balances[counter.id]}
+            </span>
+            {increase && (
+              <button
+                {...increase.getSubmitProps(params)}
+                aria-label={"Increase " + counter.name}
+              >
+                <Plus aria-hidden="true" />
+              </button>
+            )}
+          </span>
         </span>
       );
     });
@@ -253,11 +261,12 @@ export function FreePlaySeat({
       you={you}
       active={game.turn.activePlayerIds.includes(player.id)}
       cards={you || !slots.length ? undefined : cards}
-      score={score}
+      score={score?.length ? score : undefined}
     />
   );
 }
 
+/** Floats over the table while cards are selected, so nothing beneath shifts. */
 export function FreePlaySelectionBar({
   actions = {
     move: "move",
@@ -272,60 +281,100 @@ export function FreePlaySelectionBar({
   >;
 }) {
   const game = useGame();
-  const [destination, setDestination] = useState("");
   const cardIds = [...game.cardSelection.cardIds];
   if (!cardIds.length) return null;
-  const move =
-    actions.move &&
-    game.interactions.find(game.phase.current + "." + actions.move);
+  const find = (kind: keyof typeof actions) =>
+    actions[kind]
+      ? game.interactions.find(game.phase.current + "." + actions[kind])
+      : undefined;
+  const move = find("move");
   const choices = move
     ? (move.findInput("destination")?.getTargetOptions() ?? [])
     : [];
-  const chosen =
-    choices.find((choice) => choice.value === destination) ?? choices[0];
+  const addDamage = find("addDamage");
+  const removeDamage = find("removeDamage");
   return (
     <div
       role="toolbar"
       aria-label="Selected cards"
       className="db-free-play-selection"
     >
-      <span role="status">{cardIds.length} selected</span>
-      {move && chosen && (
-        <>
-          <label>
-            Destination{" "}
-            <select
-              value={String(chosen.value)}
-              onChange={(event) => setDestination(event.currentTarget.value)}
+      <span role="status" className="db-free-play-selection-count">
+        {cardIds.length} selected
+      </span>
+      {move && choices.length > 0 && (
+        <Menu.Root>
+          <Menu.Trigger className="db-free-play-selection-menu">
+            {move.label} to…
+            <ChevronDown aria-hidden="true" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner
+              side="top"
+              sideOffset={8}
+              collisionPadding={hostCollisionPadding()}
+              className="z-50"
             >
-              {choices.map((choice) => (
-                <option key={String(choice.value)} value={String(choice.value)}>
-                  {choice.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            {...move.getSubmitProps({ cardIds, destination: chosen.value })}
-          >
-            {move.label}
+              <Menu.Popup
+                aria-label={move.label + " to"}
+                className="db-card-actions db-action-menu"
+              >
+                {choices.map((choice) => {
+                  const submit = move.getSubmitProps({
+                    cardIds,
+                    destination: choice.value,
+                  });
+                  return (
+                    <ActionMenuItem
+                      key={String(choice.value)}
+                      disabled={submit.disabled}
+                      onClick={() => submit.onClick()}
+                    >
+                      <ActionContents label={choice.label} />
+                    </ActionMenuItem>
+                  );
+                })}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
+      {(["flip", "exhaust"] as const).map((kind) => {
+        const action = find(kind);
+        return action ? (
+          <button key={kind} {...action.getSubmitProps({ cardIds })}>
+            {action.label}
           </button>
-        </>
-      )}
-      {(["flip", "exhaust", "addDamage", "removeDamage"] as const).map(
-        (kind) => {
-          const action =
-            actions[kind] &&
-            game.interactions.find(game.phase.current + "." + actions[kind]);
-          return action ? (
-            <button key={kind} {...action.getSubmitProps({ cardIds })}>
-              {action.label}
+        ) : null;
+      })}
+      {(addDamage || removeDamage) && (
+        <span role="group" aria-label="Damage" className="db-free-play-stepper">
+          {removeDamage && (
+            <button
+              {...removeDamage.getSubmitProps({ cardIds })}
+              aria-label={removeDamage.label}
+            >
+              <Minus aria-hidden="true" />
             </button>
-          ) : null;
-        },
+          )}
+          <span className="db-free-play-stepper-value">Damage</span>
+          {addDamage && (
+            <button
+              {...addDamage.getSubmitProps({ cardIds })}
+              aria-label={addDamage.label}
+            >
+              <Plus aria-hidden="true" />
+            </button>
+          )}
+        </span>
       )}
-      <button type="button" onClick={() => game.cardSelection.clear()}>
-        Clear selection
+      <button
+        type="button"
+        className="db-free-play-selection-clear"
+        aria-label="Clear selection"
+        onClick={() => game.cardSelection.clear()}
+      >
+        <X aria-hidden="true" />
       </button>
     </div>
   );

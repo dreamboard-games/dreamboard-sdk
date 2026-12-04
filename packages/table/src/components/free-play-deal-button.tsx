@@ -70,6 +70,9 @@ export function FreePlayDealButton({
           <Dialog.Title className="db-table-action-title">
             Deal cards
           </Dialog.Title>
+          <Dialog.Description className="db-table-action-description">
+            Each of the {players} players gets the same number from the top.
+          </Dialog.Description>
           <Stepper
             label="Cards per player"
             value={amount}
@@ -77,9 +80,9 @@ export function FreePlayDealButton({
             bounds={{ min: 1, max, step: 1 }}
             disabled={busy}
           />
-          <p role="status">
+          <p role="status" className="db-table-action-hint">
             {valid
-              ? `Deal ${amount * players} cards · ${count - amount * players} left in pile`
+              ? `${count - amount * players} left in the pile`
               : max > 0
                 ? `Enter a whole number from 1 to ${max}.`
                 : "Too few cards to deal to every player."}
@@ -93,7 +96,7 @@ export function FreePlayDealButton({
               disabled={!available || !valid || busy}
               onClick={() => void submit()}
             >
-              Deal
+              {valid ? `Deal ${amount * players} cards` : "Deal"}
             </Button>
           </div>
         </Dialog.Popup>

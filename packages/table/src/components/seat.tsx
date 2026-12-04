@@ -52,8 +52,8 @@ export function Seat({
             .toUpperCase()}
       </span>
       <p className="db-seat-name">
-        {name}
-        {you && <span className="db-seat-you"> · You</span>}
+        <span className="db-seat-name-text">{name}</span>
+        {you && <span className="db-seat-you">You</span>}
         {active && (
           <span className="sr-only">{you ? "your turn" : "their turn"}</span>
         )}
