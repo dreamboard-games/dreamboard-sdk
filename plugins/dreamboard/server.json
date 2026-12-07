@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "games.dreamboard/studio",
+  "title": "Dreamboard - AI Board Game and Card Game Creator",
+  "description": "Design cards, write rules, and prepare tabletop games for browser playtests and print.",
+  "version": "1.0.0",
+  "websiteUrl": "https://dreamboard.games/mcp",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.dreamboard.games/mcp"
+    }
+  ],
+  "icons": [
+    {
+      "src": "https://dreamboard.games/studio-icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ]
+}

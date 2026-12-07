@@ -11,7 +11,7 @@ To make your own local game, [bootstrap the starter with Giget](templates/game/R
 It installs published packages and runs without a Dreamboard account.
 
 For a synced Studio project, use the [Dreamboard plugin](plugins/dreamboard/README.md)
-with Codex, Claude Code, or Cursor. Installing the SDK does not enable the plugin.
+with Codex, Claude Code, or Cursor. For a tabletop prototype, try one of the [MCP workflows](plugins/dreamboard/examples.md), from a three-player trick-taking deck to a printable test sheet.
 
 ```sh
 corepack pnpm install --frozen-lockfile
