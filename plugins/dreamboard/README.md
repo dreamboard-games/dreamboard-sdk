@@ -10,7 +10,20 @@ Dreamboard is free to start. Create an account and sync a project to work on it
 with your agent, or connect an existing project. Current allowances and plan
 details are available in Studio and the [service terms](https://dreamboard.games/paid-services).
 
+## The Dreamboard MCP server
+
+Tabletop designers can use an AI assistant to edit the same saved cards, reusable layouts,
+rulebook and table setup they open in Studio. Start with a handful of cards, inspect the
+rendered faces, then decide whether to print a deck, play with friends, or implement
+rules in game code. Start with the [Dreamboard MCP guide](https://dreamboard.games/mcp)
+or see the [six prototype workflows](examples.md) and the
+[tool reference](tools.md) for prompts and the outputs to expect.
+
 ## Install
+
+For ChatGPT, find Dreamboard in the [app directory](https://chatgpt.com/apps) and connect your Dreamboard account.
+See the [ChatGPT guide](https://dreamboard.games/connect/chatgpt) or the
+[Claude connector guide](https://dreamboard.games/connect/claude) for setup in chat.
 
 ### Codex
 
@@ -65,6 +78,42 @@ instructions and an **Add MCP to Cursor** install link. That shortcut installs t
 connection only; install the skill separately or use the full plugin once listed.
 A setup click is not proof of a connection: complete Dreamboard sign-in and consent.
 
+### Gemini CLI and VS Code
+
+For Gemini CLI, merge this entry into `~/.gemini/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "dreamboard": { "httpUrl": "https://api.dreamboard.games/mcp" }
+  }
+}
+```
+
+For Copilot Chat in VS Code, run **MCP: Add Server**, choose **HTTP**, enter
+`https://api.dreamboard.games/mcp`, and name it `dreamboard`. The workspace
+configuration in `.vscode/mcp.json` has this shape:
+
+```json
+{
+  "servers": {
+    "dreamboard": { "type": "http", "url": "https://api.dreamboard.games/mcp" }
+  }
+}
+```
+
+These configurations follow the clients’ documented Streamable HTTP and OAuth
+support. See [Gemini CLI MCP](https://geminicli.com/docs/tools/mcp-server/) and
+[VS Code MCP](https://code.visualstudio.com/docs/copilot/customization/mcp-servers).
+
+### Check the connection
+
+Complete the browser sign-in and consent, then ask “Which saved Dreamboard projects
+can I work on?” An empty list can be a successful connection. Check that you used
+the same account in Studio and enabled cloud sync for the project. If the client
+asks for an API key, check the URL and select remote HTTP with OAuth. If access
+was revoked in Studio, reconnect and grant consent again.
+
 ## Use
 
 Try “Help me make a two-player card game,” “Show me my cards,” or “Implement and
@@ -89,6 +138,11 @@ stops new remote authoring access; already issued Git credentials expire at thei
 normal expiry.
 
 ## Maintainer checks
+
+Validate a proposed registry record from this directory with
+`mcp-publisher validate server.json` using the
+[official publisher](https://github.com/modelcontextprotocol/registry/releases).
+The hosted server listing is versioned independently of the SDK packages.
 
 The plugin shares one skill and remote MCP endpoint across the three hosts. The
 portable configuration uses `streamable-http`; Claude and Cursor's native
