@@ -4,7 +4,7 @@ Sign in to Dreamboard through your MCP client and use a saved, actively synced p
 
 ## Trading card game
 
-**Goal.** Test whether shields make a two-player creature duel last too long.
+**Goal.** Build a two-player trading card game (TCG) and test whether shields make a creature duel last too long.
 
 > Start with two card types, creatures and tactics. Creatures have cost, power, health and an ability. Give each player six creatures and two tactics. Show me the smallest shield card next to the longest ability before you fill both decks.
 
