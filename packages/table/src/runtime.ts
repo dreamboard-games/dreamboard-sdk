@@ -1,5 +1,7 @@
 import {
   boardFeature,
+  feedbackFeature,
+  type FeedbackOptions,
   cardSelectionFeature,
   dragFeature,
   handFeature,
@@ -27,6 +29,7 @@ import { createContext, useContext } from "react";
 
 export interface TableOptions<G> {
   hand?: HandOptions<G>;
+  feedback?: FeedbackOptions;
   viewport?: PanZoomOptions;
 }
 
@@ -34,6 +37,7 @@ type ZoneSorts<G> = Partial<
   Readonly<Record<IdOf<G, "zoneId">, Readonly<Record<string, HandSort<G>>>>>
 >;
 export type TableFeatures<G> = {
+  feedback: ReturnType<typeof feedbackFeature<G>>;
   selection: ReturnType<typeof cardSelectionFeature<G>>;
   drag: ReturnType<typeof dragFeature<G>>;
   hand: ReturnType<typeof handFeature<G, ZoneSorts<G>>>;
@@ -50,6 +54,7 @@ function tableFeatures<G>(
   const selection = cardSelectionFeature(core, context);
   return {
     selection,
+    feedback: feedbackFeature(core, options.feedback),
     hand: handFeature(core, context, options.hand),
     drag: dragFeature(core, context, {
       getSelection(id, route) {

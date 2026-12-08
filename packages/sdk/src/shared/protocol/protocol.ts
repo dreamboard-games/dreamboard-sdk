@@ -1,5 +1,9 @@
+import type { HapticStyle } from "../haptics.js";
+import type { TutorialProgress } from "../tutorial.js";
 import type {
   GameplayBasis,
+  PluginPreferences,
+  PluginLaunchMode,
   InteractionDescriptor,
   PluginGameplayFrame,
   PluginSessionDescriptor,
@@ -44,6 +48,11 @@ export type HostToPluginPayload =
       readonly session: PluginSessionDescriptor;
     }
   | {
+      readonly type: "runtime.preferences";
+      readonly preferences: PluginPreferences;
+      readonly mode?: PluginLaunchMode;
+    }
+  | {
       readonly type: "gameplay.frame";
       readonly frame: PluginGameplayFrame;
       /** Confirms a durable action covered by this frame. Independent of causedBy. */
@@ -54,6 +63,7 @@ export type HostToPluginPayload =
       readonly frame: CompactGameplayFrame;
       readonly acknowledgedClientActionId?: string;
     }
+  | ({ readonly type: "runtime.tutorialProgress" } & TutorialProgress)
   | Extract<InteractionResult, { accepted: false }>;
 
 export type PluginToHostPayload =
@@ -61,7 +71,15 @@ export type PluginToHostPayload =
   | {
       readonly type: "runtime.capabilities";
       readonly compactGameplayFrames: true;
+      readonly supportsPresentation?: true;
+      readonly ownsTurnFeedback?: boolean;
+      readonly hasVisualRules?: boolean;
+      readonly hasTutorial?: boolean;
     }
+  | { readonly type: "runtime.tutorialNext" }
+  | { readonly type: "runtime.tutorialReplay" }
+  | { readonly type: "runtime.exitMode" }
+  | { readonly type: "runtime.haptic"; readonly style: HapticStyle }
   | { readonly type: "runtime.resume"; readonly pendingClientActionId?: string }
   | {
       readonly type: "runtime.ack";

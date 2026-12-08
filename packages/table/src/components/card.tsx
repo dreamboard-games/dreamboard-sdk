@@ -1,3 +1,4 @@
+import { useGame } from "../runtime";
 import { motion, type HTMLMotionProps } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
@@ -28,10 +29,10 @@ export function dragCopyScale(
 }
 /** A short tick on touch devices as a dragged card settles into a pile. */
 export function useSnapTick(snapped: boolean) {
+  const feedback = useGame((game) => game.feedback);
   useEffect(() => {
-    if (snapped && matchMedia("(pointer: coarse)").matches)
-      navigator.vibrate?.(8);
-  }, [snapped]);
+    if (snapped) feedback.play(undefined, "tick");
+  }, [snapped, feedback]);
 }
 
 export type CardState = "idle" | "eligible" | "selected" | "dimmed";

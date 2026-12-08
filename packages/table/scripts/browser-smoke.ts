@@ -105,6 +105,65 @@ try {
       await page.goto(`${base}/iframe.html?id=${story.id}&viewMode=story`);
       await expect(page.locator("#storybook-root > *").first()).toBeVisible();
       await expect(page.locator(".sb-errordisplay")).not.toBeVisible();
+      if (story.id === "table-tablestage--fanned" && name === "phone") {
+        await page.getByRole("button", { name: /Browse .* cards/ }).click();
+        await page
+          .getByRole("dialog")
+          .locator('[data-value^="hearts-"]')
+          .first()
+          .click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page
+          .locator("footer")
+          .getByRole("button", { name: "Inspect card" })
+          .click();
+        await expect(
+          page.getByRole("dialog", { name: "Card inspection" }),
+        ).toContainText("hearts-");
+        await page
+          .getByRole("button", { name: "Close card inspection" })
+          .click();
+        await page
+          .locator("footer")
+          .getByRole("button", { name: "Play", exact: true })
+          .click();
+        await expect(
+          page.getByRole("region", { name: "Played cards" }),
+        ).toContainText("hearts-");
+      }
+      if (story.id === "table-tablestage--direct-play") {
+        const dock = page.locator(".db-stage-actions");
+        await expect(
+          dock.getByRole("button", { name: "Play", exact: true }),
+        ).toBeDisabled();
+        const before = await dock.boundingBox();
+        const heart = page
+          .locator('.db-stage-hand [data-value^="hearts-"]')
+          .first();
+        const id = await heart.getAttribute("data-value");
+        await heart.click();
+        await expect(heart).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+        await dock.getByRole("button", { name: "Inspect card" }).click();
+        await expect(
+          page.getByRole("dialog", { name: "Card inspection" }),
+        ).toBeVisible();
+        await page
+          .getByRole("button", { name: "Close card inspection" })
+          .click();
+        await dock.getByRole("button", { name: "Play", exact: true }).click();
+        await expect(
+          page.getByRole("region", { name: "Played cards" }),
+        ).toContainText(id!);
+        expect(await dock.boundingBox()).toEqual(before);
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollHeight <= innerHeight &&
+              document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+      }
       if (story.id === "table-gametable--standard") {
         const table = page.locator('main[data-phase="passing"]');
         await expect(table).toBeVisible();

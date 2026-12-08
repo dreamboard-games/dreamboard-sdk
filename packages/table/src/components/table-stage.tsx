@@ -1,0 +1,275 @@
+import { Dialog } from "@base-ui/react/dialog";
+import {
+  createContext,
+  useContext,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  useRef,
+} from "react";
+import { useGame } from "../runtime";
+import { CardPreview } from "./card-preview";
+import { InteractionForm } from "./interaction-form";
+import { TableLayout } from "./table-surface";
+import { Button } from "../ui/button";
+import {
+  getCardActions,
+  getCardActionInput,
+  ZoneCardActions,
+  type CardAction,
+} from "./card-actions";
+import type { SourceSnapshot } from "@dreamboard-games/sdk";
+
+export type CardTapMode = "select" | "instant" | "menu";
+interface StagedCard {
+  id: string;
+  bindings: React.ContextType<typeof ZoneCardActions>;
+  choose?(action: CardAction): void;
+  preview: ReactNode;
+}
+interface Staging {
+  selected: StagedCard | null;
+  reason?: string;
+  stage(card: StagedCard | null, reason?: string): void;
+}
+const Staged = createContext<Staging | null>(null);
+export const useStagedCard = () => useContext(Staged);
+
+/** A bounded arena, with persistent space for the hand and primary action. */
+export function TableStage({
+  top,
+  hand,
+  footer,
+  children,
+  overlay,
+  sideRail,
+  detailsLabel = "Details",
+}: {
+  top?: ReactNode;
+  hand?: ReactNode;
+  footer: ReactNode;
+  children: ReactNode;
+  overlay?: ReactNode;
+  sideRail?: ReactNode;
+  detailsLabel?: string;
+}) {
+  const snapshot = useGame((game) => game.snapshot);
+  const [state, setState] = useState<{
+    snapshot: SourceSnapshot | null;
+    selected: StagedCard | null;
+    reason?: string;
+  } | null>(null);
+  return (
+    <Staged
+      value={{
+        selected: state?.snapshot === snapshot ? state.selected : null,
+        reason: state?.snapshot === snapshot ? state.reason : undefined,
+        stage: (selected, reason) => setState({ snapshot, selected, reason }),
+      }}
+    >
+      <main className="db-table-stage">
+        <TableLayout
+          top={top}
+          dock={
+            <>
+              <div className="db-stage-hand">{hand}</div>
+              {footer}
+            </>
+          }
+        >
+          <div className="db-stage-arena">{children}</div>
+          {sideRail && (
+            <>
+              <aside className="db-stage-rail">{sideRail}</aside>
+              <div className="db-stage-details">
+                <TableSheet
+                  trigger={<Button>{detailsLabel}</Button>}
+                  title={detailsLabel}
+                >
+                  {sideRail}
+                </TableSheet>
+              </div>
+            </>
+          )}
+        </TableLayout>
+        {overlay}
+      </main>
+    </Staged>
+  );
+}
+export function ActionDock({
+  prompt,
+  children,
+  inspectLabel = "Inspect card",
+  cardPrompt,
+  invalidLabel,
+}: {
+  prompt?: ReactNode;
+  children?: ReactNode;
+  inspectLabel?: string;
+  cardPrompt?(id: string): ReactNode;
+  invalidLabel?: string;
+}) {
+  const staged = useStagedCard();
+  const selected = staged?.selected;
+  const card = useGame((game) =>
+    selected ? game.cards.find(selected.id) : undefined,
+  );
+  const actions =
+    card && selected ? getCardActions(card, selected.bindings) : [];
+  const dock = useRef<HTMLElement>(null);
+  const [preview, setPreview] = useState<{
+    selected: StagedCard;
+    anchor: HTMLElement;
+  } | null>(null);
+  const [pending, setPending] = useState<{
+    key: string;
+    snapshot: SourceSnapshot | null;
+  } | null>(null);
+  const route = useGame((game) =>
+    pending && game.snapshot === pending.snapshot
+      ? game.interactions.find(pending.key)
+      : undefined,
+  );
+  function choose(action: CardAction) {
+    if (!selected || !card) return;
+    const input = getCardActionInput(action, card.id);
+    if (!input) return;
+    if (selected.choose) selected.choose(action);
+    else if (
+      input.selectionMode === "single" &&
+      action.getInputs().length === 1
+    ) {
+      action.getSubmitHandler({ [input.key]: card.id })();
+    } else {
+      input.getSelectHandler(card.id)();
+      setPending({ key: action.key, snapshot: card.game.snapshot });
+    }
+    card.game.feedback.play("card.place", "medium");
+    staged?.stage(null);
+  }
+  return (
+    <footer ref={dock} className="db-stage-actions">
+      <div role="status" className="db-stage-prompt">
+        {staged?.reason
+          ? (invalidLabel ?? staged.reason)
+          : ((card && cardPrompt?.(card.id)) ?? prompt)}
+      </div>
+      <div className="db-stage-buttons">
+        {card && selected && actions.length
+          ? actions.map((action) => (
+              <Button key={action.key} onClick={() => choose(action)}>
+                {action.label}
+              </Button>
+            ))
+          : children}
+        {selected && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              const anchor = dock.current
+                ?.closest(".db-table-stage")
+                ?.querySelector<HTMLElement>(
+                  `[data-card="${CSS.escape(selected.id)}"]`,
+                );
+              if (anchor) setPreview({ selected, anchor });
+            }}
+          >
+            {inspectLabel}
+          </Button>
+        )}
+      </div>
+      {preview && selected && preview.selected === selected && (
+        <CardPreview
+          via="action"
+          anchor={preview.anchor}
+          onClose={() => setPreview(null)}
+        >
+          {selected.preview}
+        </CardPreview>
+      )}
+      {route && (
+        <TableSheet
+          open
+          onOpenChange={(open) => {
+            if (!open) setPending(null);
+          }}
+          title={route.label}
+        >
+          <InteractionForm interaction={route.key} />
+        </TableSheet>
+      )}
+    </footer>
+  );
+}
+
+export function OpponentStrip({
+  seats,
+  onInspectPlayer,
+}: {
+  seats: readonly {
+    id: string;
+    label: ReactNode;
+    detail?: ReactNode;
+    active?: boolean;
+    color?: string;
+  }[];
+  onInspectPlayer?(id: string): void;
+}) {
+  return (
+    <div className="db-opponent-strip">
+      {seats.map((seat) => (
+        <div
+          key={seat.id}
+          data-player={seat.id}
+          data-active={seat.active || undefined}
+        >
+          {onInspectPlayer ? (
+            <button type="button" onClick={() => onInspectPlayer(seat.id)}>
+              <span style={{ borderColor: seat.color }}>{seat.label}</span>
+              <small>{seat.detail}</small>
+            </button>
+          ) : (
+            <>
+              <span style={{ borderColor: seat.color }}>{seat.label}</span>
+              <small>{seat.detail}</small>
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+export function TableSheet({
+  trigger,
+  open,
+  onOpenChange,
+  title,
+  closeLabel = "Done",
+  children,
+}: {
+  trigger?: ReactElement;
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
+  title: ReactNode;
+  closeLabel?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger && <Dialog.Trigger render={trigger} />}
+      <Dialog.Portal>
+        <Dialog.Backdrop className="db-hand-sheet-backdrop" />
+        <Dialog.Popup className="db-stage-sheet">
+          <header>
+            <Dialog.Title>{title}</Dialog.Title>
+            <Dialog.Close render={<Button variant="outline" />}>
+              {closeLabel}
+            </Dialog.Close>
+          </header>
+          {children}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

@@ -24,6 +24,7 @@ import { motion, useMotionValue, type MotionValue } from "motion/react";
 import {
   memo,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -40,6 +41,7 @@ import {
   useSnapTick,
   type CardState,
 } from "./card";
+import type { CardTapMode } from "./table-stage";
 import { CardControl } from "./card-control";
 import { CardArrival } from "./card-arrival";
 import { CardBrowser, useCardBrowsing } from "./card-browsing";
@@ -51,6 +53,7 @@ type PositionBinding = Extract<
   { readonly position: unknown }
 >;
 export type HandProps<G = unknown> = TableAddress<G> & {
+  tapMode?: CardTapMode;
   label?: string;
   className?: string;
   /**
@@ -117,6 +120,7 @@ export function Hand({
   renderCard,
   renderPreview,
   getCardLabel,
+  tapMode,
   onChooseCardAction,
   options = handFanPresets.open,
   reorder,
@@ -400,6 +404,14 @@ export function Hand({
   );
   // A mouse crossing a sliver between moving cards keeps its last card in
   // focus, so a slow sweep never drops the hand; leaving the hand clears it.
+  const feedback = useGame((game) => game.feedback);
+  const previousScrub = useRef<CardId | null>(null);
+  useEffect(() => {
+    const id = browsing.session ? activeCardId : null;
+    if (id && previousScrub.current && id !== previousScrub.current)
+      feedback.play("card.slide", "tick");
+    previousScrub.current = id;
+  }, [activeCardId, browsing.session, feedback]);
   const [lastPointed, setLastPointed] = useState<CardId | null>(null);
   const pointed = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" || event.buttons !== 0) return;
@@ -407,7 +419,10 @@ export function Hand({
       .closest("[data-card]")
       ?.getAttribute("data-card");
     const id = ids.find((candidate) => candidate === value);
-    if (id !== undefined) setLastPointed(id);
+    if (id !== undefined && id !== lastPointed) {
+      feedback.play("card.slide", "tick");
+      setLastPointed(id);
+    }
   };
   // Keep a picked-up card readable if the mouse stays in its hand. Capture
   // and shared-layout motion can prevent the layer receiving pointerleave.
@@ -544,6 +559,7 @@ export function Hand({
           renderCards={() =>
             presentation.cards.map((card) => (
               <CardControl
+                tapMode={tapMode}
                 key={card.id}
                 cardId={card.id}
                 drag={visualPickup ? "visual" : {}}
@@ -636,6 +652,7 @@ export function Hand({
                         renderCard={renderCard}
                         renderPreview={renderPreview}
                         getCardLabel={getCardLabel}
+                        tapMode={tapMode}
                         onChooseCardAction={onChooseCardAction}
                         destination={destination}
                         onMenuChange={onMenuChange}
@@ -687,6 +704,7 @@ interface HandCardProps {
   renderCard: HandProps["renderCard"];
   renderPreview: HandProps["renderPreview"];
   getCardLabel: HandProps["getCardLabel"];
+  tapMode: HandProps["tapMode"];
   onChooseCardAction: HandProps["onChooseCardAction"];
   focused: boolean;
   destination(index: number): CardPlacement;
@@ -712,6 +730,7 @@ const HandCard = memo(function HandCard({
   renderCard,
   renderPreview,
   getCardLabel,
+  tapMode,
   onChooseCardAction,
   focused,
   destination,
@@ -750,6 +769,7 @@ const HandCard = memo(function HandCard({
   return (
     <>
       <CardControl
+        tapMode={tapMode}
         cardId={cardId}
         drag={visualPickup ? "visual" : {}}
         choosing={choosing}

@@ -9,5 +9,6 @@
 @import "./table-surface.css";
 @import "./table.css";
 @import "./learning.css";
+@import "./stage.css";
 @source "../components";
 @source "../ui";

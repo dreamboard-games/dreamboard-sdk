@@ -25,6 +25,8 @@ export {
   type ShortcutHint,
   type ShortcutsController,
 } from "./headless/features/shortcuts.js";
+export * from "./headless/features/feedback.js";
+export * from "./shared/haptics.js";
 export * from "./headless/features/hand.js";
 export * from "./headless/features/board.js";
 export * from "./headless/features/drag.js";
@@ -60,6 +62,8 @@ export type {
   PluginGameplayFrame,
   PluginPlayerSummary,
   PluginSessionDescriptor,
+  PluginPreferences,
+  PluginLaunchMode,
   ReducerSeatProjectionBundle,
   SimultaneousPhaseSnapshot,
   SystemActionEvent,

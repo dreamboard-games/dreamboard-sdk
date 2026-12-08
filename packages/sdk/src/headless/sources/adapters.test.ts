@@ -208,7 +208,8 @@ describe("iframe source", () => {
         vi.fn<(message: PluginToHostEnvelope, targetOrigin: string) => void>(),
     };
     vi.stubGlobal("window", Object.assign(target, { parent }));
-    const source = iframeSource({ timeoutMs: 100 });
+    const onTutorialProgress = vi.fn();
+    const source = iframeSource({ timeoutMs: 100, onTutorialProgress });
     let sequence = 0;
     const receive = (
       payload: unknown,
@@ -234,10 +235,41 @@ describe("iframe source", () => {
     expect(source.store.get().snapshot).toBeNull();
     receive({ type: "runtime.init", session });
     expect(
-      parent.postMessage.mock.calls.slice(0, 2).map(([item]) => item.payload),
+      parent.postMessage.mock.calls.slice(0, 3).map(([item]) => item.payload),
     ).toEqual([
       { type: "runtime.capabilities", compactGameplayFrames: true },
+      {
+        type: "runtime.capabilities",
+        compactGameplayFrames: true,
+        supportsPresentation: true,
+      },
       { type: "runtime.ready" },
+    ]);
+    const preferences = { muted: true, haptics: false };
+    receive({ type: "runtime.preferences", preferences, mode: "tutorial" });
+    expect(source.presentation.get()).toEqual({
+      preferences,
+      mode: "tutorial",
+    });
+    receive({
+      type: "runtime.tutorialProgress",
+      stepIndex: 1,
+      complete: false,
+    });
+    expect(onTutorialProgress).toHaveBeenCalledWith(
+      expect.objectContaining({ stepIndex: 1 }),
+    );
+    source.nextTutorialStep();
+    source.replayTutorial();
+    source.exitMode();
+    expect(
+      parent.postMessage.mock.calls
+        .slice(-3)
+        .map(([item]) => item.payload.type),
+    ).toEqual([
+      "runtime.tutorialNext",
+      "runtime.tutorialReplay",
+      "runtime.exitMode",
     ]);
     receive({ type: "gameplay.frame", frame: frame() });
     expect(source.store.get().snapshot?.me).toBe("alice");
