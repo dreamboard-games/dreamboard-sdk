@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { useGame } from "../runtime";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -7,10 +8,8 @@ export interface TurnBannerProps {
   className?: string;
 }
 /** Announces "Your turn" briefly each time the selected seat can act again. */
-export function TurnBanner({
-  label = "Your turn",
-  className = "",
-}: TurnBannerProps) {
+export function TurnBanner({ label, className = "" }: TurnBannerProps) {
+  const text = useTableMessages();
   const me = useGame((game) => game.me?.id ?? null);
   const canAct = useGame((game) => game.me?.getCanAct() ?? false);
   const [shown, setShown] = useState(false);
@@ -32,7 +31,7 @@ export function TurnBanner({
               exit={{ opacity: 0, scale: 1.08 }}
               transition={{ type: "spring", visualDuration: 0.3, bounce: 0.3 }}
             >
-              {label}
+              {label ?? text.yourTurn}
             </motion.p>
           )}
         </AnimatePresence>

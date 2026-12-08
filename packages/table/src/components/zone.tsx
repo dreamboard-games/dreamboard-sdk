@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { Shuffle } from "lucide-react";
 import { ActionContents, ActionMenuItem } from "./action-menu-item";
 import { Popover } from "@base-ui/react/popover";
@@ -47,6 +48,7 @@ export function TableZone({
   renderPreview,
   openingBack,
 }: TableZoneProps) {
+  const text = useTableMessages();
   const game = useGame();
   const [selecting, setSelecting] = useState(false);
   const cardArea = useRef<HTMLDivElement>(null);
@@ -118,7 +120,7 @@ export function TableZone({
             />
           }
         >
-          Shuffle
+          {text.shuffle}
           {shuffleKeys.map((key) => (
             <kbd key={key} aria-hidden="true" className="db-kbd ml-2">
               {key}
@@ -141,7 +143,7 @@ export function TableZone({
       zone={zoneAddress}
       visibility={zone.visibility}
       index={pile ? 0 : undefined}
-      label={handDisplay ? `${zone.name} drop area` : zone.name}
+      label={handDisplay ? text.dropArea(zone.name) : zone.name}
       className={`db-table-zone${handDisplay ? " db-table-hand-zone" : ""}`}
       data-zone={handDisplay || rowDisplay || drawPile ? undefined : zone.id}
       data-zone-host={
@@ -158,7 +160,7 @@ export function TableZone({
           renderCard={renderCard}
           renderPreview={renderPreview}
           reorder={positionReorder}
-          getCardLabel={cardLabel}
+          getCardLabel={(card) => cardLabel(card, text.faceDownCard)}
           onChooseCardAction={onChooseCardAction}
         />
       ) : rowDisplay ? (
@@ -227,11 +229,11 @@ export function TableZone({
                         <ActionMenuItem
                           disabled={count < 2 || shuffleProps?.disabled}
                           onClick={() => shuffleProps?.onClick()}
-                          label="Shuffle"
+                          label={text.shuffle}
                         >
                           <ActionContents
                             icon={Shuffle}
-                            label="Shuffle"
+                            label={text.shuffle}
                             keys={shuffleKeys}
                           />
                         </ActionMenuItem>
@@ -294,7 +296,7 @@ export function TableZone({
                 />
               }
             >
-              {selecting ? "Finish selecting" : "Select cards"}
+              {selecting ? text.finishSelecting : text.selectCards}
             </Popover.Close>
           ) : null}
           {ownedActions}

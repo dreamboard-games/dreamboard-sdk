@@ -1,3 +1,4 @@
+import { proveFreePlayLocale } from "./free-play-locale-proof.ts";
 import {
   proveLiveTableControls,
   proveStandaloneSurface,
@@ -105,6 +106,14 @@ try {
       await page.goto(`${base}/iframe.html?id=${story.id}&viewMode=story`);
       await expect(page.locator("#storybook-root > *").first()).toBeVisible();
       await expect(page.locator(".sb-errordisplay")).not.toBeVisible();
+      if (
+        name === "desktop" &&
+        story.id.startsWith("table-free-play-locales--")
+      )
+        await proveFreePlayLocale(
+          page,
+          story.id.endsWith("--japanese") ? "ja" : "en",
+        );
       if (story.id === "table-gametable--standard") {
         const table = page.locator('main[data-phase="passing"]');
         await expect(table).toBeVisible();

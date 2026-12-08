@@ -1,5 +1,11 @@
+import { useTablePresentation } from "../table-locale";
 import type { ComponentProps, ReactNode } from "react";
 import { Standings, type StandingDisplay } from "./standings";
+const resultLists = {
+  en: new Intl.ListFormat("en"),
+  ja: new Intl.ListFormat("ja"),
+};
+
 export type ResultsProps = ComponentProps<"section"> & {
   standings: readonly StandingDisplay[];
   /** Names the first-ranked players by default: "Ada wins", "Ada and Lin tie". */
@@ -13,27 +19,28 @@ export type ResultsProps = ComponentProps<"section"> & {
 export function Results({
   standings,
   title,
-  caption = "Final standings",
+  caption,
   scoreLabel,
   children,
   className = "",
   ...props
 }: ResultsProps) {
+  const { locale, messages } = useTablePresentation();
   const winners = standings
     .filter((row) => row.rank === 1)
     .map((row) => row.name);
   const heading =
     title ??
-    `${new Intl.ListFormat("en").format(winners)} ${winners.length > 1 ? "tie" : "wins"}`;
+    messages.winner(resultLists[locale].format(winners), winners.length > 1);
   return (
     <section
-      aria-label="Results"
+      aria-label={messages.results}
       {...props}
       className={`db-results ${className}`}
     >
       <h2 className="db-results-title">{heading}</h2>
       <Standings
-        caption={caption}
+        caption={caption === undefined ? messages.finalStandings : caption}
         scoreLabel={scoreLabel}
         standings={standings}
       />

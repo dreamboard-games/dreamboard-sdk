@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { X } from "lucide-react";
 import { Dialog } from "@base-ui/react/dialog";
 import { motion, useReducedMotion } from "motion/react";
@@ -22,6 +23,7 @@ export function CardPreview({
   children,
   onClose,
 }: CardPreviewProps) {
+  const text = useTableMessages();
   const reduced = useReducedMotion();
   const [size, setSize] = useState({
     width: 0,
@@ -94,11 +96,13 @@ export function CardPreview({
             className="db-inspect-dialog db-card-preview"
             finalFocus={() => (anchor instanceof HTMLElement ? anchor : null)}
           >
-            <Dialog.Title className="sr-only">Card inspection</Dialog.Title>
+            <Dialog.Title className="sr-only">
+              {text.cardInspection}
+            </Dialog.Title>
             {face}
             <Dialog.Close
               className="db-inspect-close"
-              aria-label="Close card inspection"
+              aria-label={text.closeInspection}
             >
               <X aria-hidden="true" size={22} />
             </Dialog.Close>

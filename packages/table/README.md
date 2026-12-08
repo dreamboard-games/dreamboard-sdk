@@ -85,6 +85,28 @@ The `@dreamboard-games/table/free-play` entrypoint supplies manual tabletop acti
 
 Read the [component reference](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/docs/table) for gesture behavior, props and styling. The [reference games](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/examples/reference-games) show a trick-taking hand and a hex board with typed placement targets.
 
+## Localize table controls
+
+Table controls default to English. Wrap your table in `TableLocaleProvider` to display Dreamboard controls, dialogs, and accessible labels in Japanese. Pass the viewer's locale separately to `describeFreePlayMove` when announcing the latest move.
+
+```tsx
+import { TableLocaleProvider } from "@dreamboard-games/table";
+import { describeFreePlayMove } from "@dreamboard-games/table/free-play";
+
+// Inside your game provider, where the game and viewer locale are available.
+<TableLocaleProvider
+  locale={locale}
+  freePlayActions={{ "playing.take": "draw", "playing.move": "move" }}
+  interactionLabels={{ "playing.buy": locale === "ja" ? "購入" : "Buy" }}
+>
+  <GameTable
+    status={describeFreePlayMove(game.view, game.players.getAll(), locale)}
+  />
+</TableLocaleProvider>;
+```
+
+Use `freePlayActions` to match your full interaction keys to the `freePlayTools` methods that built them. The table uses those bindings to translate tool labels and generated seat choices. Use `interactionLabels` for localized labels owned by your game. Provide your own translations for authored content and shortcut descriptions. Set the document language from the same viewer locale when hosting the table on its own page.
+
 ## Manual table actions
 
 Import `freePlayTools` from `@dreamboard-games/table/free-play` in the reducer. Each method builds one interaction. The phase owns its name, registration and rules.

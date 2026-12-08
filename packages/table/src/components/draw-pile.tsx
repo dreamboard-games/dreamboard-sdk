@@ -1,3 +1,5 @@
+import { useTableMessages } from "../table-locale";
+import { useInteractionPresentation } from "../interaction-presentation";
 import { Popover } from "@base-ui/react/popover";
 import {
   createGestureRecognizer,
@@ -50,16 +52,21 @@ export type DrawPileProps<G = unknown> = TableAddress<G> &
   };
 /** A face-down draw action: tap for its menu or drop its visual copy into a hand. It riffles when shuffled. */
 export function DrawPile(props: DrawPileProps) {
+  const text = useTableMessages();
+  const { actionLabel, submitError, unavailableReason } =
+    useInteractionPresentation();
   const {
     destinationHostId,
     interaction: key,
     params,
     destinationZoneId,
-    label = "Draw pile",
+    label: labelProp,
     className,
     children,
     ...source
   } = props;
+  const label = labelProp === undefined ? text.drawPile : labelProp;
+  const actionsLabel = text.zoneActions(label);
   const { zoneId, hostId } = source;
   const shortcutTarget = { kind: "zone" as const, ...source };
   const shortcut = useShortcutTarget(shortcutTarget);
@@ -79,7 +86,10 @@ export function DrawPile(props: DrawPileProps) {
   const control = useRef<HTMLButtonElement>(null);
   const pile = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{
+    message?: string;
+    code?: string;
+  } | null>(null);
   const [ghost, setGhost] = useState<{
     box: CardBox;
     phase: "drag" | "pending" | "return";
@@ -230,14 +240,16 @@ export function DrawPile(props: DrawPileProps) {
           current.table.clearDraw();
           returnToPile();
         }
-        setError(result.message ?? result.errorCode);
+        setError({ message: result.message, code: result.errorCode });
       }
     } catch (cause) {
       if (animated) {
         current.table.clearDraw();
         returnToPile();
       }
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError({
+        message: cause instanceof Error ? cause.message : String(cause),
+      });
     }
   }
 
@@ -374,7 +386,7 @@ export function DrawPile(props: DrawPileProps) {
       ref={control}
       type="button"
       className="db-draw-pile-card"
-      aria-label={`${label} actions`}
+      aria-label={actionsLabel}
       data-draw-available={available}
       aria-haspopup="dialog"
       aria-expanded={open}
@@ -442,7 +454,7 @@ export function DrawPile(props: DrawPileProps) {
             >
               <Popover.Popup
                 initialFocus
-                aria-label={`${label} actions`}
+                aria-label={actionsLabel}
                 finalFocus={() => control.current}
                 className="db-card-actions"
               >
@@ -463,7 +475,7 @@ export function DrawPile(props: DrawPileProps) {
                     void submit(box);
                   }}
                 >
-                  {draw?.label ?? "Draw"}
+                  {draw ? actionLabel(draw) : text.draw}
                   {hints
                     .filter(
                       (hint) =>
@@ -482,7 +494,7 @@ export function DrawPile(props: DrawPileProps) {
                 </Button>
                 {!available && (
                   <p role="status" className="m-0 px-2 py-1 text-sm">
-                    {draw?.getUnavailableReason() ?? "You can't draw now."}
+                    {unavailableReason(draw) ?? text.drawUnavailable}
                   </p>
                 )}
                 {children}
@@ -491,7 +503,7 @@ export function DrawPile(props: DrawPileProps) {
           </Popover.Portal>
         </Popover.Root>
       )}
-      {error && <p role="status">{error}</p>}
+      {error && <p role="status">{submitError(key, error, text.drawFailed)}</p>}
       {ghost &&
         createPortal(
           <motion.div

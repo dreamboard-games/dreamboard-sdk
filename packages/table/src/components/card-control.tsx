@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import type { TableAction } from "../types";
 import type { TableCard } from "../runtime";
 import type { SeatCardId } from "@dreamboard-games/sdk";
@@ -19,7 +20,7 @@ import {
   CardActions,
   getCardActions,
   getCardActionInput,
-  getCardBlockedReason,
+  getBlockedCardAction,
   ZoneCardActions,
 } from "./card-actions";
 import { TouchCardPreview, useCardBrowsingContext } from "./card-browsing";
@@ -90,6 +91,7 @@ export function CardControl({
   moreActions,
   children,
 }: CardControlProps) {
+  const text = useTableMessages();
   const presentation = useCardPresentation(cardId);
   const card = presentation.card;
   const browsing = useCardBrowsingContext();
@@ -169,8 +171,8 @@ export function CardControl({
       aria-expanded={open}
       aria-pressed={selected}
       aria-label={
-        (presentation.hidden ? "Face-down card" : getCardLabel?.(card)) ??
-        (card.hidden ? "Face-down card" : String(card.id))
+        (presentation.hidden ? text.faceDownCard : getCardLabel?.(card)) ??
+        (card.hidden ? text.faceDownCard : String(card.id))
       }
       data-card-type={presentation.hidden ? undefined : card.view?.cardType}
       data-card-state={state}
@@ -180,7 +182,7 @@ export function CardControl({
           selection.toggle();
           return;
         }
-        const blocked = getCardBlockedReason(card, bindings);
+        const blocked = getBlockedCardAction(card, bindings);
         const pick = !blocked && actions.length === 1 ? actions[0] : null;
         const input = pick ? getCardActionInput(pick, cardId) : undefined;
         if (pick && input && input.selectionMode === "many") {

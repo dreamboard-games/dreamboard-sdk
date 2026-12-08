@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import {
   Table,
   TableCaption,
@@ -23,10 +24,11 @@ export type StandingsProps = ComponentProps<"table"> & {
 export function Standings({
   standings,
   caption,
-  scoreLabel = "Score",
+  scoreLabel,
   className = "",
   ...props
 }: StandingsProps) {
+  const text = useTableMessages();
   return (
     <Table {...props} className={`db-standings tabular-nums ${className}`}>
       <TableCaption className="mb-3 mt-0 caption-top text-start font-bold text-foreground">
@@ -34,10 +36,10 @@ export function Standings({
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">Rank</TableHead>
-          <TableHead scope="col">Player</TableHead>
+          <TableHead scope="col">{text.rank}</TableHead>
+          <TableHead scope="col">{text.player}</TableHead>
           <TableHead scope="col" className="text-end">
-            {scoreLabel}
+            {scoreLabel === undefined ? text.score : scoreLabel}
           </TableHead>
         </TableRow>
       </TableHeader>

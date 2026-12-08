@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { useEffect } from "react";
 import type { ShortcutBinding } from "@dreamboard-games/sdk";
 import { useGame, useGameShortcuts } from "../runtime";
@@ -30,6 +31,7 @@ export function GameTable({
   dealIntro = false,
   surface: Surface = TableSurface,
 }: GameTableProps) {
+  const text = useTableMessages();
   const game = useGame();
   const { dealing, shuffle } = useDealIntro(dealIntro);
   useGameShortcuts({ bindings });
@@ -47,7 +49,9 @@ export function GameTable({
   }, [game.cardSelection]);
   if (!game.snapshot || !game.me)
     return (
-      <main className="db-table-game grid place-items-center">Connecting…</main>
+      <main className="db-table-game grid place-items-center">
+        {text.connecting}
+      </main>
     );
   const definitions = new Map<string, TableZoneDefinition>();
   const projected = game.zones.getAll();

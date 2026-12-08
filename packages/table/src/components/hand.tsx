@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import type { TableAddress, TableAction, ReorderBinding } from "../types";
 import type { TableCard } from "../runtime";
 import { isPositionDropTarget, type DropTarget } from "@dreamboard-games/sdk";
@@ -112,7 +113,7 @@ const sameIds = (left: readonly CardId[], right: readonly CardId[]) =>
 export function Hand({
   zoneId,
   hostId,
-  label = "Hand",
+  label: labelProp,
   className = "",
   renderCard,
   renderPreview,
@@ -121,6 +122,8 @@ export function Hand({
   options = handFanPresets.open,
   reorder,
 }: HandProps) {
+  const text = useTableMessages();
+  const label = labelProp === undefined ? text.hand : labelProp;
   // An inactive viewer may pick up only their own hand. Visual pickup never
   // enters gameplay drag routing, even over an otherwise legal destination.
   const visualPickup = useGame(
@@ -660,7 +663,7 @@ export function Hand({
               </div>
             </div>
           </div>
-          {ids.length === 0 && <p className="db-hand-empty">No cards</p>}
+          {ids.length === 0 && <p className="db-hand-empty">{text.noCards}</p>}
         </CardBrowser>
       </section>
     </>

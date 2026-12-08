@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import type { RuntimeBoardTarget } from "@dreamboard-games/sdk";
 import { useGame, useDropArea } from "../runtime";
 import {
@@ -47,7 +48,7 @@ export function BoardTargets({
   boardId,
   hexSize = 50,
   dropRoute,
-  label = "Board",
+  label: labelProp,
   className = "",
   renderTile,
   tileProps,
@@ -59,6 +60,8 @@ export function BoardTargets({
   edgeProps,
   vertexProps,
 }: BoardTargetsProps) {
+  const text = useTableMessages();
+  const label = labelProp === undefined ? text.board : labelProp;
   const board = useGame((game) => game.boards.find(boardId));
   // Board destinations only; games without card-only interactions have no others.
   const dropTargets = useGame((game) => game.drag.getDropTargets()).filter(
@@ -243,7 +246,7 @@ export function BoardTargets({
               space,
               "name" in space.data && typeof space.data.name === "string"
                 ? space.data.name
-                : `Space ${index + 1}`,
+                : text.space(index + 1),
             )}
           >
             <polygon
@@ -261,7 +264,7 @@ export function BoardTargets({
           <DropControl
             key={edge.id}
             dropTarget={dropTarget("edge", edge.id)}
-            {...control(edge, `Edge ${index + 1}`)}
+            {...control(edge, text.edge(index + 1))}
             data-target-kind="edge"
           >
             {edge.getIsSelectable() && (
@@ -283,7 +286,7 @@ export function BoardTargets({
           <DropControl
             key={vertex.id}
             dropTarget={dropTarget("vertex", vertex.id)}
-            {...control(vertex, `Vertex ${index + 1}`)}
+            {...control(vertex, text.vertex(index + 1))}
             data-target-kind="vertex"
           >
             {vertex.getIsSelectable() && (

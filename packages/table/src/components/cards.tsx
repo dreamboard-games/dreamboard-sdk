@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { motion } from "motion/react";
 import {
   useCallback,
@@ -33,8 +34,8 @@ import {
   type GameCard,
 } from "../runtime";
 
-export function cardLabel(card: GameCard) {
-  return card.view?.name ?? "Face-down card";
+export function cardLabel(card: GameCard, fallback: string) {
+  return card.view?.name ?? fallback;
 }
 
 function CardArtwork({
@@ -46,6 +47,7 @@ function CardArtwork({
   state: CardState;
   layout?: boolean;
 }) {
+  const text = useTableMessages();
   const view = card.view;
   const back = card.hidden ? card.backImage : view?.backImage;
   if (!view)
@@ -55,7 +57,7 @@ function CardArtwork({
       <ImageCard
         src={view.frontImage}
         data-card-type={view.cardType}
-        alt={cardLabel(card)}
+        alt={cardLabel(card, text.faceDownCard)}
         state={state}
         layout={layout}
       />
@@ -67,7 +69,7 @@ function CardArtwork({
       layout={layout}
       className="p-2 text-center text-sm"
     >
-      {cardLabel(card)}
+      {cardLabel(card, text.faceDownCard)}
     </Card>
   );
 }
@@ -104,6 +106,7 @@ export function TableCard({
   moreActions?: ReactNode;
   onChooseAction?(action: CardAction): void;
 }) {
+  const text = useTableMessages();
   const game = useGame();
   const overlay = useDragOverlay();
   const landing = useRef(overlay?.landing);
@@ -157,7 +160,7 @@ export function TableCard({
       style={flight ? { visibility: "hidden" } : undefined}
       renderCard={(card, state) => renderFace(card, state, layout)}
       renderPreview={renderPreview}
-      getCardLabel={cardLabel}
+      getCardLabel={(card) => cardLabel(card, text.faceDownCard)}
       className="db-table-table-card"
       moreActions={moreActions}
     >

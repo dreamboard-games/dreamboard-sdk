@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { motion, type HTMLMotionProps } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
@@ -107,10 +108,11 @@ export function CardBack({
   className = "",
   ...props
 }: HTMLMotionProps<"div"> & { image?: string | null }) {
+  const text = useTableMessages();
   return (
     <motion.div
       role="img"
-      aria-label="Face-down card"
+      aria-label={text.faceDownCard}
       transition={cardSpring}
       {...props}
       className={`db-card ${image ? "db-image-card" : "db-card-back"} ${className}`}

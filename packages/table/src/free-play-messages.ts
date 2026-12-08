@@ -1,0 +1,101 @@
+import type { FreePlayMove } from "./free-play-state";
+import type { TableLocale } from "./table-messages";
+
+const en = {
+  playCard: "Play card",
+  reorder: "Choose position",
+  place: "Place at position",
+  shuffle: "Shuffle",
+  move: "Move",
+  deal: "Deal",
+  draw: "Draw",
+  flip: "Flip",
+  exhaust: "Exhaust / ready",
+  addDamage: "+1 damage",
+  removeDamage: "−1 damage",
+  increaseCounter: "+1 counter",
+  decreaseCounter: "−1 counter",
+};
+
+const ja: typeof en = {
+  playCard: "カードを出す",
+  reorder: "位置を選ぶ",
+  place: "指定位置に置く",
+  shuffle: "シャッフル",
+  move: "移動",
+  deal: "配る",
+  draw: "引く",
+  flip: "裏返す",
+  exhaust: "消耗／回復",
+  addDamage: "ダメージを1増やす",
+  removeDamage: "ダメージを1減らす",
+  increaseCounter: "カウンターを1増やす",
+  decreaseCounter: "カウンターを1減らす",
+};
+
+export type FreePlayAction = keyof typeof en;
+export const freePlayActionLabels = { en, ja };
+
+export const freePlayPlayer = {
+  en: (index: number) => `Player ${index + 1}`,
+  ja: (index: number) => `プレイヤー${index + 1}`,
+};
+
+export const freePlayErrors = {
+  counterOwner: {
+    en: "Only the owner can adjust this counter.",
+    ja: "このカウンターを変更できるのは持ち主だけです。",
+  },
+  counterZero: {
+    en: "This counter is already zero.",
+    ja: "このカウンターはすでに0です。",
+  },
+  reorder: {
+    en: "Reorder within the same zone and owner.",
+    ja: "同じ持ち主の同じゾーン内で並べ替えてください。",
+  },
+  place: {
+    en: "This card set is not allowed in that zone.",
+    ja: "このカードセットはそのゾーンに置けません。",
+  },
+};
+
+const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
+  en: {
+    deal: "dealt cards to everyone",
+    draw: "drew a card",
+    playCard: "played a card",
+    move: "moved cards",
+    reorder: "reordered cards",
+    flip: "flipped cards",
+    shuffle: "shuffled a zone",
+    exhaust: "changed exhaustion",
+    addDamage: "added damage",
+    removeDamage: "removed damage",
+    increaseCounter: "increased a counter",
+    decreaseCounter: "decreased a counter",
+  },
+  ja: {
+    deal: "全員にカードを配りました",
+    draw: "カードを引きました",
+    playCard: "カードを出しました",
+    move: "カードを移動しました",
+    reorder: "カードを並べ替えました",
+    flip: "カードを裏返しました",
+    shuffle: "カードをシャッフルしました",
+    exhaust: "カードの消耗状態を切り替えました",
+    addDamage: "ダメージを増やしました",
+    removeDamage: "ダメージを減らしました",
+    increaseCounter: "カウンターを増やしました",
+    decreaseCounter: "カウンターを減らしました",
+  },
+};
+
+export function freePlayMoveText(
+  name: string,
+  kind: FreePlayMove["kind"],
+  locale: TableLocale,
+) {
+  const action = moveText[locale][kind];
+  return locale === "ja" ? `${name}さんが${action}。` : `${name} ${action}`;
+}

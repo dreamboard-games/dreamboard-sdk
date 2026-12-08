@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { Button } from "../ui/button";
 import { Drawer } from "@base-ui/react/drawer";
 import { computePosition, shift, size, type Placement } from "@floating-ui/dom";
@@ -97,6 +98,7 @@ export function CardBrowser({
   children: ReactNode;
   renderCards(): ReactNode;
 }) {
+  const text = useTableMessages();
   const [open, setOpen] = useState(false);
   const game = useGame((game) => game);
   const dragging = useDragOverlay() !== null;
@@ -118,7 +120,7 @@ export function CardBrowser({
             disabled={dragging}
             render={<Button variant="outline" className="db-card-browse" />}
           >
-            Browse {count} cards
+            {text.browseCards(count)}
           </Drawer.Trigger>
         ) : null}
         {children}
@@ -140,7 +142,7 @@ export function CardBrowser({
                   <Drawer.Close
                     render={<Button variant="outline" className="min-h-11" />}
                   >
-                    Done
+                    {text.done}
                   </Drawer.Close>
                 </div>
                 <Drawer.Content className="db-hand-sheet-cards">
