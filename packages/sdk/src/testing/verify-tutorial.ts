@@ -2,7 +2,11 @@ import type {
   AnyReducerGameDefinition,
   ReducerGameContractLike,
 } from "../reducer/model.js";
-import { defineTutorial, type TutorialAction } from "../shared/tutorial.js";
+import {
+  defineTutorial,
+  resolveTutorialParams,
+  type TutorialAction,
+} from "../shared/tutorial.js";
 import { createLocalProvider } from "./sources/local-source.js";
 import { createReducerTestingRuntime } from "./reducer-runtime.js";
 import { materializeTutorialInitialization } from "../reducer/manifest/tutorial-initialization.js";
@@ -30,7 +34,11 @@ export async function verifyTutorial<
     const players = source.inspect().players;
     async function run(action: TutorialAction, where: string) {
       source.switchSeat(players[action.seat - 1].playerId);
-      const result = await source.submit(action.interactionId, action.params);
+      const params = resolveTutorialParams(
+        action,
+        source.inspect().frame.availableInteractions,
+      );
+      const result = await source.submit(action.interactionId, params);
       if (!result.accepted)
         throw new Error(
           `Tutorial ${where}: seat ${action.seat} could not submit ${action.interactionId} (${result.message ?? result.errorCode}).`,

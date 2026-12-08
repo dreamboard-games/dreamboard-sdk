@@ -148,6 +148,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "parsePluginToHostEnvelope",
   "perPlayerInstanceId",
   "playerSeatColor",
+  "resolveTutorialParams",
   "shortcutsFeature",
   "staticSource",
 ]

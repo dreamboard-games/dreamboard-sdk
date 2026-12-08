@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { defineTutorial, matchesTutorialAction } from "../shared/tutorial.js";
+import {
+  defineTutorial,
+  matchesTutorialAction,
+  resolveTutorialParams,
+} from "../shared/tutorial.js";
 import { providerGame } from "./sources/__fixtures__/game.js";
 import { verifyTutorial } from "./verify-tutorial.js";
 
@@ -44,10 +48,71 @@ it("rejects unreachable seats and a prompt addressed to an opponent", () => {
 it("compares the submitted interaction and complete JSON input independent of object order", () => {
   const action = { ...add, params: { value: [2, 1], extra: true } };
   expect(
-    matchesTutorialAction(action, "add", { extra: true, value: [2, 1] }),
+    matchesTutorialAction(action, "add", { extra: true, value: [2, 1] }, []),
   ).toBe(true);
   expect(
-    matchesTutorialAction(action, "add", { extra: true, value: [1, 2] }),
+    matchesTutorialAction(action, "add", { extra: true, value: [1, 2] }, []),
   ).toBe(false);
-  expect(matchesTutorialAction(action, "remove", action.params)).toBe(false);
+  expect(matchesTutorialAction(action, "remove", action.params, [])).toBe(
+    false,
+  );
+});
+
+it("binds targets to the current seat projection for scripted and learner moves", () => {
+  const action = {
+    seat: 1,
+    interactionId: "pick",
+    params: {},
+    targetIndices: { card: 1 },
+  };
+  function interactions(prefix: string) {
+    return [
+      {
+        phaseName: "play",
+        interactionKey: "play.pick",
+        interactionId: "pick",
+        label: "Pick",
+        commit: { mode: "manual" },
+        inputs: [
+          {
+            key: "card",
+            kind: "card",
+            domain: {
+              type: "cardTarget",
+              projection: "resolved",
+              targetKind: "card",
+              zoneIds: ["deck"],
+              eligibleTargets: [prefix + "0", prefix + "1"],
+            },
+          },
+        ],
+        availability: { status: "available" },
+      },
+    ] as const;
+  }
+  expect(resolveTutorialParams(action, interactions("first-"))).toEqual({
+    card: "first-1",
+  });
+  expect(
+    matchesTutorialAction(
+      action,
+      "pick",
+      { card: "first-1" },
+      interactions("other-"),
+    ),
+  ).toBe(false);
+  expect(
+    matchesTutorialAction(
+      action,
+      "pick",
+      { card: "other-1" },
+      interactions("other-"),
+    ),
+  ).toBe(true);
+  expect(() =>
+    resolveTutorialParams(
+      { ...action, targetIndices: { card: 2 } },
+      interactions("current-"),
+    ),
+  ).toThrow(/unavailable/);
 });
