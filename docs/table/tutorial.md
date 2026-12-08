@@ -19,11 +19,14 @@ Place a guided lesson in `ui/tutorial.json`. The host runs setup and scripted ac
         "interactionId": "add",
         "params": { "amount": 2 }
       },
-      "wrongHint": "Choose two for this example."
+      "wrongHint": "Choose two for this example.",
+      "onWrong": "rewind"
     }
   ]
 }
 ```
+
+On a prompt, `onWrong` defaults to `"block"`. A different legal move shows `wrongHint` and leaves the game at the prompt. Choose `"rewind"` to let the learner see that move play out briefly. The host then restores the game to the start of the prompt and shows the hint so the learner can try again.
 
 Pass the JSON through `defineTutorial` from `@dreamboard-games/sdk` in the UI. Supply that lesson and the host's current progress to `TutorialOverlay`. Mount it in a reserved part of the table, label the target control with `data-spotlight="add-tokens"`, and supply localized button labels. Its Next, Replay, and Exit callbacks request the corresponding host actions.
 

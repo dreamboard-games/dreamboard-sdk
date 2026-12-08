@@ -36,6 +36,7 @@ const step = z.discriminatedUnion("kind", [
     spotlight,
     action,
     wrongHint: text,
+    onWrong: z.enum(["block", "rewind"]).optional(),
   }),
   z.strictObject({
     kind: z.literal("scripted"),
