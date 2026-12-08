@@ -34,7 +34,7 @@ it("plays setup, accepted prompts and scripted moves through the real reducer", 
 });
 
 it("accepts existing prompts and both wrong-action policies", async () => {
-  const prompt = lesson.steps[1]!;
+  const prompt = lesson.steps[1];
   for (const policy of [{}, { onWrong: "block" }, { onWrong: "rewind" }]) {
     const step = { ...prompt, ...policy };
     const parsed = defineTutorial({ ...lesson, steps: [step] });
