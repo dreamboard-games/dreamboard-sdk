@@ -30,6 +30,7 @@ exports[`public export surface > reducer export names are stable 1`] = `
   "isPlayerId",
   "many",
   "materializeManifestTable",
+  "materializeTutorialInitialization",
   "memoize",
   "noopDiagnosticsSink",
   "normalizeCommandParams",
@@ -98,6 +99,8 @@ exports[`public export surface > root export names are stable 1`] = `
   "SimultaneousPhaseSnapshotSchema",
   "SubmitInteractionCommandSchema",
   "SystemActionEventSchema",
+  "TutorialDefinitionSchema",
+  "TutorialProgressSchema",
   "ViewCardSchema",
   "ZoneHandlesSnapshotSchema",
   "boardEdgeId",
@@ -111,6 +114,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "createGestureRecognizer",
   "createPluginProtocolEnvelopeSchema",
   "cssEasing",
+  "defineTutorial",
   "digestPluginCommandRequest",
   "digestPluginGameplayFrame",
   "digestPluginRuntimeJson",
@@ -130,6 +134,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "isPositionDropTarget",
   "liftFanCard",
   "magneticDropPoint",
+  "matchesTutorialAction",
   "materializeCompactGameplayFrame",
   "materializePluginGameplayFrame",
   "originsFeature",
@@ -143,6 +148,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "parsePluginToHostEnvelope",
   "perPlayerInstanceId",
   "playerSeatColor",
+  "resolveTutorialParams",
   "shortcutsFeature",
   "staticSource",
 ]
@@ -169,5 +175,6 @@ exports[`public export surface > testing export names are stable 1`] = `
   "runCandidateVerification",
   "scenarioSource",
   "toScenarioReplayDefinition",
+  "verifyTutorial",
 ]
 `;
