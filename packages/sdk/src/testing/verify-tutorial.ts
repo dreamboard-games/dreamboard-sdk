@@ -16,7 +16,7 @@ export async function verifyTutorial(
   try {
     const players = source.inspect().players;
     async function run(action: TutorialAction, where: string) {
-      source.switchSeat(players[action.seat - 1]!.playerId);
+      source.switchSeat(players[action.seat - 1].playerId);
       const result = await source.submit(action.interactionId, action.params);
       if (!result.accepted)
         throw new Error(
