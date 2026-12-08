@@ -186,7 +186,8 @@ export function ActionDock({
 }: {
   prompt?: ReactNode;
   children?: ReactNode;
-  inspectLabel?: string;
+  /** Null leaves inspection to the card's own hold or hover preview. */
+  inspectLabel?: string | null;
   cardPrompt?(id: string): ReactNode;
   invalidLabel?: string;
 }) {
@@ -223,7 +224,7 @@ export function ActionDock({
               </Button>
             ))
           : children}
-        {selected && (
+        {selected && inspectLabel !== null && (
           <Button
             variant="outline"
             onClick={() => {

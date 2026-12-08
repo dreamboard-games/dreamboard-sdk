@@ -146,6 +146,8 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
         false,
       );
     }
+    const departures = new Map<Element, DOMRect[]>();
+    const leaving: [HTMLElement, DOMRect, Element][] = [];
     for (const [id, from] of before.cards) {
       if (current.has(id)) continue;
       const player = from.toPlayer ?? previous.departurePlayer;
@@ -163,15 +165,32 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
               `[data-zone="${CSS.escape(location.zone)}"][data-zone-host="${CSS.escape(location.host)}"]`,
             )
           : null;
-      if (target)
-        this.fly(
-          from.element,
-          from.box,
-          target.getBoundingClientRect(),
-          false,
-          0,
-          true,
-        );
+      if (!target) continue;
+      departures.set(target, [...(departures.get(target) ?? []), from.box]);
+      leaving.push([from.element, from.box, target]);
+    }
+    // Cards leaving for one place gather into a stack before they go, like a swept trick.
+    const sent = new Map<Element, number>();
+    for (const [element, box, target] of leaving) {
+      const group = departures.get(target)!;
+      const order = sent.get(target) ?? 0;
+      sent.set(target, order + 1);
+      this.fly(
+        element,
+        box,
+        target.getBoundingClientRect(),
+        false,
+        order,
+        true,
+        {
+          x:
+            group.reduce((sum, b) => sum + b.x + b.width / 2, 0) / group.length,
+          y:
+            group.reduce((sum, b) => sum + b.y + b.height / 2, 0) /
+            group.length,
+          count: group.length,
+        },
+      );
     }
   }
   clear() {
@@ -187,6 +206,7 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
     hidden: boolean,
     index: number,
     departing: boolean,
+    gather?: { x: number; y: number; count: number },
   ) {
     const ghost = document.createElement("div");
     ghost.inert = true;
@@ -226,16 +246,56 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
     document.body.append(ghost);
     const saved = element.style.opacity;
     if (!departing) element.style.opacity = "0";
-    let animation = animate(
-      ghost,
-      {
-        x: to.x + to.width / 2 - from.x - from.width / 2,
-        y: to.y + to.height / 2 - from.y - from.height / 2,
-        scale: departing ? [1, 0.35] : [Math.min(1, from.width / width), 1],
-        opacity: departing ? [1, 0] : 1,
-      },
-      { duration: 0.32, delay: Math.min(index * 0.045, 0.32), ease: "easeOut" },
-    );
+    const dx = to.x + to.width / 2 - from.x - from.width / 2;
+    const dy = to.y + to.height / 2 - from.y - from.height / 2;
+    ghost.style.filter = "drop-shadow(0 10px 12px rgb(0 0 0 / 0.32))";
+    let animation: ReturnType<typeof animate>;
+    if (departing && gather && gather.count > 1) {
+      // Gather onto the stack, hold for a beat, then carry the stack away.
+      const gx = gather.x - from.x - from.width / 2 + index * 2;
+      const gy = gather.y - from.y - from.height / 2 - index * 2;
+      animation = animate(
+        ghost,
+        {
+          x: [0, gx, gx, dx],
+          y: [0, gy, gy, dy],
+          rotate: [0, (index - (gather.count - 1) / 2) * 3, 0, 0],
+          scale: [1, 1, 1, 0.35],
+          opacity: [1, 1, 1, 0],
+        },
+        {
+          duration: 0.62 + (gather.count - 1 - index) * 0.06,
+          delay: index * 0.06,
+          times: [0, 0.4, 0.6, 1],
+          ease: ["easeOut", "linear", "easeIn"],
+        },
+      );
+    } else if (departing) {
+      animation = animate(
+        ghost,
+        { x: dx, y: dy, scale: [1, 0.35], opacity: [1, 0] },
+        { duration: 0.3, delay: index * 0.06, ease: "easeIn" },
+      );
+    } else {
+      // A short arc with a slight lift and tilt reads as a hand placing the card.
+      const lift = Math.min(36, Math.hypot(dx, dy) * 0.18);
+      const start = Math.min(1, from.width / width);
+      animation = animate(
+        ghost,
+        {
+          x: [0, dx * 0.6, dx],
+          y: [0, dy * 0.6 - lift, dy],
+          rotate: [0, Math.sign(dx) * 4, 0],
+          scale: [start, Math.max(start, 1.06), 1],
+        },
+        {
+          duration: 0.26,
+          delay: Math.min(index * 0.06, 0.36),
+          times: [0, 0.55, 1],
+          ease: ["easeOut", [0.3, 0, 0.2, 1]],
+        },
+      );
+    }
     const cleanup = () => {
       this.flights.delete(cleanup);
       animation.stop();

@@ -272,7 +272,11 @@ export function CardControl({
         (!overlay.settling || !overlay.landing) &&
         anchor &&
         createPortal(
-          <motion.div ref={overlay.ref} className="db-drag-overlay">
+          <motion.div
+            ref={overlay.ref}
+            className="db-drag-overlay"
+            data-drag-card={card.id}
+          >
             <motion.div
               layoutId={card.id}
               initial={false}
