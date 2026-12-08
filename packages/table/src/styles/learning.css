@@ -1,0 +1,86 @@
+.db-rule-sheet {
+  box-sizing: border-box;
+  height: 100%;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(1rem, var(--db-host-inset-top, 0px), env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  background: var(--background);
+  color: var(--foreground);
+}
+.db-rule-sheet > * {
+  max-inline-size: 42rem;
+  margin-inline: auto;
+}
+.db-rule-sheet h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.db-rule-section {
+  padding-block: 1rem;
+  border-top: 1px solid var(--border);
+}
+.db-rule-section h2 {
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+.db-rule-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+.db-rule-gallery img {
+  max-inline-size: min(7rem, 100%);
+}
+.db-rule-example,
+.db-rule-callout {
+  margin-block: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-surface);
+  background: var(--secondary);
+}
+.db-rule-example figcaption {
+  font-weight: 600;
+}
+.db-tutorial-coach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.db-tutorial-coach [role="status"] {
+  flex: 1 1 13rem;
+}
+.db-tutorial-position {
+  margin-inline-start: 0.5rem;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+.db-tutorial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.db-tutorial-actions button {
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  cursor: pointer;
+}
+.db-tutorial-actions button:focus-visible {
+  outline: 2px solid var(--ring);
+}

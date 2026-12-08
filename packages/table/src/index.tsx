@@ -126,3 +126,5 @@ export * from "./components/scenario-controls";
 export * from "./components/square-grid";
 export * from "./components/standings";
 export * from "./components/zone-actions";
+
+export * from "./components/learning";

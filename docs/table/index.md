@@ -31,3 +31,4 @@
 
 - [Game provider](game-provider.md): game lifetime with internal card motion and draw coordination.
 - [Draw pile](draw-pile.md): a reducer-bound draw action through a menu or drag.
+- [Visual rules and interactive tutorials](tutorial.md)

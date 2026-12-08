@@ -8,5 +8,6 @@
 @import "./zone-actions.css";
 @import "./table-surface.css";
 @import "./table.css";
+@import "./learning.css";
 @source "../components";
 @source "../ui";
