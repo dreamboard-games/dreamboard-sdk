@@ -85,6 +85,13 @@
 .db-stage-buttons > * {
   flex: 1;
   min-width: 0;
+  transition:
+    transform var(--duration-quick, 120ms) var(--ease-out, ease-out),
+    filter var(--duration-quick, 120ms) var(--ease-out, ease-out);
+}
+.db-stage-buttons > button:active:not(:disabled),
+.db-opponent-strip button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .db-opponent-strip {
   display: flex;
@@ -186,8 +193,24 @@
   background: var(--foreground, #18191c);
   color: var(--background, white);
   padding: 0.65rem 1rem;
-  box-shadow: 0 0.15rem 0.8rem #0003;
+  box-shadow: 0 0.25rem 1.1rem rgb(0 0 0 / 0.34);
+  animation: db-banner-pop 190ms var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 .db-stage-banner[data-tone="win"] .db-stage-banner-text {
   border-bottom: 0.25rem solid gold;
+}
+@keyframes db-banner-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.93);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-stage-banner-text {
+    animation: none;
+  }
+  .db-stage-buttons > button:active:not(:disabled),
+  .db-opponent-strip button:active:not(:disabled) {
+    transform: none;
+  }
 }

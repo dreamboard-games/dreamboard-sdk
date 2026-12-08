@@ -128,6 +128,7 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
         ? (this.props.origin(id) ?? (!from ? dealOrigin(to.element) : null))
         : null;
       if (!from && !origin) continue;
+      const dragged = before.drag.has(id);
       const start =
         before.drag.get(id) ??
         from?.box ??
@@ -144,6 +145,8 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
         origin?.hidden ?? false,
         index++,
         false,
+        undefined,
+        dragged,
       );
     }
     const departures = new Map<Element, DOMRect[]>();
@@ -175,6 +178,7 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
       const group = departures.get(target)!;
       const order = sent.get(target) ?? 0;
       sent.set(target, order + 1);
+      if (order === 0 && group.length > 1) this.props.cue("card.sweep", 0);
       this.fly(
         element,
         box,
@@ -207,6 +211,7 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
     index: number,
     departing: boolean,
     gather?: { x: number; y: number; count: number },
+    fromDrag = false,
   ) {
     const ghost = document.createElement("div");
     ghost.inert = true;
@@ -314,7 +319,7 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
         this.props.cue("card.flip", index);
         animation = animate(ghost, { rotateY: [-90, 0] }, { duration: 0.1 });
         await animation;
-      } else if (!departing)
+      } else if (!departing && !fromDrag)
         this.props.cue(index ? "card.deal" : "card.place", index);
       if (this.flights.has(cleanup)) cleanup();
     });

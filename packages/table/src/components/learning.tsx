@@ -96,7 +96,7 @@ export function TutorialOverlay({
   return (
     <section className="db-tutorial-coach" aria-label={lesson.title}>
       {spotlight && (
-        <style>{`[data-spotlight="${CSS.escape(spotlight)}"] { outline: 3px solid var(--ring); outline-offset: -3px; }`}</style>
+        <style>{`[data-spotlight="${CSS.escape(spotlight)}"] { border-radius: 0.65rem; box-shadow: 0 0 0 2px var(--ring), 0 0 0 6px color-mix(in srgb, var(--ring) 24%, transparent); animation: db-spotlight-pulse 1.8s ease-in-out infinite; }`}</style>
       )}
       <div className="db-tutorial-copy">
         {!progress.complete && step?.kind === "explain" && step.banner && (
