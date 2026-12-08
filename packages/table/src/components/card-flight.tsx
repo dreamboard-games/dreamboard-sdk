@@ -49,6 +49,18 @@ type Snapshot = {
   drag: Map<string, DOMRect>;
 };
 const zoneKey = (zone: string, host: string) => JSON.stringify([zone, host]);
+function dealOrigin(card: HTMLElement): CardOrigin<unknown> | null {
+  const source = card.closest<HTMLElement>(
+    "[data-flight-from-zone][data-flight-from-host]",
+  )?.dataset;
+  return source?.flightFromZone && source.flightFromHost
+    ? {
+        zone: source.flightFromZone,
+        hostId: source.flightFromHost,
+        hidden: true,
+      }
+    : null;
+}
 function readAnchors(root: HTMLElement) {
   const anchors = new Map<string, DOMRect>();
   for (const el of root.querySelectorAll<HTMLElement>(
@@ -103,16 +115,18 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
     const current = readCards(root);
     const anchor = (key: string, value: string) =>
       root.querySelector<HTMLElement>(`[data-${key}="${CSS.escape(value)}"]`);
+    const advanced =
+      previous.snapshot !== null &&
+      this.props.snapshot?.version === previous.snapshot.version + 1;
     let index = 0;
     for (const [id, to] of current) {
       const from = before.cards.get(id);
       if (from?.zone === to.zone && from?.element === to.element) continue;
       // The hand owns its draw overlay, fan rotation, reveal and settling.
       if (to.element.closest(".db-hand")) continue;
-      const origin =
-        previous.snapshot !== this.props.snapshot
-          ? this.props.origin(id)
-          : null;
+      const origin = advanced
+        ? (this.props.origin(id) ?? (!from ? dealOrigin(to.element) : null))
+        : null;
       if (!from && !origin) continue;
       const start =
         before.drag.get(id) ??
