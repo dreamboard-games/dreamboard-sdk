@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useGame, type GameView, BoardTargets } from "./game";
 import {
   Resources,
@@ -230,7 +231,7 @@ function PhaseSummary({ view }: { view: GameView }) {
   return "Place one camp-and-trail pair in seat order.";
 }
 
-function StormtrailGame() {
+export function App({ notice }: { notice?: ReactNode }) {
   const game = useGame();
   const view = game.view;
   if (!view) return <main role="status">Connecting to Stormtrail…</main>;
@@ -271,64 +272,54 @@ function StormtrailGame() {
         <section
           className="stormtrail-console"
           aria-label="Expedition commands"
+          tabIndex={0}
         >
           <h2 data-reference-phase={view.currentPhase}>
             {PhaseSummary({ view })}
           </h2>
           <Supplies view={view} />
-          <div
-            className="stormtrail-command-body"
-            tabIndex={0}
-            role="region"
-            aria-label={view.outcome ? "Final standings" : "Action controls"}
-          >
-            {view.outcome ? (
-              <Standings
-                caption="Expedition outcome"
-                scoreLabel="Result"
-                standings={view.outcome.standings.map((row) => ({
-                  id: row.playerId,
-                  rank: row.rank,
-                  name: PLAYER_STYLE[row.playerId].label,
-                  score: row.rank === 1 ? "Winner" : "Complete",
-                }))}
+          {notice}
+          {view.outcome ? (
+            <Standings
+              caption="Expedition outcome"
+              scoreLabel="Result"
+              standings={view.outcome.standings.map((row) => ({
+                id: row.playerId,
+                rank: row.rank,
+                name: PLAYER_STYLE[row.playerId].label,
+                score: row.rank === 1 ? "Winner" : "Complete",
+              }))}
+            />
+          ) : (
+            <>
+              {view.currentTrade && (
+                <section>
+                  <h2>Pending offer</h2>
+                  <p>
+                    {PLAYER_STYLE[view.currentTrade.offerorPlayerId].label}{" "}
+                    offers{" "}
+                    {Object.entries(view.currentTrade.give)
+                      .filter(([, count]) => count)
+                      .map(([kind, count]) => `${count} ${kind}`)
+                      .join(", ")}{" "}
+                    for{" "}
+                    {Object.entries(view.currentTrade.want)
+                      .filter(([, count]) => count)
+                      .map(([kind, count]) => `${count} ${kind}`)
+                      .join(", ")}{" "}
+                    from {PLAYER_STYLE[view.currentTrade.targetPlayerId].label}.
+                  </p>
+                </section>
+              )}
+              <StormtrailInteractionRoutes
+                key={`${view.currentPhase}:${view.playerId}`}
               />
-            ) : (
-              <>
-                {view.currentTrade && (
-                  <section>
-                    <h2>Pending offer</h2>
-                    <p>
-                      {PLAYER_STYLE[view.currentTrade.offerorPlayerId].label}{" "}
-                      offers{" "}
-                      {Object.entries(view.currentTrade.give)
-                        .filter(([, count]) => count)
-                        .map(([kind, count]) => `${count} ${kind}`)
-                        .join(", ")}{" "}
-                      for{" "}
-                      {Object.entries(view.currentTrade.want)
-                        .filter(([, count]) => count)
-                        .map(([kind, count]) => `${count} ${kind}`)
-                        .join(", ")}{" "}
-                      from{" "}
-                      {PLAYER_STYLE[view.currentTrade.targetPlayerId].label}.
-                    </p>
-                  </section>
-                )}
-                <StormtrailInteractionRoutes
-                  key={`${view.currentPhase}:${view.playerId}`}
-                />
-              </>
-            )}
-          </div>
+            </>
+          )}
         </section>
       </div>
     </main>
   );
-}
-
-export function App() {
-  return <StormtrailGame />;
 }
 
 export default App;
