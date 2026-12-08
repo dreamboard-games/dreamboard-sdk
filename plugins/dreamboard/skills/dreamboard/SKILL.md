@@ -323,3 +323,7 @@ actual playtest when possible, or give the user a focused test to run and state
 what remains unverified. Use failures and player feedback to repeat the
 edit → check → build → playtest loop. Report what changed, which checks passed,
 and the next useful playtest; a green build alone does not finish development.
+
+### Tabletop viewport
+
+Build rules-enforced play with the versioned table package's `TableStage` and persistent `ActionDock`. Stage a tapped card in place, reserve menus for cards offering free-form actions, and put secondary inspection in `TableSheet`. Check portrait phone, landscape phone and desktop across phases for document overflow and shifting hand positions. See `docs/guides/ui/styling.md` in the SDK repository.

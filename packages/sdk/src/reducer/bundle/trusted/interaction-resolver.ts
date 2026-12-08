@@ -9,7 +9,6 @@ import type {
 import {
   collectFirstCardZoneId,
   findCardInputKey,
-  findCardInputKeyForZone,
   interactionInputsOf,
 } from "./collector-introspection";
 import { parseInteractionParams } from "./collector-params";
@@ -151,7 +150,6 @@ export function createInteractionResolver<
     enumerateInteractionParams: decisions.enumerateInteractionParams,
     explainInteraction: decisions.explainInteraction,
     findCardInputKey,
-    findCardInputKeyForZone,
     isActorAuthorized: authorization.isActorAuthorized,
     parseInteractionParams,
     resolveAvailableInteractionsFor: decisions.resolveAvailableInteractionsFor,

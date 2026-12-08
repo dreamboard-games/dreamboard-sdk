@@ -1,5 +1,5 @@
 import type { InteractionKey } from "@dreamboard-games/sdk";
-import { createTable } from "@dreamboard-games/table";
+import { ActionDock, TableStage, createTable } from "@dreamboard-games/table";
 import type game from "../app/game";
 
 export const coverage = { "play.increment": Counter } satisfies Record<
@@ -17,12 +17,19 @@ export function Counter() {
   );
   if (!view) return <p>Connecting…</p>;
   return (
-    <main>
-      <h1>Counter</h1>
+    <TableStage
+      top={<h1>Counter</h1>}
+      footer={
+        <ActionDock prompt="Add one to the counter">
+          {increment && (
+            <button {...increment.getSubmitProps()}>Add one</button>
+          )}
+        </ActionDock>
+      }
+    >
       <p>
         Count: <output>{view.count}</output>
       </p>
-      {increment && <button {...increment.getSubmitProps()}>Add one</button>}
-    </main>
+    </TableStage>
   );
 }

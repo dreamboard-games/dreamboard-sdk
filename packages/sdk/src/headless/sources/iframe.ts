@@ -1,3 +1,4 @@
+import type { TutorialProgress } from "../../shared/tutorial.js";
 import {
   DREAMBOARD_PLUGIN_PROTOCOL,
   DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
@@ -8,17 +9,47 @@ import type { PluginToHostPayload } from "../../shared/protocol/protocol.js";
 import { createSourceLifecycle } from "./lifecycle.js";
 import type { CommandSource } from "./types.js";
 
+import { createStore } from "@tanstack/store";
+import type {
+  PluginPreferences,
+  PluginLaunchMode,
+} from "../../shared/protocol/frame.js";
+
+export interface PluginPresentation {
+  readonly mode: PluginLaunchMode;
+  readonly preferences: PluginPreferences;
+}
+
 /** Pins its parent window, origin and channel at the first valid initialization. */
 export function iframeSource(
   options: {
     timeoutMs?: number;
+    ownsTurnFeedback?: boolean;
+    hasVisualRules?: boolean;
+    hasTutorial?: boolean;
+    onTutorialProgress?(progress: TutorialProgress): void;
+    onPresentationChange?(state: PluginPresentation): void;
     /** Trusted pass-and-play hosts may change seats without replacing the iframe. */
     followHostSeat?: boolean;
   } = {},
-): CommandSource {
+) {
+  const presentation = createStore<PluginPresentation>({
+    mode: "play",
+    preferences: { muted: false, haptics: true },
+  });
+  function update(preferences?: PluginPreferences, mode?: PluginLaunchMode) {
+    const previous = presentation.get();
+    const next = {
+      preferences: preferences ?? previous.preferences,
+      mode: mode ?? previous.mode,
+    };
+    presentation.setState(() => next);
+    options.onPresentationChange?.(next);
+  }
   const target = window;
   const parent = target.parent;
   let channel: { id: string; origin: string } | null = null;
+  let negotiated = false;
   let sequence = 0;
   let receivedSequence = -1;
   const send = (payload: PluginToHostPayload) => {
@@ -89,6 +120,22 @@ export function iframeSource(
       if (isOpen()) {
         // Older hosts can ignore the capability and still receive ready.
         send({ type: "runtime.capabilities", compactGameplayFrames: true });
+        send({
+          type: "runtime.capabilities",
+          compactGameplayFrames: true,
+          supportsPresentation: true,
+          ...(options.ownsTurnFeedback !== undefined && {
+            ownsTurnFeedback: options.ownsTurnFeedback,
+          }),
+          ...(options.hasVisualRules !== undefined && {
+            hasVisualRules: options.hasVisualRules,
+          }),
+          ...(options.hasTutorial !== undefined && {
+            hasTutorial: options.hasTutorial,
+          }),
+        });
+        if (payload.session.preferences || payload.session.mode)
+          update(payload.session.preferences, payload.session.mode);
         send({ type: "runtime.ready" });
       }
     } else if (payload.type === "gameplay.frame")
@@ -98,9 +145,45 @@ export function iframeSource(
         hydrateCompactGameplayFrame(payload.frame),
         payload.acknowledgedClientActionId,
       );
-    else lifecycle.result(payload);
+    else if (
+      payload.type === "runtime.tutorialProgress" &&
+      isOpen() &&
+      presentation.get().mode === "tutorial"
+    )
+      options.onTutorialProgress?.(payload);
+    else if (payload.type === "runtime.preferences" && isOpen()) {
+      negotiated = true;
+      update(payload.preferences, payload.mode);
+    } else if (payload.type === "interaction.result") lifecycle.result(payload);
     if (isOpen()) send({ type: "runtime.ack", sequence: envelope.sequence });
   }
   target.addEventListener("message", receive);
-  return lifecycle.source;
+  return {
+    ...lifecycle.source,
+    presentation,
+    resolveAsset: lifecycle.resolveAsset,
+    playHaptic(style) {
+      if (!negotiated || !isOpen()) return false;
+      send({ type: "runtime.haptic", style });
+      return true;
+    },
+    nextTutorialStep() {
+      if (isOpen() && presentation.get().mode === "tutorial")
+        send({ type: "runtime.tutorialNext" });
+    },
+    replayTutorial() {
+      if (isOpen() && presentation.get().mode === "tutorial")
+        send({ type: "runtime.tutorialReplay" });
+    },
+    exitMode() {
+      if (isOpen() && presentation.get().mode !== "play")
+        send({ type: "runtime.exitMode" });
+    },
+  } satisfies CommandSource & {
+    presentation: typeof presentation;
+    resolveAsset(path: string): string | undefined;
+    exitMode(): void;
+    nextTutorialStep(): void;
+    replayTutorial(): void;
+  };
 }

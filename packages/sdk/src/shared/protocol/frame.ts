@@ -18,7 +18,14 @@ export interface PluginPlayerSummary {
   readonly color?: string;
 }
 
+export type PluginLaunchMode = "play" | "rules" | "tutorial";
+export interface PluginPreferences {
+  readonly muted: boolean;
+  readonly haptics: boolean;
+}
 export interface PluginSessionDescriptor {
+  readonly mode?: PluginLaunchMode;
+  readonly preferences?: PluginPreferences;
   readonly sessionId: string;
   /** Fixed display metadata; may omit seats. Frames own membership and turn order. */
   readonly players: readonly PluginPlayerSummary[];

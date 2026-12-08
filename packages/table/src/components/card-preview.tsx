@@ -2,7 +2,6 @@ import { X } from "lucide-react";
 import { Dialog } from "@base-ui/react/dialog";
 import { motion, useReducedMotion } from "motion/react";
 import {
-  useEffect,
   useLayoutEffect,
   useState,
   type CSSProperties,
@@ -30,7 +29,7 @@ export function CardPreview({
     sourceHeight: 0,
   });
   useLayoutEffect(() => {
-    const face = anchor?.querySelector<HTMLElement>(".db-card");
+    const face = anchor?.querySelector<HTMLElement>(".db-card") ?? anchor;
     if (!face) return;
     const measure = () => {
       // Resolved CSS dimensions exclude the fan transform and retain subpixels.
@@ -76,9 +75,7 @@ export function CardPreview({
       </div>
     </div>
   );
-  useEffect(() => {
-    if (via === "hold") navigator.vibrate?.(12);
-  }, [via]);
+
   if (via === "action")
     return (
       <Dialog.Root

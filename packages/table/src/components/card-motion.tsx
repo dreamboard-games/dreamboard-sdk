@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useGame } from "../runtime";
+import { useGame, useDragOverlay } from "../runtime";
 import { trackDrawRequest, type DrawRequest } from "./draw-request";
 
 import type { GameCard as Card } from "../runtime";
@@ -47,10 +47,21 @@ const CardMotionContext = createContext<{
   setDrop(zone: CardZone | null, over?: boolean): void;
 } | null>(null);
 
+/** Subscribe separately so pointer motion never rerenders the game provider's children. */
+function DropFeedback() {
+  const feedback = useGame((game) => game.feedback);
+  const releasing = useDragOverlay()?.settling === true;
+  useEffect(() => {
+    if (releasing) feedback.play("card.place", "medium");
+  }, [feedback, releasing]);
+  return null;
+}
+
 /** One game's card motion: reduced motion and a draw's release position, never hidden card identity. */
 export function CardMotionProvider({ children }: { children: ReactNode }) {
   const game = useGame();
   const snapshot = game.snapshot;
+  useEffect(() => game.feedback.enable(), [game]);
   const pending = useRef<DrawOrigin | null>(null);
   const hands = useRef(
     new Map<ZoneId, Map<Card["hostId"], () => CardPlacement>>(),
@@ -141,6 +152,7 @@ export function CardMotionProvider({ children }: { children: ReactNode }) {
           },
         }}
       >
+        <DropFeedback />
         <div data-game-ui className="contents">
           {children}
         </div>

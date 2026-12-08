@@ -128,3 +128,4 @@ export * from "./components/standings";
 export * from "./components/zone-actions";
 
 export * from "./components/learning";
+export * from "./components/table-stage";

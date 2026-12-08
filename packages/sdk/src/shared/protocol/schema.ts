@@ -1,3 +1,4 @@
+import { TutorialProgressSchema } from "../tutorial.js";
 import { PlayerIdSchema } from "../domain/player-identity.js";
 import { ViewCardSchema } from "../domain/cards.js";
 import * as ReducerWireZod from "../runtime-schema";
@@ -42,10 +43,16 @@ export const PluginPlayerSummarySchema = z
   })
   .strict();
 
+const preferencesSchema = z
+  .object({ muted: z.boolean(), haptics: z.boolean() })
+  .strict();
+const launchModeSchema = z.enum(["play", "rules", "tutorial"]);
 export const PluginSessionDescriptorSchema = z
   .object({
     sessionId: z.string().min(1),
     players: z.array(PluginPlayerSummarySchema),
+    mode: launchModeSchema.optional(),
+    preferences: preferencesSchema.optional(),
     assets: z.record(z.string(), z.instanceof(Blob)).optional(),
   })
   .strict() satisfies z.ZodType<PluginSessionDescriptor>;
@@ -204,6 +211,16 @@ export const CancelInteractionCommandSchema =
     .strict();
 
 export const HostToPluginPayloadSchema = z.discriminatedUnion("type", [
+  TutorialProgressSchema.extend({
+    type: z.literal("runtime.tutorialProgress"),
+  }),
+  z
+    .object({
+      type: z.literal("runtime.preferences"),
+      preferences: preferencesSchema,
+      mode: launchModeSchema.optional(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("runtime.init"),
@@ -229,10 +246,21 @@ export const HostToPluginPayloadSchema = z.discriminatedUnion("type", [
 
 export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("runtime.ready") }).strict(),
+  z.object({ type: z.literal("runtime.tutorialNext") }).strict(),
+  z.object({ type: z.literal("runtime.tutorialReplay") }).strict(),
+  z.object({ type: z.literal("runtime.exitMode") }).strict(),
+  z.strictObject({
+    type: z.literal("runtime.haptic"),
+    style: z.enum(["tick", "light", "medium", "heavy", "error", "success"]),
+  }),
   z
     .object({
       type: z.literal("runtime.capabilities"),
       compactGameplayFrames: z.literal(true),
+      supportsPresentation: z.literal(true).optional(),
+      ownsTurnFeedback: z.boolean().optional(),
+      hasVisualRules: z.boolean().optional(),
+      hasTutorial: z.boolean().optional(),
     })
     .strict(),
   z
