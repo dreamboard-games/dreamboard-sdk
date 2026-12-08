@@ -71,6 +71,18 @@ test("a complete hand uses real selected-seat commands, sealed passes and legal 
       await activate(card(command.params.cardId), isMobile);
       await activate(driver.cardAction("playing.playCard"), isMobile);
       await expect(card(command.params.cardId)).toHaveCount(0);
+      if ((index + 1) % 4 === 0) {
+        await expect(
+          page.getByRole("heading", { name: "Current trick · 4/4" }),
+        ).toBeVisible();
+        const winner = page.getByRole("button", { name: /wins trick/ });
+        await expect(winner).toBeVisible();
+        // The winner sometimes leads next. Consume the presentation beat
+        // before asking that same hand to open another action.
+        if (isMobile) await winner.tap();
+        else await winner.click();
+        await expect(winner).toHaveCount(0);
+      }
     }
   }
   await expect(

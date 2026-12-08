@@ -1,3 +1,4 @@
+import { useGame } from "../runtime";
 import { handFanTiming } from "@dreamboard-games/sdk";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -14,6 +15,7 @@ import type { CardPlacement } from "./card-motion";
 /** A confirmed arrival flies outside the clipped hand, then reveals its face. */
 export function CardArrival({
   origin,
+  staggerIndex = 0,
   landed,
   hidden,
   target,
@@ -24,6 +26,7 @@ export function CardArrival({
   onComplete,
 }: {
   origin: CardPlacement | null;
+  staggerIndex?: number;
   /** The draw overlay owns the flight until this settles. */
   landed?: Promise<unknown>;
   hidden: boolean;
@@ -36,6 +39,7 @@ export function CardArrival({
   onComplete(): void;
 }) {
   const reduced = useReducedMotion();
+  const feedback = useGame((game) => game.feedback);
   const [phase, setPhase] = useState<"waiting" | "flight" | "flip">(
     landed ? "waiting" : origin ? "flight" : "flip",
   );
@@ -108,8 +112,16 @@ export function CardArrival({
         scale: 1,
         rotate,
       }}
-      transition={handFanTiming.settle}
+      transition={{
+        ...handFanTiming.settle,
+        delay: Math.min(staggerIndex * 0.045, 0.32),
+      }}
       onAnimationComplete={() => {
+        feedback.play(
+          hidden ? "card.flip" : "card.deal",
+          undefined,
+          staggerIndex,
+        );
         moving.current = false;
         if (flipped.current) onComplete();
         else setPhase("flip");
