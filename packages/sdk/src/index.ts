@@ -182,3 +182,4 @@ export * from "./headless/table-types.js";
 export type { ZoneMetadata } from "./shared/interaction-schema.js";
 
 export * from "./shared/tutorial.js";
+export * from "./headless/features/presentation.js";

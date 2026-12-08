@@ -630,6 +630,10 @@ export function Hand({
                         cardId={id}
                         visualPickup={visualPickup}
                         arriving={presentation.arrivingIds.includes(id)}
+                        staggerIndex={Math.max(
+                          0,
+                          presentation.arrivingIds.indexOf(id),
+                        )}
                         zoneId={zoneId}
                         hostId={hostId}
                         gameUI={clip?.closest("[data-game-ui]") ?? null}
@@ -687,6 +691,7 @@ export function Hand({
 interface HandCardProps {
   visualPickup: boolean;
   arriving: boolean;
+  staggerIndex: number;
   cardId: CardId;
   zoneId: ZoneId;
   hostId: Card["hostId"];
@@ -713,6 +718,7 @@ interface HandCardProps {
 const HandCard = memo(function HandCard({
   visualPickup,
   arriving,
+  staggerIndex,
   cardId,
   zoneId,
   hostId,
@@ -848,6 +854,7 @@ const HandCard = memo(function HandCard({
               </div>
               {arrival && anchor && (
                 <CardArrival
+                  staggerIndex={staggerIndex}
                   origin={arrival.box}
                   landed={arrival.landed}
                   hidden={arrival.hidden}

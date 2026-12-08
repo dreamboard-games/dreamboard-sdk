@@ -260,7 +260,11 @@ export function CardControl({
           control,
         })
       ) : (
-        <motion.div layoutId={card.id} initial={false} transition={cardSettle}>
+        <motion.div
+          layoutId={staged ? undefined : card.id}
+          initial={false}
+          transition={cardSettle}
+        >
           {control}
         </motion.div>
       )}

@@ -36,6 +36,10 @@ function projectPublic(state: GameState, q: typeof hearts.types.Queries) {
     handCountByPlayer: Object.fromEntries(
       playerIds.map((playerId) => [playerId, q.zone("hand", playerId).length]),
     ) as Record<PlayerId, number>,
+    lastTrickCards:
+      state.publicState.trickHistory
+        .at(-1)
+        ?.plays.map(({ cardId }) => cardView(q, cardId)) ?? [],
     currentTrick: playing?.plays.map(({ cardId }) => cardView(q, cardId)) ?? [],
     currentTrickPlays:
       playing?.plays.map(({ playerId, cardId }) => ({ playerId, cardId })) ??

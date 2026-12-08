@@ -1,3 +1,4 @@
+import { CardFlightLayer } from "./card-flight";
 import { Dialog } from "@base-ui/react/dialog";
 import {
   createContext,
@@ -45,6 +46,8 @@ export function TableStage({
   overlay,
   sideRail,
   detailsLabel = "Details",
+  departurePlayer,
+  presentationKey,
 }: {
   top?: ReactNode;
   hand?: ReactNode;
@@ -53,6 +56,8 @@ export function TableStage({
   overlay?: ReactNode;
   sideRail?: ReactNode;
   detailsLabel?: string;
+  departurePlayer?: string;
+  presentationKey?: string;
 }) {
   const game = useGame();
   const snapshot = game.snapshot;
@@ -126,30 +131,36 @@ export function TableStage({
       }}
     >
       <main className="db-table-stage">
-        <TableLayout
-          top={top}
-          dock={
-            <>
-              <div className="db-stage-hand">{hand}</div>
-              {footer}
-            </>
-          }
+        <CardFlightLayer
+          inert={Boolean(presentationKey && overlay)}
+          departurePlayer={departurePlayer}
+          presentationKey={presentationKey}
         >
-          <div className="db-stage-arena">{children}</div>
-          {sideRail && (
-            <>
-              <aside className="db-stage-rail">{sideRail}</aside>
-              <div className="db-stage-details">
-                <TableSheet
-                  trigger={<Button>{detailsLabel}</Button>}
-                  title={detailsLabel}
-                >
-                  {sideRail}
-                </TableSheet>
-              </div>
-            </>
-          )}
-        </TableLayout>
+          <TableLayout
+            top={top}
+            dock={
+              <>
+                <div className="db-stage-hand">{hand}</div>
+                {footer}
+              </>
+            }
+          >
+            <div className="db-stage-arena">{children}</div>
+            {sideRail && (
+              <>
+                <aside className="db-stage-rail">{sideRail}</aside>
+                <div className="db-stage-details">
+                  <TableSheet
+                    trigger={<Button>{detailsLabel}</Button>}
+                    title={detailsLabel}
+                  >
+                    {sideRail}
+                  </TableSheet>
+                </div>
+              </>
+            )}
+          </TableLayout>
+        </CardFlightLayer>
         {overlay}
         {route && (
           <TableSheet

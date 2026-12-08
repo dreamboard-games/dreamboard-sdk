@@ -129,3 +129,5 @@ export * from "./components/zone-actions";
 
 export * from "./components/learning";
 export * from "./components/table-stage";
+export * from "./components/presentation";
+export * from "./components/card-flight";
