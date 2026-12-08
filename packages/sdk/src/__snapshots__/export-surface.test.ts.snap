@@ -30,6 +30,7 @@ exports[`public export surface > reducer export names are stable 1`] = `
   "isPlayerId",
   "many",
   "materializeManifestTable",
+  "materializeTutorialInitialization",
   "memoize",
   "noopDiagnosticsSink",
   "normalizeCommandParams",

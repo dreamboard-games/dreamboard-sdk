@@ -1,18 +1,31 @@
-import type { AnyReducerGameDefinition } from "../reducer/model.js";
+import type {
+  AnyReducerGameDefinition,
+  ReducerGameContractLike,
+} from "../reducer/model.js";
 import { defineTutorial, type TutorialAction } from "../shared/tutorial.js";
-import { localSource } from "./sources/local-source.js";
+import { createLocalProvider } from "./sources/local-source.js";
+import { createReducerTestingRuntime } from "./reducer-runtime.js";
+import { materializeTutorialInitialization } from "../reducer/manifest/tutorial-initialization.js";
 
 /** Replay the exact authored commands with the ordinary projected client submission path. */
-export async function verifyTutorial(
-  game: AnyReducerGameDefinition,
-  input: unknown,
-): Promise<void> {
+export async function verifyTutorial<
+  Contract extends ReducerGameContractLike,
+  const Game extends AnyReducerGameDefinition<Contract>,
+>(game: Game & { readonly contract: Contract }, input: unknown): Promise<void> {
   const { setup, steps } = defineTutorial(input);
-  const source = await localSource(game, {
-    players: setup.players,
-    seed: setup.seed,
-    options: setup.options,
-  });
+  const initialize = materializeTutorialInitialization(
+    game.contract.manifest.normalSetup,
+    setup,
+  );
+  const runtime = createReducerTestingRuntime(game);
+  const initial = await runtime.initialize(initialize);
+  const source = createLocalProvider(
+    game,
+    runtime,
+    initialize.playerIds,
+    { state: initial.state, terminal: initial.terminal ?? null },
+    initialize.playerIds[setup.learnerSeat - 1],
+  );
   try {
     const players = source.inspect().players;
     async function run(action: TutorialAction, where: string) {
