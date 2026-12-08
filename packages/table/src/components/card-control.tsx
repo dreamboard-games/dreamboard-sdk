@@ -223,7 +223,9 @@ export function CardControl({
                 : "card.place",
               "light",
             );
-          if (onChooseAction) onChooseAction(pick);
+          if (mode !== "menu" && staged && input.selectionMode === "single")
+            staged.commit(candidate, pick);
+          else if (onChooseAction) onChooseAction(pick);
           else if (
             mode !== "menu" &&
             input.selectionMode === "single" &&

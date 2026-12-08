@@ -31,6 +31,7 @@ interface Staging {
   selected: StagedCard | null;
   reason?: string;
   stage(card: StagedCard | null, reason?: string): void;
+  commit(card: StagedCard, action: CardAction): void;
 }
 const Staged = createContext<Staging | null>(null);
 export const useStagedCard = () => useContext(Staged);
@@ -53,15 +54,72 @@ export function TableStage({
   sideRail?: ReactNode;
   detailsLabel?: string;
 }) {
-  const snapshot = useGame((game) => game.snapshot);
+  const game = useGame();
+  const snapshot = game.snapshot;
+  const source = game.getOptions().source;
   const [state, setState] = useState<{
     snapshot: SourceSnapshot | null;
     selected: StagedCard | null;
     reason?: string;
   } | null>(null);
+  const [pending, setPending] = useState<{
+    source: typeof source;
+    snapshot: SourceSnapshot;
+    key: string;
+    input: string;
+    card: string;
+    step: number;
+    awaitAdvance: boolean;
+  } | null>(null);
+  const candidate = pending && game.interactions.find(pending.key);
+  const step = candidate?.getStep();
+  // A committed card remains in the server's saved choices on subsequent steps.
+  const advanced = !!(
+    pending &&
+    step &&
+    step.index > pending.step &&
+    step.selected[pending.input] === pending.card
+  );
+  const sameFrame = pending?.snapshot === snapshot;
+  const ownsRoute =
+    pending &&
+    candidate &&
+    snapshot &&
+    source === pending.source &&
+    snapshot.me === pending.snapshot.me &&
+    (sameFrame || advanced);
+  if (pending && !ownsRoute) setPending(null);
+  const route =
+    ownsRoute && (!pending.awaitAdvance || advanced) ? candidate : undefined;
+
+  function commit(card: StagedCard, action: CardAction) {
+    const input = getCardActionInput(action, card.id);
+    if (!input || !snapshot) return;
+    if (card.choose) card.choose(action);
+    else {
+      const submit =
+        input.selectionMode === "single" && action.getInputs().length === 1;
+      const start = action.getStep();
+      if (!submit || (start && start.index + 1 < start.total)) {
+        setPending({
+          source,
+          snapshot,
+          key: action.key,
+          input: input.key,
+          card: card.id,
+          step: start?.index ?? -1,
+          awaitAdvance: submit,
+        });
+      }
+      if (submit) action.getSubmitHandler({ [input.key]: card.id })();
+      else input.getSelectHandler(card.id)();
+    }
+    setState(null);
+  }
   return (
     <Staged
       value={{
+        commit,
         selected: state?.snapshot === snapshot ? state.selected : null,
         reason: state?.snapshot === snapshot ? state.reason : undefined,
         stage: (selected, reason) => setState({ snapshot, selected, reason }),
@@ -93,6 +151,17 @@ export function TableStage({
           )}
         </TableLayout>
         {overlay}
+        {route && (
+          <TableSheet
+            open
+            onOpenChange={(open) => {
+              if (!open) setPending(null);
+            }}
+            title={route.label}
+          >
+            <InteractionForm interaction={route.key} />
+          </TableSheet>
+        )}
       </main>
     </Staged>
   );
@@ -122,32 +191,6 @@ export function ActionDock({
     selected: StagedCard;
     anchor: HTMLElement;
   } | null>(null);
-  const [pending, setPending] = useState<{
-    key: string;
-    snapshot: SourceSnapshot | null;
-  } | null>(null);
-  const route = useGame((game) =>
-    pending && game.snapshot === pending.snapshot
-      ? game.interactions.find(pending.key)
-      : undefined,
-  );
-  function choose(action: CardAction) {
-    if (!selected || !card) return;
-    const input = getCardActionInput(action, card.id);
-    if (!input) return;
-    if (selected.choose) selected.choose(action);
-    else if (
-      input.selectionMode === "single" &&
-      action.getInputs().length === 1
-    ) {
-      action.getSubmitHandler({ [input.key]: card.id })();
-    } else {
-      input.getSelectHandler(card.id)();
-      setPending({ key: action.key, snapshot: card.game.snapshot });
-    }
-    card.game.feedback.play("card.place", "medium");
-    staged?.stage(null);
-  }
   return (
     <footer ref={dock} className="db-stage-actions">
       <div role="status" className="db-stage-prompt">
@@ -158,7 +201,13 @@ export function ActionDock({
       <div className="db-stage-buttons">
         {card && selected && actions.length
           ? actions.map((action) => (
-              <Button key={action.key} onClick={() => choose(action)}>
+              <Button
+                key={action.key}
+                onClick={() => {
+                  staged.commit(selected, action);
+                  card.game.feedback.play("card.place", "medium");
+                }}
+              >
                 {action.label}
               </Button>
             ))
@@ -187,17 +236,6 @@ export function ActionDock({
         >
           {selected.preview}
         </CardPreview>
-      )}
-      {route && (
-        <TableSheet
-          open
-          onOpenChange={(open) => {
-            if (!open) setPending(null);
-          }}
-          title={route.label}
-        >
-          <InteractionForm interaction={route.key} />
-        </TableSheet>
       )}
     </footer>
   );

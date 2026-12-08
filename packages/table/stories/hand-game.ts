@@ -58,7 +58,12 @@ const createHandModel = (copies: number) =>
  * turn passes it to the other player. With `reorder`, any hand card also
  * moves to a place in the hand.
  */
-export function createHandGame(handSize: number, copies = 1, reorder = false) {
+export function createHandGame(
+  handSize: number,
+  copies = 1,
+  reorder = false,
+  committed = false,
+) {
   const model = createHandModel(copies);
   const play = model.phase("play");
   const moves = {
@@ -177,6 +182,30 @@ export function createHandGame(handSize: number, copies = 1, reorder = false) {
               ]);
             },
           }),
+          ...(committed
+            ? {
+                send: play.interaction({
+                  commit: { mode: "manual" },
+                  presentation: { label: "Send card" },
+                  steps: play
+                    .steps()
+                    .input("card", play.inputs.card({ from: ["hand"] }))
+                    .input(
+                      "destination",
+                      play.inputs.form.choice({
+                        choices: [{ value: "table", label: "Table centre" }],
+                        defaultValue: () => undefined,
+                      }),
+                    ),
+                  reduce({ tx, input }) {
+                    tx.moveComponentToZone({
+                      componentId: input.params.card,
+                      to: { zoneId: "table" },
+                    });
+                  },
+                }),
+              }
+            : {}),
           ...(reorder ? moves : {}),
         },
       }),

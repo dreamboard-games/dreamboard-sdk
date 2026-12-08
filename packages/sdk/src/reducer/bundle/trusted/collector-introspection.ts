@@ -127,22 +127,6 @@ export function findCardInputKey<
   )?.[0];
 }
 
-export function findCardInputKeyForZone<
-  DomainState extends CollectorState,
-  Manifest extends ManifestContract<TableOfState<DomainState>>,
->(
-  interaction: AnyInteractionSpec<DomainState, Manifest>,
-  zoneId: string,
-): string | undefined {
-  return Object.entries(interactionInputsOf(interaction)).find(
-    ([, collector]) =>
-      collector.kind === "card" &&
-      (collector.meta.zoneIds ?? [collector.meta.zoneId])
-        .map(String)
-        .includes(zoneId),
-  )?.[0];
-}
-
 /** Declared reference positions; arbitrary game strings are never scanned. */
 export function collectTileInputKeys<
   DomainState extends CollectorState,

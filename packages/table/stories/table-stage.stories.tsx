@@ -9,7 +9,7 @@ import {
   Card,
 } from "@dreamboard-games/table";
 import { GameProvider, useGame, CardControl, Hand } from "./table";
-import { handGame } from "./hand-game";
+import { createHandGame, handGame } from "./hand-game";
 function Stage({ fanned }: { fanned?: boolean }) {
   const game = useGame();
   if (!game.me) return null;
@@ -70,17 +70,25 @@ function Stage({ fanned }: { fanned?: boolean }) {
     </TableStage>
   );
 }
-function StageStory({ fanned }: { fanned?: boolean }) {
+const committedGame = createHandGame(9, 1, false, true);
+function StageStory({
+  fanned,
+  committed,
+}: {
+  fanned?: boolean;
+  committed?: boolean;
+}) {
   const [source, setSource] = useState<CommandSource>();
   useEffect(() => {
     let disposed = false;
-    void localSource(handGame, { players: 2, seed: 3 }).then((value) =>
-      disposed ? value.dispose() : setSource(value),
-    );
+    void localSource(committed ? committedGame : handGame, {
+      players: 2,
+      seed: 3,
+    }).then((value) => (disposed ? value.dispose() : setSource(value)));
     return () => {
       disposed = true;
     };
-  }, []);
+  }, [committed]);
   return source ? (
     <GameProvider source={source}>
       <Stage fanned={fanned} />
@@ -97,3 +105,7 @@ export default {
 export const DirectPlay: StoryObj<typeof StageStory> = {};
 
 export const Fanned: StoryObj<typeof StageStory> = { args: { fanned: true } };
+
+export const CommittedChoice: StoryObj<typeof StageStory> = {
+  args: { committed: true },
+};

@@ -105,6 +105,26 @@ try {
       await page.goto(`${base}/iframe.html?id=${story.id}&viewMode=story`);
       await expect(page.locator("#storybook-root > *").first()).toBeVisible();
       await expect(page.locator(".sb-errordisplay")).not.toBeVisible();
+      if (story.id === "table-tablestage--committed-choice") {
+        const card = page.locator(".db-stage-hand [data-value]").first();
+        const id = await card.getAttribute("data-value");
+        await card.click();
+        await page
+          .locator("footer")
+          .getByRole("button", { name: "Send card", exact: true })
+          .click();
+        const dialog = page.getByRole("dialog", { name: "Send card" });
+        await expect(dialog).toContainText("Step 2 of 2");
+        await expect(dialog.getByLabel("Saved choices")).toContainText(id!);
+        await dialog
+          .getByRole("button", { name: "Table centre", exact: true })
+          .click();
+        await dialog.locator('[data-action="submit"]').click();
+        await expect(dialog).toHaveCount(0);
+        await expect(
+          page.getByRole("region", { name: "Played cards" }),
+        ).toContainText(id!);
+      }
       if (story.id === "table-tablestage--fanned" && name === "phone") {
         await page.getByRole("button", { name: /Browse .* cards/ }).click();
         await page

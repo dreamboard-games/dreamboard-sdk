@@ -38,7 +38,6 @@ import {
   createProjectionContext,
   type ProjectionContext,
 } from "./projection-context";
-import { collectCardZoneIds } from "./collector-introspection";
 import { concealCards, type CardConcealment } from "./card-concealment";
 import {
   isSimultaneousPhase,
@@ -176,8 +175,8 @@ export function createProjectionBuilder<
     registry: DescriptorRegistry,
     concealment: CardConcealment,
     disclosure: SeatDisclosure,
+    availableInteractions: readonly InteractionDescriptorShape[],
   ) {
-    const phaseName = combinedState.flow.currentPhase as PhaseName;
     const q = createTableQueries<RuntimeTableRecord, typeof scope.manifest>(
       combinedState.table,
       scope.manifest,
@@ -209,12 +208,17 @@ export function createProjectionBuilder<
       const zoneCardIds = componentIds.filter((id) =>
         Object.hasOwn(combinedState.table.cards, id),
       );
-      const cardInteractionIds = scope
-        .interactionEntriesForPhase(phaseName)
-        .filter(([, interaction]) =>
-          collectCardZoneIds(interaction).map(String).includes(zoneId),
-        )
-        .map(([interactionId]) => interactionId);
+      // Only the current committed step's inputs can target a card in this frame.
+      const cardRoutes = availableInteractions.flatMap(
+        ({ interactionId, inputs }) => {
+          const card = inputs.find(
+            (input) =>
+              input.domain.type === "cardTarget" &&
+              input.domain.zoneIds.includes(zoneId),
+          );
+          return card ? [{ interactionId, cardKey: card.key }] : [];
+        },
+      );
       const cardIds: string[] = [];
       const cardViewsById: Record<string, ViewCard> = {};
       const cardBacksById: Record<string, string> = {};
@@ -229,17 +233,8 @@ export function createProjectionBuilder<
           cardBacksById[seatCardId] = card.backImage;
         }
         const perCard: string[] = [];
-        for (const interactionId of cardInteractionIds) {
-          const interaction = scope.findInteractionInPhase(
-            phaseName,
-            interactionId,
-          );
-          if (!interaction) continue;
-          const cardKey = interactions.findCardInputKeyForZone(
-            interaction,
-            zoneId,
-          );
-          const params = cardKey ? { [cardKey]: cardId } : {};
+        for (const { interactionId, cardKey } of cardRoutes) {
+          const params = { [cardKey]: cardId };
           const decision = interactions.resolveInteractionDecision({
             state: combinedState,
             playerId,
@@ -249,16 +244,15 @@ export function createProjectionBuilder<
             projection,
           });
           if (!decision.found || !decision.visible) continue;
-          const cardDomain = cardKey
-            ? decision.descriptor.inputs.find((input) => input.key === cardKey)
-                ?.domain
-            : undefined;
+          const cardDomain = decision.descriptor.inputs.find(
+            (input) => input.key === cardKey,
+          )?.domain;
           const cardTargets =
             cardDomain?.type === "cardTarget" &&
             cardDomain.projection === "resolved"
               ? cardDomain.eligibleTargets
               : undefined;
-          if (cardKey && !cardTargets?.includes(cardId)) {
+          if (!cardTargets?.includes(cardId)) {
             continue;
           }
           const descriptor = concealFor(
@@ -594,6 +588,7 @@ export function createProjectionBuilder<
                     registry,
                     concealment,
                     disclosure,
+                    availableInteractions,
                   ),
               ),
               resources: resolveResourcesFor(combinedState, playerId),
