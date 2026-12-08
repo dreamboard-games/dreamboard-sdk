@@ -5,8 +5,17 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:4181", trace: "retain-on-failure" },
   projects: [
     {
+      name: "landscape",
+      use: {
+        browserName: "chromium",
+        viewport: { width: 844, height: 390 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
       name: "desktop",
-      use: { browserName: "chromium", viewport: { width: 1280, height: 900 } },
+      use: { browserName: "chromium", viewport: { width: 1280, height: 800 } },
     },
     {
       name: "touch",

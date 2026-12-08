@@ -4,5 +4,5 @@ import { GameShell } from "./shell";
 import "./style.css";
 
 createRoot(document.getElementById("root")!).render(
-  <GameShell source={iframeSource()} />,
+  <GameShell source={iframeSource({ ownsTurnFeedback: true })} />,
 );

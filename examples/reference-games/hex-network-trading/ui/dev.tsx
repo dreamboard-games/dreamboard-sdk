@@ -38,6 +38,7 @@ function DevelopmentTools() {
   const state = useGame();
   return (
     <aside
+      tabIndex={0}
       aria-label="Development tools"
       className="stormtrail-devtools border-b border-stone-400 bg-stone-100 p-3"
     >

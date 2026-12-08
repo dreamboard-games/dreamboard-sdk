@@ -13,9 +13,19 @@ export default defineConfig({
   },
   projects: [
     {
+      name: "landscape",
+      use: {
+        browserName: "chromium",
+        viewport: { width: 844, height: 390 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
       name: "desktop",
       use: {
         ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
         channel: process.env.CI ? undefined : "chrome",
       },
     },
