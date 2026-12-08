@@ -2,12 +2,8 @@ import { createStore } from "@tanstack/store";
 import type { FeedbackCue } from "./feedback.js";
 import type { HapticStyle } from "../../shared/haptics.js";
 
-export interface PresentationBanner {
-  title: string;
-  subtitle?: string;
-  tone?: "neutral" | "accent" | "warning" | "win";
-  seatId?: string;
-}
+import type { PresentationBanner } from "../../shared/presentation-banner.js";
+export type { PresentationBanner } from "../../shared/presentation-banner.js";
 export interface PresentationBeat<View> {
   id: string;
   durationMs: number;

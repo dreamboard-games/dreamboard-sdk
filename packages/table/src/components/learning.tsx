@@ -1,3 +1,4 @@
+import { StageBanner } from "./presentation";
 import type { ReactNode } from "react";
 import type {
   TutorialDefinition,
@@ -97,14 +98,19 @@ export function TutorialOverlay({
       {spotlight && (
         <style>{`[data-spotlight="${CSS.escape(spotlight)}"] { outline: 3px solid var(--ring); outline-offset: -3px; }`}</style>
       )}
-      <div role="status" aria-live="polite" aria-atomic="true">
-        <strong>{progress.complete ? labels.complete : lesson.title}</strong>
-        {!progress.complete && (
-          <span className="db-tutorial-position">
-            {progress.stepIndex + 1} / {lesson.steps.length}
-          </span>
+      <div className="db-tutorial-copy">
+        {!progress.complete && step?.kind === "explain" && step.banner && (
+          <StageBanner {...step.banner} />
         )}
-        {!progress.complete && <p>{progress.hint ?? step?.message}</p>}
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <strong>{progress.complete ? labels.complete : lesson.title}</strong>
+          {!progress.complete && (
+            <span className="db-tutorial-position">
+              {progress.stepIndex + 1} / {lesson.steps.length}
+            </span>
+          )}
+          {!progress.complete && <p>{progress.hint ?? step?.message}</p>}
+        </div>
       </div>
       <div className="db-tutorial-actions">
         {progress.complete ? (

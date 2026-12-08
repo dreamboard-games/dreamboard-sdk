@@ -1,21 +1,23 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { CommandSource } from "@dreamboard-games/sdk";
+import { defineTutorial, type CommandSource } from "@dreamboard-games/sdk";
 import { localSource } from "@dreamboard-games/sdk/testing";
 import {
   ActionDock,
+  TutorialOverlay,
   TableStage,
   OpponentStrip,
   Card,
 } from "@dreamboard-games/table";
 import { GameProvider, useGame, CardControl, Hand } from "./table";
 import { createHandGame, handGame } from "./hand-game";
-function Stage({ fanned }: { fanned?: boolean }) {
+function Stage({ fanned, overlay }: { fanned?: boolean; overlay?: ReactNode }) {
   const game = useGame();
   if (!game.me) return null;
   const hand = game.zones.get("hand", game.me.id);
   return (
     <TableStage
+      overlay={overlay}
       top={
         <OpponentStrip
           seats={game.players
@@ -74,10 +76,14 @@ const committedGame = createHandGame(9, 1, false, true);
 function StageStory({
   fanned,
   committed,
+  tutorial,
 }: {
   fanned?: boolean;
   committed?: boolean;
+  tutorial?: boolean;
 }) {
+  const [showCoach, setShowCoach] = useState(true);
+  const [complete, setComplete] = useState(false);
   const [source, setSource] = useState<CommandSource>();
   useEffect(() => {
     let disposed = false;
@@ -91,7 +97,21 @@ function StageStory({
   }, [committed]);
   return source ? (
     <GameProvider source={source}>
-      <Stage fanned={fanned} />
+      <Stage
+        fanned={fanned}
+        overlay={
+          tutorial &&
+          showCoach && (
+            <TutorialOverlay
+              lesson={lesson}
+              progress={{ stepIndex: 0, complete }}
+              onNext={() => setComplete(true)}
+              onReplay={() => setComplete(false)}
+              onExit={() => setShowCoach(false)}
+            />
+          )
+        }
+      />
     </GameProvider>
   ) : (
     <p>Dealing…</p>
@@ -108,4 +128,19 @@ export const Fanned: StoryObj<typeof StageStory> = { args: { fanned: true } };
 
 export const CommittedChoice: StoryObj<typeof StageStory> = {
   args: { committed: true },
+};
+
+const lesson = defineTutorial({
+  title: "Learn the table",
+  setup: { players: 2, learnerSeat: 1, seed: 3 },
+  steps: [
+    {
+      kind: "explain",
+      message: "Play a card from your hand.",
+      banner: { title: "Round one", subtitle: "You lead", tone: "win" },
+    },
+  ],
+});
+export const TutorialBanner: StoryObj<typeof StageStory> = {
+  args: { tutorial: true },
 };

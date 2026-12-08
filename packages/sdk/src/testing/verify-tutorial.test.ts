@@ -33,6 +33,48 @@ it("plays setup, accepted prompts and scripted moves through the real reducer", 
   ).rejects.toThrow(/step 1: seat 2 could not submit add/);
 });
 
+it("accepts existing prompts and both wrong-action policies", async () => {
+  const prompt = lesson.steps[1];
+  for (const policy of [{}, { onWrong: "block" }, { onWrong: "rewind" }]) {
+    const step = { ...prompt, ...policy };
+    const parsed = defineTutorial({ ...lesson, steps: [step] });
+    expect(parsed.steps).toEqual([step]);
+    await verifyTutorial(providerGame(), parsed);
+  }
+});
+
+it("validates an optional lesson duration and an explain-step presentation banner", () => {
+  const banner = {
+    title: "Round one",
+    subtitle: "You lead",
+    tone: "win",
+    seatId: "p1",
+  };
+  const explain = { ...lesson.steps[0], banner };
+  const input = { ...lesson, estimatedSeconds: 30, steps: [explain] };
+  expect(defineTutorial(input)).toEqual(input);
+  for (const estimatedSeconds of [-1, 0, 0.5, "30"]) {
+    expect(() => defineTutorial({ ...input, estimatedSeconds })).toThrow();
+  }
+  for (const step of [
+    { ...explain, banner: { ...banner, tone: "other" } },
+    { ...explain, banner: { ...banner, title: " " } },
+    { ...lesson.steps[1], banner },
+  ]) {
+    expect(() => defineTutorial({ ...lesson, steps: [step] })).toThrow();
+  }
+});
+
+it("rejects unknown policies and policies outside a learner prompt", () => {
+  for (const step of [
+    { ...lesson.steps[1], onWrong: "skip" },
+    { ...lesson.steps[0], onWrong: "rewind" },
+    { ...lesson.steps[2], onWrong: "block" },
+  ]) {
+    expect(() => defineTutorial({ ...lesson, steps: [step] })).toThrow();
+  }
+});
+
 it("rejects unreachable seats and a prompt addressed to an opponent", () => {
   expect(() =>
     defineTutorial({ ...lesson, setup: { ...lesson.setup, learnerSeat: 3 } }),
