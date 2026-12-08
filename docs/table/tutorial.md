@@ -7,9 +7,14 @@ Place a guided lesson in `ui/tutorial.json`. The host runs setup and scripted ac
 ```json
 {
   "title": "Your first turn",
+  "estimatedSeconds": 45,
   "setup": { "players": 2, "learnerSeat": 1, "seed": 7 },
   "steps": [
-    { "kind": "explain", "message": "Score by adding tokens." },
+    {
+      "kind": "explain",
+      "message": "Score by adding tokens.",
+      "banner": { "title": "Round one", "tone": "accent" }
+    },
     {
       "kind": "prompt",
       "message": "Add two tokens.",
@@ -25,6 +30,8 @@ Place a guided lesson in `ui/tutorial.json`. The host runs setup and scripted ac
   ]
 }
 ```
+
+Set `estimatedSeconds` to a positive whole number for the length of the lesson. An explain step can add a `banner` with the same title, optional subtitle, tone, and seat ID as a presentation beat. The coach shows it alongside the narration.
 
 On a prompt, `onWrong` defaults to `"block"`. A different legal move shows `wrongHint` and leaves the game at the prompt. Choose `"rewind"` to let the learner see that move play out briefly. The host then restores the game to the start of the prompt and shows the hint so the learner can try again.
 

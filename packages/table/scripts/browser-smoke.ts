@@ -105,6 +105,26 @@ try {
       await page.goto(`${base}/iframe.html?id=${story.id}&viewMode=story`);
       await expect(page.locator("#storybook-root > *").first()).toBeVisible();
       await expect(page.locator(".sb-errordisplay")).not.toBeVisible();
+      if (story.id === "table-tablestage--tutorial-banner") {
+        const coach = page.getByRole("region", { name: "Learn the table" });
+        const banner = coach.locator(".db-stage-banner");
+        await expect(banner).toHaveText("Round oneYou lead");
+        await expect(banner).toHaveAttribute("data-tone", "win");
+        await expect(banner).toBeInViewport({ ratio: 1 });
+        await expect(
+          coach.getByText("Play a card from your hand."),
+        ).toBeInViewport({ ratio: 1 });
+        await page.locator(".db-stage-hand [data-value]").first().click();
+        await expect(
+          page.getByRole("button", { name: "Inspect card" }),
+        ).toBeVisible();
+        await coach.getByRole("button", { name: "Continue" }).click();
+        await expect(banner).toHaveCount(0);
+        await coach.getByRole("button", { name: "Replay" }).click();
+        await expect(banner).toBeVisible();
+        await coach.getByRole("button", { name: "Skip tutorial" }).click();
+        await expect(coach).toHaveCount(0);
+      }
       if (story.id === "table-tablestage--committed-choice") {
         const card = page.locator(".db-stage-hand [data-value]").first();
         const id = await card.getAttribute("data-value");

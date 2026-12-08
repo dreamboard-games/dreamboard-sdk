@@ -59,8 +59,28 @@
   background: var(--card);
   color: var(--card-foreground);
 }
-.db-tutorial-coach [role="status"] {
+.db-tutorial-copy {
   flex: 1 1 13rem;
+  min-width: 0;
+}
+.db-tutorial-copy:has(.db-stage-banner) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+.db-tutorial-copy .db-stage-banner {
+  position: static;
+  width: auto;
+  height: auto;
+  z-index: auto;
+}
+.db-tutorial-copy .db-stage-banner-text {
+  gap: 0;
+  padding: 0.15rem 0.55rem;
+}
+.db-tutorial-copy > [role="status"] {
+  flex: 1 1 8rem;
 }
 .db-tutorial-position {
   margin-inline-start: 0.5rem;

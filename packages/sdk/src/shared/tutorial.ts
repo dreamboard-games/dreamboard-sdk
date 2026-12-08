@@ -3,6 +3,8 @@ import type { InteractionDescriptor } from "./interaction-schema.js";
 import { encodeCanonicalPluginRuntimeJson } from "./protocol/json.js";
 import { RuntimeJsonSchema, type RuntimeJson } from "./runtime-json.js";
 
+import { PresentationBannerSchema } from "./presentation-banner.js";
+
 const seat = z.int().positive();
 const text = z.string().trim().min(1);
 const params = z.record(z.string(), RuntimeJsonSchema);
@@ -29,7 +31,12 @@ const action = z
   );
 const spotlight = text.optional();
 const step = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("explain"), message: text, spotlight }),
+  z.strictObject({
+    kind: z.literal("explain"),
+    message: text,
+    spotlight,
+    banner: PresentationBannerSchema.optional(),
+  }),
   z.strictObject({
     kind: z.literal("prompt"),
     message: text,
@@ -49,6 +56,7 @@ const step = z.discriminatedUnion("kind", [
 export const TutorialDefinitionSchema = z
   .strictObject({
     title: text,
+    estimatedSeconds: z.int().positive().optional(),
     setup: z.strictObject({
       players: seat,
       learnerSeat: seat,
