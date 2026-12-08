@@ -217,7 +217,7 @@ export function ActionDock({
                 key={action.key}
                 onClick={() => {
                   staged.commit(selected, action);
-                  card.game.feedback.play("card.place", "medium");
+                  card.game.feedback.play("card.slide", "medium");
                 }}
               >
                 {action.label}
@@ -228,6 +228,7 @@ export function ActionDock({
           <Button
             variant="outline"
             onClick={() => {
+              card?.game.feedback.play("button.tap", "tick");
               const anchor = dock.current
                 ?.closest(".db-table-stage")
                 ?.querySelector<HTMLElement>(

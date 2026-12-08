@@ -133,7 +133,7 @@
     width: 100%;
     height: auto;
     aspect-ratio: auto var(--card-aspect);
-    filter: drop-shadow(0 2px 3px #00182326);
+    filter: drop-shadow(-1px 2px 4px rgb(0 0 0 / 0.28));
   }
   .db-card[data-suit="hearts"],
   .db-card[data-suit="diamonds"] {

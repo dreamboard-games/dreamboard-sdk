@@ -100,7 +100,26 @@
   background: var(--secondary);
   color: var(--secondary-foreground);
   cursor: pointer;
+  transition: transform var(--duration-quick, 120ms) var(--ease-out, ease-out);
+}
+.db-tutorial-actions button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .db-tutorial-actions button:focus-visible {
   outline: 2px solid var(--ring);
+}
+@keyframes db-spotlight-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--ring),
+      0 0 0 10px color-mix(in srgb, var(--ring) 10%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-spotlight] {
+    animation: none !important;
+  }
+  .db-tutorial-actions button:active:not(:disabled) {
+    transform: none;
+  }
 }
