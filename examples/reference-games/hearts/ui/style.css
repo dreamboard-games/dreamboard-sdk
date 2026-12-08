@@ -310,9 +310,18 @@ aside[aria-label="Local development"] {
   color: #4c5a50;
   background: #d6dfd2;
 }
+.hearts-trick-heading {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+}
+.hearts-trick-heading h2 {
+  margin: 0;
+}
 .hearts-room .db-stage-banner {
-  align-items: start;
-  padding-top: min(25dvh, 11rem);
+  position: static;
+  width: auto;
+  height: auto;
 }
 .hearts-room .db-stage-banner-text {
   background: #182e29;
@@ -347,9 +356,6 @@ aside[aria-label="Local development"] {
     bottom: 0.2rem;
     display: grid;
     z-index: 2;
-  }
-  .hearts-room .db-stage-banner {
-    padding-top: 13dvh;
   }
 }
 

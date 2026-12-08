@@ -167,21 +167,21 @@ export default function App() {
             )}
           </ActionDock>
         }
-        overlay={
-          beat && (
-            <StageBanner
-              title={beat.banner?.title ?? "Completing the trick"}
-              tone={beat.banner?.tone}
-              onSkip={skip}
-            />
-          )
-        }
       >
         <div className="hearts-felt">
           {beat || phase.is("playing") ? (
             <TrickArea
               trick={view.currentTrick}
               winner={beat?.banner?.seatId}
+              result={
+                beat && (
+                  <StageBanner
+                    title={beat.banner?.title ?? "Completing the trick"}
+                    tone={beat.banner?.tone}
+                    onSkip={skip}
+                  />
+                )
+              }
             />
           ) : view.outcome ? (
             <Results

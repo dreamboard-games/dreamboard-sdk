@@ -1,12 +1,15 @@
+import type { ReactNode } from "react";
 import { PlayingCard } from "@dreamboard-games/table";
 import type { PlayingCardView } from "./cards";
 
 export function TrickArea({
   trick,
   winner,
+  result,
 }: {
   trick: readonly PlayingCardView[];
   winner?: string;
+  result: ReactNode;
 }) {
   return (
     <section
@@ -16,7 +19,9 @@ export function TrickArea({
       aria-label="Current trick"
       className="grid justify-center gap-3"
     >
-      <h2 className="text-center">Current trick · {trick.length}/4</h2>
+      <div className="hearts-trick-heading">
+        {result ?? <h2>Current trick · {trick.length}/4</h2>}
+      </div>
       <div className="hearts-slots">
         {[0, 1, 2, 3].map((index) => {
           const card = trick[index];

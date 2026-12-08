@@ -82,11 +82,13 @@ test("a complete hand uses real selected-seat commands, sealed passes and legal 
       );
       await expect(card(command.params.cardId)).toHaveCount(0);
       if ((index + 1) % 4 === 0) {
-        await expect(
-          page.getByRole("heading", { name: "Current trick · 4/4" }),
-        ).toBeVisible();
+        const faces = page.locator('[data-zone="current-trick"] [data-card]');
+        await expect(faces).toHaveCount(4);
         const winner = page.getByRole("button", { name: /wins trick/ });
         await expect(winner).toBeVisible();
+        const banner = await winner.boundingBox();
+        const firstFace = await faces.first().boundingBox();
+        expect(banner!.y + banner!.height).toBeLessThanOrEqual(firstFace!.y);
         // The winner sometimes leads next. Consume the presentation beat
         // before asking that same hand to open another action.
         if (isMobile) await winner.tap();
