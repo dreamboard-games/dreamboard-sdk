@@ -13,6 +13,7 @@ function DevelopmentControls() {
   if (!snapshot) return null;
   return (
     <aside
+      tabIndex={0}
       aria-label="Local development"
       className="grid gap-2 border-b border-slate-300 bg-white p-3"
     >

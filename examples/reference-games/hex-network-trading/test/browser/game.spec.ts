@@ -72,6 +72,12 @@ test("Depot selects receive before give and commits one atomic exchange", async 
   await page.goto("/?scenario=depot&at=depot-ready&as=player-2");
   const supplies = page.getByRole("definition");
   const before = await supplies.allTextContents();
+  await choose(
+    page
+      .getByRole("navigation", { name: "Available actions" })
+      .getByRole("button", { name: /depot/i }),
+    isMobile,
+  );
   const key = '[data-interaction="main.tradeWithSupplyDepot"]';
   await choose(
     page.locator(`${key}[data-input="receiveResource"][data-value="brick"]`),
@@ -83,11 +89,13 @@ test("Depot selects receive before give and commits one atomic exchange", async 
   );
   await expect(supplies).toHaveText(before);
   await choose(page.locator(`${key}[data-action="submit"]`), isMobile);
+  await page.getByRole("button", { name: "Trail log", exact: true }).click();
   await expect(
     page
-      .locator("main")
-      .getByText("player-2 exchanged 3 timber for 1 brick.", { exact: false }),
+      .getByRole("dialog")
+      .getByText(/player-2 exchanged 3 timber for 1 brick/),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(supplies.nth(0)).toHaveText(String(Number(before[0]) - 3));
   await expect(supplies.nth(1)).toHaveText(String(Number(before[1]) + 1));
   await expect(page.locator('[data-reference-phase="main"]')).toBeVisible();
@@ -236,9 +244,12 @@ for (const scenario of [
     await expect(page.locator("[data-stormtrail-hex]")).toHaveCount(7);
     expect(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
+        () =>
+          document.documentElement.scrollWidth <= window.innerWidth &&
+          document.documentElement.scrollHeight <= window.innerHeight,
       ),
     ).toBe(true);
+    await page.getByRole("button", { name: "Trail log", exact: true }).click();
     const trailLog = page.getByRole("list", { name: "Trail log" });
     await trailLog.focus();
     await expect(trailLog).toBeFocused();
@@ -252,6 +263,7 @@ for (const scenario of [
         .poll(() => trailLog.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(0);
     }
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     await page.screenshot({
       path: `/tmp/hex-ui-${scenario.at}-${testInfo.project.name}.png`,
       fullPage: true,
@@ -269,6 +281,12 @@ test("rejected same-resource Depot trade reports an error and preserves its draf
   isMobile,
 }) => {
   await page.goto("/?scenario=depot&at=depot-ready&as=player-2");
+  await choose(
+    page
+      .getByRole("navigation", { name: "Available actions" })
+      .getByRole("button", { name: /depot/i }),
+    isMobile,
+  );
   const key = '[data-interaction="main.tradeWithSupplyDepot"]';
   await choose(
     page.locator(`${key}[data-input="giveResource"][data-value="timber"]`),

@@ -122,19 +122,213 @@
     max-height: 24rem;
     font-size: 0.75rem;
   }
-  .stormtrail-players [data-seat="1"] {
-    --seat-color: #dc2626;
+}
+
+#root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+aside[aria-label="Development tools"] {
+  flex: none;
+  max-height: 18dvh;
+  overflow: auto;
+  padding: 0.25rem 0.5rem;
+}
+.stormtrail-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.55rem clamp(0.6rem, 2.4vw, 2rem);
+  background: #e9e4d2;
+  color: #2e382c;
+  font-family: system-ui, sans-serif;
+}
+.stormtrail-hud {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.stormtrail-hud h1 {
+  margin: 0 auto 0 0;
+  font:
+    650 clamp(1.65rem, 4vw, 2.9rem)/1.08 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+}
+.stormtrail-hud button,
+.stormtrail-commands button {
+  border: 1px solid #9b9b83;
+  background: #f9f6e9;
+  color: #263e2e;
+  border-radius: 0.6rem;
+  padding: 0.35rem 0.65rem;
+}
+.stormtrail-stage .db-opponent-strip {
+  height: auto;
+  flex: none;
+  gap: 0.4rem;
+}
+.stormtrail-stage .db-opponent-strip > div {
+  padding: 0.25rem 0.5rem;
+  background: #faf7ea;
+  border-radius: 0.48rem;
+  border: 1px solid #bcc2a9;
+}
+.stormtrail-stage .db-opponent-strip span {
+  padding-left: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.stormtrail-stage .db-opponent-strip small {
+  font-size: 0.72rem;
+}
+.stormtrail-play-area {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(8rem, 34%);
+  flex: 1;
+  min-height: 0;
+  gap: 0.45rem;
+}
+.stormtrail-chart {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 1rem;
+  border: 1px solid #a1ad94;
+  background-color: #d8e1cd;
+  background-image: radial-gradient(#9eaf97 1px, transparent 1px);
+  background-size: 12px 12px;
+  overflow: hidden;
+}
+.stormtrail-map,
+.stormtrail-map svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.stormtrail-console {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  border-radius: 0.85rem;
+  background: #faf7e9;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #b9bba4;
+}
+.stormtrail-console > h2 {
+  margin: 0;
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+.stormtrail-console .db-resources {
+  gap: 0.25rem;
+}
+.stormtrail-console .db-resources > div {
+  padding: 0.1rem 0.35rem;
+  gap: 0.35rem;
+  background: #e4eadb;
+}
+.stormtrail-command-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.stormtrail-commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin: 0.3rem 0;
+}
+.stormtrail-commands button {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.stormtrail-commands [aria-pressed="true"] {
+  color: #fff;
+  background: #315240;
+}
+.stormtrail-log {
+  max-height: 50dvh;
+  overflow: auto;
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.65rem;
+}
+.stormtrail-form {
+  gap: 0.35rem;
+  padding: 0.55rem;
+}
+@media (min-aspect-ratio: 1.35) {
+  .stormtrail-play-area {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(15rem, 30%, 27rem);
   }
-  .stormtrail-players [data-seat="2"] {
-    --seat-color: #2563eb;
+  .stormtrail-console {
+    padding: 0.65rem;
   }
-  .stormtrail-players [data-seat="3"] {
-    --seat-color: #ca8a04;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-camp-owner] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: camp-placed 0.28s ease-out;
   }
-  /* Strong crew colours ring a pale avatar, so its initial stays readable. */
-  .stormtrail-players .db-seat-avatar {
-    background: #fffaf0;
-    color: #292524;
-    box-shadow: inset 0 0 0 3px var(--seat-color);
+  [data-trail-owner] {
+    animation: trail-placed 0.3s ease-out;
   }
+  @keyframes camp-placed {
+    from {
+      transform: translateY(-9px) scale(0.84);
+      opacity: 0.4;
+    }
+  }
+  @keyframes trail-placed {
+    from {
+      stroke-width: 3;
+      opacity: 0.45;
+    }
+  }
+}
+
+/* Keep local scenario tools compact, leaving the same play surface available when switching seats. */
+aside[aria-label="Development tools"] {
+  height: auto;
+  max-height: 4.5rem;
+  overflow: auto;
+}
+aside[aria-label="Development tools"] .db-scenario-controls {
+  padding: 0.1rem 0.4rem;
+}
+aside[aria-label="Development tools"] summary {
+  margin: 0;
+  font-size: 0.72rem;
+}
+aside[aria-label="Development tools"] .db-scenario-toolbar {
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+}
+aside[aria-label="Development tools"] .db-scenario-toolbar > div {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+}
+aside[aria-label="Development tools"] .db-scenario-toolbar select,
+aside[aria-label="Development tools"] .db-scenario-toolbar button {
+  min-height: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.72rem;
+}
+
+.stormtrail-map-prompt {
+  margin: 0.55rem 0;
+  border-left: 3px solid #986c30;
+  padding: 0.25rem 0.6rem;
+}
+.stormtrail-stage .db-opponent-strip small b {
+  font-weight: 500;
 }

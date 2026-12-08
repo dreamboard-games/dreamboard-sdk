@@ -1,5 +1,10 @@
 import { useGame, type GameView, BoardTargets } from "./game";
-import { Resources, Seat, Standings } from "@dreamboard-games/table";
+import {
+  Resources,
+  OpponentStrip,
+  TableSheet,
+  Standings,
+} from "@dreamboard-games/table";
 import { StormtrailInteractionRoutes } from "./interaction-routes";
 import "./style.css";
 
@@ -35,10 +40,7 @@ export function StormtrailBoard({ view }: { view: GameView }) {
   const trails = new Map(Object.entries(view.trailsByEdgeId));
   const camps = new Map(Object.entries(view.campsByIntersectionId));
   return (
-    <div
-      className="h-[32rem] min-h-[26rem] overflow-hidden rounded-3xl border-2 border-stone-800 bg-[#eef2e4] shadow-[0_14px_35px_-18px_rgba(28,25,23,.75)]"
-      data-stormtrail-board="frontier"
-    >
+    <div className="stormtrail-map" data-stormtrail-board="frontier">
       <BoardTargets
         boardId="frontier"
         hexSize={74}
@@ -125,7 +127,7 @@ export function StormtrailBoard({ view }: { view: GameView }) {
         renderVertex={(vertex) => {
           const owner = camps.get(vertex.id);
           return owner ? (
-            <g data-camp-owner={owner}>
+            <g key={owner} data-camp-owner={owner}>
               <circle
                 cx={vertex.center.x}
                 cy={vertex.center.y}
@@ -187,24 +189,26 @@ function Supplies({ view }: { view: GameView }) {
 function Roster({ view }: { view: GameView }) {
   const players = useGame((game) => game.players.getAll());
   return (
-    <div
-      role="group"
-      aria-label="Expedition crews"
-      className="stormtrail-players grid gap-3"
-    >
-      {players.map((player, index) => (
-        <Seat
-          key={player.id}
-          playerId={player.id}
-          name={PLAYER_STYLE[player.id].label}
-          seat={index === 0 ? 1 : index === 1 ? 2 : 3}
-          you={view.playerId === player.id}
-          active={view.activePlayerId === player.id}
-          cards={view.supplyCountByPlayerId[player.id]}
-          lastAction={`${4 - view.remainingCampsByPlayerId[player.id]}/4 camps · ${10 - view.remainingTrailsByPlayerId[player.id]}/10 trails`}
-        />
-      ))}
-    </div>
+    <OpponentStrip
+      seats={players.map((player) => ({
+        id: player.id,
+        label: PLAYER_STYLE[player.id].label,
+        detail: (
+          <>
+            <span className="sr-only">
+              {4 - view.remainingCampsByPlayerId[player.id]} of four camps,{" "}
+              {view.supplyCountByPlayerId[player.id]} goods
+            </span>
+            <b aria-hidden="true">
+              {4 - view.remainingCampsByPlayerId[player.id]}/4 ⛺ ·{" "}
+              {view.supplyCountByPlayerId[player.id]} goods
+            </b>
+          </>
+        ),
+        color: PLAYER_STYLE[player.id].color,
+        active: player.id === view.activePlayerId,
+      }))}
+    />
   );
 }
 
@@ -233,109 +237,91 @@ function StormtrailGame() {
   const latestHistory = view.history.slice(-8).reverse();
   return (
     <main
-      className="min-h-screen bg-[#e8e2d3] p-4 text-stone-900 sm:p-6"
+      className="stormtrail-stage"
       data-reference-game="hex-network-trading"
     >
-      <div className="mx-auto grid max-w-7xl gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="grid content-start gap-4">
-          <header className="rounded-3xl border-2 border-stone-800 bg-[#fffaf0] p-5 shadow-[5px_5px_0_#292524]">
-            <p className="text-xs font-black uppercase tracking-[.22em] text-amber-800">
-              Compact frontier strategy
-            </p>
-            <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h1 className="text-4xl font-black tracking-tight">
-                  Stormtrail
-                </h1>
-                <p
-                  className="mt-1 text-sm text-stone-600"
-                  data-reference-phase={view.currentPhase}
-                >
-                  {PhaseSummary({ view })}
-                </p>
-              </div>
-              <div className="rounded-xl bg-stone-900 px-4 py-2 text-right text-stone-50">
-                <span className="block text-xs uppercase tracking-wide">
-                  Turn {view.turnNumber}
-                </span>
-                <strong className="block text-white">
-                  {view.lastRoll
-                    ? `${view.lastRoll.dice[0]} + ${view.lastRoll.dice[1]} = ${view.lastRoll.total}`
-                    : "Awaiting roll"}
-                </strong>
-              </div>
-            </div>
-          </header>
+      <header className="stormtrail-hud">
+        <h1>Stormtrail</h1>
+        <span>
+          Turn {view.turnNumber}
+          {view.lastRoll && ` · ⚄ ${view.lastRoll.total}`}
+        </span>
+        <TableSheet
+          title="Trail log"
+          trigger={<button type="button">Trail log</button>}
+        >
+          <ol className="stormtrail-log" tabIndex={0} aria-label="Trail log">
+            {latestHistory.length ? (
+              latestHistory.map((entry, index) => (
+                <li key={index}>
+                  <strong>Turn {entry.turn}</strong> · {entry.summary}
+                </li>
+              ))
+            ) : (
+              <li>Setup is beginning.</li>
+            )}
+          </ol>
+        </TableSheet>
+      </header>
+      <Roster view={view} />
+      <div className="stormtrail-play-area">
+        <div className="stormtrail-chart">
           <StormtrailBoard view={view} />
-          {view.outcome && (
-            <Standings
-              caption="Expedition outcome"
-              scoreLabel="Result"
-              standings={view.outcome.standings.map((row) => ({
-                id: row.playerId,
-                rank: row.rank,
-                name: PLAYER_STYLE[row.playerId].label,
-                score: row.rank === 1 ? "Winner" : "Complete",
-              }))}
-            />
-          )}
         </div>
-
-        <aside className="grid content-start gap-4">
-          <section className="rounded-2xl border border-stone-300 bg-white p-3 shadow-sm">
-            <h2 className="text-lg font-black">Available actions</h2>
-            <div className="mt-2">
-              <StormtrailInteractionRoutes />
-            </div>
-          </section>
-          <section className="rounded-2xl border border-stone-300 bg-white p-4 shadow-sm">
-            <h2 className="text-lg font-black">Crews</h2>
-            <div className="mt-3">
-              <Roster view={view} />
-            </div>
-          </section>
-          <section className="rounded-2xl border border-stone-300 bg-white p-4 shadow-sm">
-            <h2 className="text-lg font-black">Your supplies</h2>
-            <p className="mb-3 text-xs text-stone-500">
-              Only you can see this breakdown.
-            </p>
-            <Supplies view={view} />
-          </section>
-          {view.currentTrade ? (
-            <section className="rounded-2xl border-2 border-sky-700 bg-sky-50 p-4">
-              <h2 className="font-black">Pending offer</h2>
-              <p className="mt-1 text-sm">
-                {PLAYER_STYLE[view.currentTrade.offerorPlayerId].label} offers{" "}
-                {JSON.stringify(view.currentTrade.give)} for{" "}
-                {JSON.stringify(view.currentTrade.want)} from{" "}
-                {PLAYER_STYLE[view.currentTrade.targetPlayerId].label}.
-              </p>
-            </section>
-          ) : null}
-          <section className="rounded-2xl border border-stone-300 bg-white p-4 shadow-sm">
-            <h2 className="text-lg font-black">Trail log</h2>
-            <ol
-              className="mt-2 max-h-72 space-y-2 overflow-auto text-sm"
-              tabIndex={0}
-              aria-label="Trail log"
-              aria-live="polite"
-            >
-              {latestHistory.length === 0 ? (
-                <li className="text-stone-500">Setup is beginning.</li>
-              ) : (
-                latestHistory.map((entry, index) => (
-                  <li
-                    key={`${entry.turn}-${entry.kind}-${index}`}
-                    className="border-l-2 border-amber-700 pl-2"
-                  >
-                    <span className="font-bold">Turn {entry.turn}</span> ·{" "}
-                    {entry.summary}
-                  </li>
-                ))
-              )}
-            </ol>
-          </section>
-        </aside>
+        <section
+          className="stormtrail-console"
+          aria-label="Expedition commands"
+        >
+          <h2 data-reference-phase={view.currentPhase}>
+            {PhaseSummary({ view })}
+          </h2>
+          <Supplies view={view} />
+          <div
+            className="stormtrail-command-body"
+            tabIndex={0}
+            role="region"
+            aria-label={view.outcome ? "Final standings" : "Action controls"}
+          >
+            {view.outcome ? (
+              <Standings
+                caption="Expedition outcome"
+                scoreLabel="Result"
+                standings={view.outcome.standings.map((row) => ({
+                  id: row.playerId,
+                  rank: row.rank,
+                  name: PLAYER_STYLE[row.playerId].label,
+                  score: row.rank === 1 ? "Winner" : "Complete",
+                }))}
+              />
+            ) : (
+              <>
+                {view.currentTrade && (
+                  <section>
+                    <h2>Pending offer</h2>
+                    <p>
+                      {PLAYER_STYLE[view.currentTrade.offerorPlayerId].label}{" "}
+                      offers{" "}
+                      {Object.entries(view.currentTrade.give)
+                        .filter(([, count]) => count)
+                        .map(([kind, count]) => `${count} ${kind}`)
+                        .join(", ")}{" "}
+                      for{" "}
+                      {Object.entries(view.currentTrade.want)
+                        .filter(([, count]) => count)
+                        .map(([kind, count]) => `${count} ${kind}`)
+                        .join(", ")}{" "}
+                      from{" "}
+                      {PLAYER_STYLE[view.currentTrade.targetPlayerId].label}.
+                    </p>
+                  </section>
+                )}
+                <StormtrailInteractionRoutes
+                  key={`${view.currentPhase}:${view.playerId}`}
+                />
+              </>
+            )}
+          </div>
+        </section>
       </div>
     </main>
   );

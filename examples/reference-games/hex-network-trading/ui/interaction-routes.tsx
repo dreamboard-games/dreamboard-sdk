@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { useGame, InteractionForm } from "./game";
 
 export function Form(props: ComponentProps<typeof InteractionForm>) {
@@ -35,28 +35,46 @@ export function Form(props: ComponentProps<typeof InteractionForm>) {
 
 export function StormtrailInteractionRoutes() {
   const game = useGame();
+  const routes = game.interactions.list();
+  const [choice, setChoice] = useState<string>();
+  const active = routes.find((route) => route.key === choice) ?? routes[0];
   return (
-    <div className="grid gap-3" data-stormtrail-actions="">
+    <div data-stormtrail-actions="">
       {game.connection !== "ready" && (
         <p role="status">
           Connection: {game.connection}. Actions resume after reconnection.
         </p>
       )}
-      {game.interactions.list().length === 0 && (
+      {!active ? (
         <p>Waiting for the other crews.</p>
+      ) : (
+        <>
+          {routes.length > 1 && (
+            <nav aria-label="Available actions" className="stormtrail-commands">
+              {routes.map((route) => (
+                <button
+                  type="button"
+                  key={route.key}
+                  aria-pressed={route.key === active.key}
+                  onClick={() => setChoice(route.key)}
+                >
+                  {route.label}
+                </button>
+              ))}
+            </nav>
+          )}
+          {active.key === "setupCamp.placeStartingCamp" ||
+          active.key === "setupTrail.placeStartingTrail" ? (
+            <p className="stormtrail-map-prompt">
+              {active.key === "setupCamp.placeStartingCamp"
+                ? "Tap a highlighted intersection to establish your camp."
+                : "Tap an adjoining route to lay your first trail."}
+            </p>
+          ) : (
+            <Form interaction={active.key} />
+          )}
+        </>
       )}
-      <Form interaction="setupCamp.placeStartingCamp" />
-      <Form interaction="setupTrail.placeStartingTrail" />
-      <Form interaction="roll.rollDice" />
-      <Form interaction="discardBarrier.discardSupplies" />
-      <Form interaction="moveBandits.moveBandits" />
-      <Form interaction="main.buildTrail" />
-      <Form interaction="main.buildCamp" />
-      <Form interaction="main.tradeWithSupplyDepot" />
-      <Form interaction="main.offerTrade" />
-      <Form interaction="main.endTurn" />
-      <Form interaction="pendingTrade.acceptTrade" />
-      <Form interaction="pendingTrade.rejectTrade" />
     </div>
   );
 }

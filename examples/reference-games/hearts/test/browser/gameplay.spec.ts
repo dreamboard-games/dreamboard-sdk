@@ -36,6 +36,13 @@ test("a complete hand uses real selected-seat commands, sealed passes and legal 
   await expect(
     page.getByRole("heading", { name: "Hearts", exact: true }),
   ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollHeight <= innerHeight &&
+        document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   const driver = gameDriver(page);
   const card = driver.card;
   const seal = driver.submit("passing.submit");
@@ -69,7 +76,10 @@ test("a complete hand uses real selected-seat commands, sealed passes and legal 
           page.locator('button[data-action="select"][data-disabled="false"]'),
         ).toHaveCount(1);
       await activate(card(command.params.cardId), isMobile);
-      await activate(driver.cardAction("playing.playCard"), isMobile);
+      await activate(
+        page.getByRole("button", { name: "Play card", exact: true }),
+        isMobile,
+      );
       await expect(card(command.params.cardId)).toHaveCount(0);
       if ((index + 1) % 4 === 0) {
         await expect(
