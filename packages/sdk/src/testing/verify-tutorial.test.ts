@@ -68,6 +68,7 @@ it("binds targets to the current seat projection for scripted and learner moves"
   function interactions(prefix: string) {
     return [
       {
+        kind: "action",
         phaseName: "play",
         interactionKey: "play.pick",
         interactionId: "pick",
