@@ -44,6 +44,7 @@ export function usePresentation<View>(
     perspective,
     source,
     beats: [] as readonly PresentationBeat<View>[],
+    continues: false,
   }));
   if (
     transition.version !== version ||
@@ -59,17 +60,26 @@ export function usePresentation<View>(
       consecutive && transition.view !== null && view !== null
         ? planBeats(transition.view, view, game.snapshot?.frame.events ?? [])
         : [];
-    setTransition({ view, version, perspective, source, beats });
+    setTransition({
+      view,
+      version,
+      perspective,
+      source,
+      beats,
+      // A quick follow-up frame without moments of its own lets the running moment finish.
+      continues: consecutive && !beats.some((item) => item.durationMs > 0),
+    });
   }
   const applied = useRef<typeof transition | null>(null);
   useLayoutEffect(() => {
     applied.current = transition;
-    queue.present(transition.beats, Boolean(reduced));
-    return () => queue.dispose();
+    if (reduced || !transition.continues)
+      queue.present(transition.beats, Boolean(reduced));
   }, [transition, queue, reduced]);
+  useEffect(() => () => queue.dispose(), [queue]);
   const current = reduced
     ? null
-    : applied.current === transition
+    : applied.current === transition || transition.continues
       ? beat
       : (transition.beats.find((item) => item.durationMs > 0) ?? null);
   useEffect(() => {
@@ -79,7 +89,8 @@ export function usePresentation<View>(
     ? transition.beats.find((item) => item.banner)?.banner
     : undefined;
   return {
-    view: current?.view ?? view,
+    // A moment carried over from an earlier frame keeps its banner, not its board.
+    view: current && transition.beats.includes(current) ? current.view : view,
     beat: current,
     announcement,
     skip: queue.skip,
