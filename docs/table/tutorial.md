@@ -14,7 +14,11 @@ Place a guided lesson in `ui/tutorial.json`. The host runs setup and scripted ac
       "kind": "prompt",
       "message": "Add two tokens.",
       "spotlight": "add-tokens",
-      "action": { "seat": 1, "interactionId": "add", "params": { "amount": 2 } },
+      "action": {
+        "seat": 1,
+        "interactionId": "add",
+        "params": { "amount": 2 }
+      },
       "wrongHint": "Choose two for this example."
     }
   ]
