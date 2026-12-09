@@ -45,7 +45,7 @@ async function packReferenceDependencies(
 ): Promise<PackageTarballs> {
   await run(
     "pnpm",
-    ["--filter", "@dreamboard-games/table...", "run", "build"],
+    ["--filter", "@dreamboard-games/table...", "--filter", "@dreamboard-games/compiler...", "run", "build"],
     { cwd: root },
   );
   return (await packPackages(destination)).tarballs;

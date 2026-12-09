@@ -56,7 +56,7 @@ test("classifies unpublished, publishable, and published registry states", () =>
   );
 });
 
-test("verifies both release archives and rejects unexpected, modified and mismatched entries", async () => {
+test("verifies all release archives and rejects unexpected, modified and mismatched entries", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "package-set-test-"));
   try {
     const bytes = Buffer.from("candidate bytes");
@@ -66,16 +66,18 @@ test("verifies both release archives and rejects unexpected, modified and mismat
       name: "@dreamboard-games/table" as const,
       file: "table.tgz",
     };
+    const compiler = { ...sdk, name: "@dreamboard-games/compiler" as const, file:"compiler.tgz" };
     const candidate: ReleaseCandidate = {
       schemaVersion: 2,
       release: deriveReleaseMetadata(sdk.version),
-      packages: [sdk, table],
+      packages: [sdk, table, compiler],
     };
     const candidatePath = path.join(directory, "candidate.json");
     await writeFile(candidatePath, JSON.stringify(candidate));
     await writeFile(path.join(directory, sdk.file), bytes);
     await assert.rejects(readCandidate(candidatePath), /exactly/);
     await writeFile(path.join(directory, table.file), bytes);
+    await writeFile(path.join(directory, compiler.file), bytes);
     assert.deepEqual(await readCandidate(candidatePath), candidate);
     await writeFile(path.join(directory, table.file), "changed");
     await assert.rejects(readCandidate(candidatePath), /integrity mismatch/);

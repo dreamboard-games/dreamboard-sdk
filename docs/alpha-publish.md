@@ -1,7 +1,7 @@
 # Publishing checklist
 
 The `Release` GitHub Actions workflow is the supported publisher for
-`@dreamboard-games/sdk` and `@dreamboard-games/table`. Both packages share a version. The workflow publishes each verified archive with npm Trusted Publishing.
+`@dreamboard-games/sdk`, `@dreamboard-games/table` and `@dreamboard-games/compiler`. The packages share a version. The workflow publishes each verified archive with npm Trusted Publishing.
 
 ## Prepare the version
 
@@ -22,7 +22,7 @@ pnpm ui test
 git status --short
 ```
 
-`pnpm release:verify` packs both packages, checks their public exports and verifies the reference games against those same archives. The candidate directory holds both tarballs and `build/release/candidate/candidate.json`. Its ordered `packages` entries record each name, version, file and SHA-512 integrity. Run `pnpm ui test` for browser coverage.
+`pnpm release:verify` packs all three packages, checks their public exports and verifies the reference games against those same archives. The candidate directory holds the three tarballs and `build/release/candidate/candidate.json`. Its ordered `packages` entries record each name, version, file and SHA-512 integrity. Run `pnpm ui test` for browser coverage.
 
 ## Publish
 
@@ -32,7 +32,7 @@ state:
 ```sh
 git rev-parse HEAD
 SDK_VERSION="$(node -p "require('./packages/sdk/package.json').version")"
-for package in sdk table; do
+for package in sdk table compiler; do
   npm view "@dreamboard-games/$package@$SDK_VERSION" version --registry=https://registry.npmjs.org/ || true
 done
 ```
@@ -56,7 +56,7 @@ After publication:
 
 ```sh
 SDK_VERSION="$(node -p "require('./packages/sdk/package.json').version")"
-for package in sdk table; do
+for package in sdk table compiler; do
   npm view "@dreamboard-games/$package@$SDK_VERSION" version dist.integrity
   npm view "@dreamboard-games/$package" dist-tags --json
 done
@@ -71,11 +71,11 @@ version.
 
 ## Trusted Publishing setup
 
-Configure both packages for the repository's `release.yml` workflow and
+Configure all three packages for the repository's `release.yml` workflow and
 `release` environment:
 
 ```sh
-for package in sdk table; do
+for package in sdk table compiler; do
   npm trust github "@dreamboard-games/$package" \
   --repo dreamboard-games/dreamboard-sdk \
   --file release.yml \
