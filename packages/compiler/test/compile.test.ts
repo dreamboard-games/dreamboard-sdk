@@ -302,3 +302,27 @@ test("rejects excessive subprocess output with the output-limit diagnostic", asy
     }),
   ).rejects.toThrow(/1048576 byte output limit/);
 });
+
+test("attributes exceeded evaluation budgets to the authored entrypoint", async () => {
+  const { ModuleEvaluationLimitError } = await import("../src/index.js");
+  const evaluator = {
+    async evaluate() {
+      throw new ModuleEvaluationLimitError("Evaluation took too long");
+    },
+  };
+  await expect(
+    validateReducerBundle(Buffer.from("export default {}"), evaluator),
+  ).rejects.toMatchObject({
+    code: "invalid_reducer_bundle",
+    details: { path: "app/index.ts" },
+  });
+  await expect(
+    materializeAuthoredManifestFromSourceFiles(
+      [{ path: "manifest.ts", content: "export default {};" }],
+      evaluator,
+    ),
+  ).rejects.toMatchObject({
+    code: "INVALID_MANIFEST",
+    details: { path: "manifest.ts" },
+  });
+});

@@ -15,6 +15,8 @@ export interface ModuleEvaluator {
   evaluate(input: { artifact: Uint8Array; runner: string }): Promise<unknown>;
 }
 
+export class ModuleEvaluationLimitError extends Error {}
+
 // Includes cold Node startup, SDK loading and scheduling on an author's workstation.
 const localTimeoutMs = 10_000;
 const localOutputLimit = 1_048_576;
@@ -56,13 +58,13 @@ export const nodeSubprocessEvaluator: ModuleEvaluator = {
         "code" in error &&
         error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
       ) {
-        throw new Error(
+        throw new ModuleEvaluationLimitError(
           `Module evaluation exceeded its ${localOutputLimit} byte output limit.`,
           { cause: error },
         );
       }
       if (error instanceof Error && "killed" in error && error.killed)
-        throw new Error(
+        throw new ModuleEvaluationLimitError(
           `Module evaluation exceeded its ${localTimeoutMs} ms time limit.`,
           {
             cause: error,
@@ -102,9 +104,19 @@ async function checkedValue(
   code: string,
   file: string,
 ) {
-  const result = evaluationResult.parse(
-    await evaluator.evaluate({ artifact, runner }),
-  );
+  const value = await evaluator
+    .evaluate({ artifact, runner })
+    .catch((error: unknown) => {
+      if (error instanceof ModuleEvaluationLimitError)
+        throw new SourceValidationError(
+          code,
+          error.message,
+          { path: file },
+          error,
+        );
+      throw error;
+    });
+  const result = evaluationResult.parse(value);
   if (result.kind === "invalid")
     throw new SourceValidationError(code, result.message, { path: file });
   return result.value;
