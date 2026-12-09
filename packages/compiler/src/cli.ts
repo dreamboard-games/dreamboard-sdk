@@ -15,6 +15,7 @@ import {
   type CompilerDiagnostic,
 } from "./index.js";
 
+const maxWorkingTreeBytes = 128 * 1024 * 1024;
 const usage = "Usage: dreamboard-compile check [--json]";
 const version = z.object({ version: z.string() });
 const compilerVersion = version.parse(
@@ -41,6 +42,7 @@ async function workingTree(root: string) {
     .split("\0")
     .filter(Boolean);
   const entries: { path: string; bytes: Buffer }[] = [];
+  let totalBytes = 0;
   for (const name of new Set(paths)) {
     const file = path.join(root, name);
     const stat = await lstat(file).catch((error: NodeJS.ErrnoException) => {
@@ -64,6 +66,12 @@ async function workingTree(root: string) {
       throw new SourceValidationError(
         "SOURCE_FILE_LIMIT",
         `Game exceeds the ${MAX_SOURCE_FILES} file limit.`,
+      );
+    totalBytes += stat.size;
+    if (totalBytes > maxWorkingTreeBytes)
+      throw new SourceValidationError(
+        "INVALID_SOURCE_ARCHIVE",
+        "The game working tree exceeds the 128 MiB expanded source limit.",
       );
     entries.push({ path: name, bytes: await readFile(file) });
   }
