@@ -1,3 +1,5 @@
+import { useTableMessages } from "../table-locale";
+import { useInteractionPresentation } from "../interaction-presentation";
 import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
 
@@ -8,18 +10,27 @@ import { Seat, type SeatNumber } from "./seat";
 import { useGame, type Game, type GamePlayer } from "../runtime";
 import { hostCollisionPadding } from "./host-insets";
 const CHOICE_DOMAINS: readonly string[] = ["choice", "choiceList"];
-const CHOICE_LEGENDS: Readonly<Record<string, string>> = {
-  source: "From",
-  slot: "Zone",
-  destination: "To",
-  to: "Position",
-  counterId: "Counter",
-  playerId: "Player",
-  playerIds: "Players",
+const CHOICE_LEGENDS: Readonly<
+  Partial<
+    Record<
+      string,
+      "from" | "zone" | "to" | "position" | "counter" | "player" | "players"
+    >
+  >
+> = {
+  source: "from",
+  slot: "zone",
+  destination: "to",
+  to: "position",
+  counterId: "counter",
+  playerId: "player",
+  playerIds: "players",
 };
 
 /** Complete a menu action using the SDK's live choice domains. */
 export function PendingAction() {
+  const text = useTableMessages();
+  const { actionLabel, choiceLabel } = useInteractionPresentation();
   const game = useGame();
   const key = game.state.activeInteraction;
   const action = key ? game.interactions.find(key) : undefined;
@@ -43,28 +54,31 @@ export function PendingAction() {
         <Dialog.Backdrop className="db-table-action-backdrop" />
         <Dialog.Popup className="db-table-action-dialog">
           <Dialog.Title className="db-table-action-title">
-            {action.label}
+            {actionLabel(action)}
           </Dialog.Title>
-          {choices.map((input) => (
-            <fieldset key={input.key} className="db-table-choice-list">
-              <legend>{CHOICE_LEGENDS[input.key] ?? action.label}</legend>
-              {input.getTargetOptions().map((option) => (
-                <Button
-                  key={JSON.stringify(option.value)}
-                  variant="outline"
-                  aria-pressed={option.selected}
-                  {...option.props}
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </fieldset>
-          ))}
+          {choices.map((input) => {
+            const legend = CHOICE_LEGENDS[input.key];
+            return (
+              <fieldset key={input.key} className="db-table-choice-list">
+                <legend>{legend ? text[legend] : actionLabel(action)}</legend>
+                {input.getTargetOptions().map((option) => (
+                  <Button
+                    key={JSON.stringify(option.value)}
+                    variant="outline"
+                    aria-pressed={option.selected}
+                    {...option.props}
+                  >
+                    {choiceLabel(game, action.key, input.key, option)}
+                  </Button>
+                ))}
+              </fieldset>
+            );
+          })}
           <div className="db-table-action-controls">
             <Dialog.Close render={<Button variant="outline" />}>
-              Cancel
+              {text.cancel}
             </Dialog.Close>
-            <Button {...action.getSubmitProps()}>Confirm</Button>
+            <Button {...action.getSubmitProps()}>{text.confirm}</Button>
           </div>
         </Dialog.Popup>
       </Dialog.Portal>
@@ -83,12 +97,13 @@ export function SeatSummary({
   score?: ReactNode;
 }) {
   const game = useGame();
+  const text = useTableMessages();
   const mine = player.id === game.me?.id;
   return (
     <Seat
       playerId={player.id}
       name={player.name}
-      aria-label={`${player.name} seat`}
+      aria-label={text.seatLabel(player.name)}
       seat={((player.index % 6) + 1) as SeatNumber}
       you={mine}
       active={game.turn.activePlayerIds.includes(player.id)}
@@ -148,6 +163,7 @@ export function Controls({
 }: {
   bindings: readonly ShortcutBinding<Game>[];
 }) {
+  const text = useTableMessages();
   // One row per action, however many cards or piles it targets.
   const keyRows = (target: "card" | "zone") =>
     [
@@ -173,7 +189,7 @@ export function Controls({
           <button
             type="button"
             className="db-table-help"
-            aria-label="Controls"
+            aria-label={text.controls}
           />
         }
       >
@@ -189,63 +205,83 @@ export function Controls({
         >
           <Popover.Popup className="db-card-actions db-table-controls">
             <header>
-              <Popover.Title>Controls</Popover.Title>
+              <Popover.Title>{text.controls}</Popover.Title>
               <Popover.Close
                 className="db-table-controls-close"
-                aria-label="Close controls"
+                aria-label={text.closeControls}
               >
                 ✕
               </Popover.Close>
             </header>
             <div className="db-table-controls-keys">
-              <p className="db-table-controls-device">Keyboard and mouse</p>
-              <ControlSection title="Cards" note="hover or focus one">
-                <ControlRow label="Actions">
+              <p className="db-table-controls-device">
+                {text.keyboardAndMouse}
+              </p>
+              <ControlSection title={text.cards} note={text.hoverOrFocus}>
+                <ControlRow label={text.actions}>
                   <kbd className="db-kbd">Enter</kbd>
                 </ControlRow>
                 {keyRows("card")}
-                <ControlRow label="Inspect">
-                  hold <kbd className="db-kbd">{ALT_KEY}</kbd>
+                <ControlRow label={text.inspect}>
+                  {text.holdKey(
+                    <kbd key="hold" className="db-kbd">
+                      {ALT_KEY}
+                    </kbd>,
+                  )}
                 </ControlRow>
               </ControlSection>
               {pileKeys.length ? (
-                <ControlSection title="Piles" note="hover or focus one">
+                <ControlSection title={text.piles} note={text.hoverOrFocus}>
                   {pileKeys}
                 </ControlSection>
               ) : null}
-              <ControlSection title="Moving">
-                <ControlRow label="Move a card">drag it</ControlRow>
-                <ControlRow label="Reorder your hand">drag along it</ControlRow>
-                <ControlRow label="Select cards">drag empty space</ControlRow>
-                <ControlRow label="Add to selection">
-                  <kbd className="db-kbd">Shift</kbd> click
+              <ControlSection title={text.moving}>
+                <ControlRow label={text.moveCard}>{text.dragCard}</ControlRow>
+                <ControlRow label={text.reorderHand}>
+                  {text.dragAlong}
                 </ControlRow>
-                <ControlRow label="Clear selection">
+                <ControlRow label={text.selectCards}>
+                  {text.dragEmptySpace}
+                </ControlRow>
+                <ControlRow label={text.addToSelection}>
+                  {text.shiftClick(
+                    <kbd key="click" className="db-kbd">
+                      Shift
+                    </kbd>,
+                  )}
+                </ControlRow>
+                <ControlRow label={text.clearSelection}>
                   <kbd className="db-kbd">Escape</kbd>
                 </ControlRow>
               </ControlSection>
             </div>
             <div className="db-table-controls-touch">
-              <p className="db-table-controls-device">Touch</p>
-              <ControlSection title="Cards">
-                <ControlRow label="Actions">tap</ControlRow>
-                <ControlRow label="Inspect">press and hold</ControlRow>
-                <ControlRow label="Move">drag</ControlRow>
-              </ControlSection>
-              <ControlSection title="Selecting">
-                <ControlRow label="Select cards">
-                  zone title → Select cards
+              <p className="db-table-controls-device">{text.touch}</p>
+              <ControlSection title={text.cards}>
+                <ControlRow label={text.actions}>{text.tap}</ControlRow>
+                <ControlRow label={text.inspect}>
+                  {text.pressAndHold}
                 </ControlRow>
-                <ControlRow label="Clear selection">Clear selection</ControlRow>
+                <ControlRow label={text.move}>{text.drag}</ControlRow>
               </ControlSection>
-              <ControlSection title="Your hand">
-                <ControlRow label="Browse">slide along it</ControlRow>
-              </ControlSection>
-              <ControlSection title="Piles">
-                <ControlRow label="Draw a card">
-                  tap, or drag to your hand
+              <ControlSection title={text.selecting}>
+                <ControlRow label={text.selectCards}>
+                  {text.selectFromZone}
                 </ControlRow>
-                <ControlRow label="Shuffle">pile title → Shuffle</ControlRow>
+                <ControlRow label={text.clearSelection}>
+                  {text.clearSelection}
+                </ControlRow>
+              </ControlSection>
+              <ControlSection title={text.yourHand}>
+                <ControlRow label={text.browse}>{text.slideAlong}</ControlRow>
+              </ControlSection>
+              <ControlSection title={text.piles}>
+                <ControlRow label={text.drawCard}>
+                  {text.drawGesture}
+                </ControlRow>
+                <ControlRow label={text.shuffle}>
+                  {text.shuffleFromPile}
+                </ControlRow>
               </ControlSection>
             </div>
           </Popover.Popup>

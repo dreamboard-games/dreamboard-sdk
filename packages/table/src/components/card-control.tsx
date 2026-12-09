@@ -1,3 +1,5 @@
+import { useTableMessages } from "../table-locale";
+import { useInteractionPresentation } from "../interaction-presentation";
 import { useStagedCard, type CardTapMode } from "./table-stage";
 import type { TableAction } from "../types";
 import type { TableCard } from "../runtime";
@@ -20,7 +22,7 @@ import {
   CardActions,
   getCardActions,
   getCardActionInput,
-  getCardBlockedReason,
+  getBlockedCardAction,
   ZoneCardActions,
 } from "./card-actions";
 import { TouchCardPreview, useCardBrowsingContext } from "./card-browsing";
@@ -95,6 +97,8 @@ export function CardControl({
   moreActions,
   children,
 }: CardControlProps) {
+  const text = useTableMessages();
+  const { actionLabel } = useInteractionPresentation();
   const staged = useStagedCard();
   const mode = tapMode ?? (staged ? "select" : "menu");
   const feedback = useGame((game) => game.feedback);
@@ -180,8 +184,8 @@ export function CardControl({
       aria-expanded={mode === "menu" ? open : undefined}
       aria-pressed={selected}
       aria-label={
-        (presentation.hidden ? "Face-down card" : getCardLabel?.(card)) ??
-        (card.hidden ? "Face-down card" : String(card.id))
+        (presentation.hidden ? text.faceDownCard : getCardLabel?.(card)) ??
+        (card.hidden ? text.faceDownCard : String(card.id))
       }
       data-card-type={presentation.hidden ? undefined : card.view?.cardType}
       data-card-state={state}
@@ -191,7 +195,7 @@ export function CardControl({
           selection.toggle();
           return;
         }
-        const blocked = getCardBlockedReason(card, bindings);
+        const blocked = getBlockedCardAction(card, bindings);
         const pick = !blocked && actions.length === 1 ? actions[0] : null;
         const input = pick ? getCardActionInput(pick, cardId) : undefined;
         const candidate = {
@@ -203,7 +207,10 @@ export function CardControl({
         if (mode !== "menu" && (blocked || !actions.length)) {
           setShake((v) => v + 1);
           feedback.play("card.invalid", "error");
-          staged?.stage(candidate, blocked ?? undefined);
+          staged?.stage(
+            candidate,
+            blocked ? text.cardActionBlocked(actionLabel(blocked)) : undefined,
+          );
           if (browsing.inSheet) browsing.closeSheet();
           return;
         }

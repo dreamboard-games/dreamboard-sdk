@@ -1,11 +1,11 @@
+import { freePlayPlayer } from "./free-play-messages";
 import { z } from "@dreamboard-games/sdk/reducer";
 import type {
   AnyPhaseBuilder,
   ContractWithPhases,
 } from "@dreamboard-games/sdk/reducer";
 
-export const freePlaySlotId = (zoneId: string, hostId: string) =>
-  JSON.stringify([zoneId, hostId]);
+import { freePlaySlotId } from "./free-play-slot";
 
 const marker = z.object({
   exhausted: z.boolean(),
@@ -74,9 +74,7 @@ export function slotList(
       label:
         definition.scope === "shared"
           ? (definition.name ?? zoneId)
-          : (definition.name ?? zoneId) +
-            " · Player " +
-            (table.playerOrder.indexOf(hostId) + 1),
+          : `${definition.name ?? zoneId} · ${freePlayPlayer.en(table.playerOrder.indexOf(hostId))}`,
     }));
   });
 }

@@ -1,3 +1,4 @@
+import { freePlaySlotId } from "./free-play-slot";
 import {
   compileManifest,
   createTableQueries,
@@ -24,7 +25,6 @@ import {
   freePlayStateSchema,
   initialFreePlayState,
   freePlayView,
-  freePlaySlotId,
 } from "./free-play-state";
 import { applyFreePlaySetup } from "./free-play-setup";
 

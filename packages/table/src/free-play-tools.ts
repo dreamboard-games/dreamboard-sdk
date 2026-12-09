@@ -1,4 +1,9 @@
 import {
+  freePlayActionLabels,
+  freePlayErrors,
+  freePlayPlayer,
+} from "./free-play-messages";
+import {
   many,
   type ContractWithPhases,
   type PhaseAuthoring,
@@ -191,11 +196,7 @@ export function freePlayTools<
   ) =>
     phase.interaction({
       presentation: {
-        label: {
-          exhaust: "Exhaust / ready",
-          addDamage: "+1 damage",
-          removeDamage: "−1 damage",
-        }[kind],
+        label: freePlayActionLabels.en[kind],
       },
       inputs: { cardIds: group(zones) },
       rules: [
@@ -244,13 +245,13 @@ export function freePlayTools<
       choices: ({ state }) =>
         state.table.playerOrder.map((value, index) => ({
           value,
-          label: "Player " + (index + 1),
+          label: freePlayPlayer.en(index),
         })),
       defaultValue: ({ playerId }) => playerId,
     });
     return phase.interaction({
       presentation: {
-        label: kind === "increaseCounter" ? "+1 counter" : "−1 counter",
+        label: freePlayActionLabels.en[kind],
       },
       inputs: { counterId, playerId },
       reduce({ tx, input }) {
@@ -260,15 +261,12 @@ export function freePlayTools<
           playerId !== input.playerId &&
           manifest.literals.ownerResourceIds?.includes(counterId)
         )
-          return tx.reject(
-            "INVALID_PARAMS",
-            "Only the owner can adjust this counter.",
-          );
+          return tx.reject("INVALID_PARAMS", freePlayErrors.counterOwner.en);
         if (
           kind === "decreaseCounter" &&
           Number(tx.state.table.resources[playerId][counterId] ?? 0) < 1
         )
-          return tx.reject("INVALID_PARAMS", "This counter is already zero.");
+          return tx.reject("INVALID_PARAMS", freePlayErrors.counterZero.en);
         const amount = { playerId, amounts: { [counterId]: 1 } };
         if (kind === "increaseCounter") actions.addResources(amount);
         else actions.spendResources(amount);
@@ -283,7 +281,7 @@ export function freePlayTools<
   return {
     playCard({ from, to, where }) {
       return phase.interaction({
-        presentation: { label: "Play card" },
+        presentation: { label: freePlayActionLabels.en.playCard },
         inputs: {
           cardId: phase.inputs.card({
             from: [from],
@@ -321,7 +319,7 @@ export function freePlayTools<
     },
     reorder({ zones }) {
       return phase.interaction({
-        presentation: { label: "Choose position" },
+        presentation: { label: freePlayActionLabels.en.reorder },
         inputs: {
           cardId: phase.inputs.card({
             from: zones,
@@ -348,10 +346,7 @@ export function freePlayTools<
             loc.zoneId !== to.zoneId ||
             loc.hostId !== to.hostId
           )
-            return tx.reject(
-              "INVALID_PARAMS",
-              "Reorder within the same zone and owner.",
-            );
+            return tx.reject("INVALID_PARAMS", freePlayErrors.reorder.en);
           actions.moveComponentToPosition({
             componentId: input.params.cardId,
             at: to,
@@ -365,7 +360,7 @@ export function freePlayTools<
     },
     place({ from, to }) {
       return phase.interaction({
-        presentation: { label: "Place at position" },
+        presentation: { label: freePlayActionLabels.en.place },
         inputs: {
           cardId: phase.inputs.card({ from }),
           to: phase.inputs.position({ zones: to }),
@@ -375,10 +370,7 @@ export function freePlayTools<
           const to: PositionTarget = input.params.to;
           const { cardId } = input.params;
           if (!allowed(tx.state, cardId, to.zoneId))
-            return tx.reject(
-              "INVALID_PARAMS",
-              "This card set is not allowed in that zone.",
-            );
+            return tx.reject("INVALID_PARAMS", freePlayErrors.place.en);
           actions.moveComponentToPosition({ componentId: cardId, at: to });
           track(actions, input.playerId, {
             kind: "move",
@@ -389,7 +381,7 @@ export function freePlayTools<
     },
     shuffle({ zones }) {
       return phase.interaction({
-        presentation: { label: "Shuffle" },
+        presentation: { label: freePlayActionLabels.en.shuffle },
         inputs: { slot: choice(zones, true, 2) },
         reduce({ tx, input }) {
           const actions: PhysicalTx = tx;
@@ -400,7 +392,7 @@ export function freePlayTools<
     },
     move({ zones, piles = [] }) {
       return phase.interaction({
-        presentation: { label: "Move" },
+        presentation: { label: freePlayActionLabels.en.move },
         inputs: { cardIds: group(zones), destination: choice(zones, false) },
         rules: [
           {
@@ -461,7 +453,7 @@ export function freePlayTools<
           0,
         );
       return phase.interaction({
-        presentation: { label: "Deal" },
+        presentation: { label: freePlayActionLabels.en.deal },
         inputs: {
           source: phase.inputs.form.choice<string>({
             choices: sources.map((id) => ({
@@ -508,7 +500,7 @@ export function freePlayTools<
     },
     draw({ zones }: Zones) {
       return phase.interaction({
-        presentation: { label: "Draw" },
+        presentation: { label: freePlayActionLabels.en.draw },
         inputs: {
           source: choice(zones, true, 1),
           destination: choice(zones, false),
@@ -542,7 +534,7 @@ export function freePlayTools<
     },
     flip({ zones }) {
       return phase.interaction({
-        presentation: { label: "Flip" },
+        presentation: { label: freePlayActionLabels.en.flip },
         inputs: { cardIds: group(zones) },
         reduce({ tx, input }) {
           const actions: PhysicalTx = tx;

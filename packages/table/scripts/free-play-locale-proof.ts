@@ -1,0 +1,131 @@
+import { expect, type Page } from "@playwright/test";
+
+export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
+  const ja = locale === "ja";
+  const pile = page.getByRole("button", {
+    name: ja ? "North Stackの操作" : "North Stack actions",
+  });
+  const controls = page.getByRole("button", {
+    name: ja ? "操作方法" : "Controls",
+  });
+  await expect(
+    page.getByRole("region", { name: ja ? "共有テーブル" : "Shared table" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", {
+      name: ja ? "player-1（あなた）" : "player-1 (you)",
+    }),
+  ).toBeVisible();
+  await controls.click();
+  await expect(
+    page.getByRole("heading", { name: ja ? "操作方法" : "Controls" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: ja ? "操作方法を閉じる" : "Close controls" })
+    .click();
+
+  await pile.press("Enter");
+  const draw = page.getByRole("button", {
+    name: ja ? "引く" : "Draw",
+    exact: true,
+  });
+  await expect(draw).toBeEnabled();
+  await page.getByRole("button", { name: ja ? "配る…" : "Deal…" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: ja ? "カードを配る" : "Deal cards",
+  });
+  const amount = dialog.getByRole("spinbutton", {
+    name: ja ? "1人あたりの枚数" : "Cards per player",
+  });
+  await expect(amount).toHaveValue("1");
+  await dialog
+    .getByRole("button", {
+      name: ja ? "1人あたりの枚数を増やす" : "Increase Cards per player",
+    })
+    .click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    ja ? "山札に4枚残ります" : "4 left in the pile",
+  );
+  await dialog
+    .getByRole("button", { name: ja ? "合計4枚を配る" : "Deal 4 cards" })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator("main > [role=status]")).toHaveText(
+    ja
+      ? "player-1さんが全員にカードを配りました。"
+      : "player-1 dealt cards to everyone",
+  );
+
+  const ownHand = page.locator(
+    '[data-zone-id="hand"][data-host-id="player-1"] .db-table-hand',
+  );
+  const cards = ownHand.getByRole("button", { name: "Silver Station" });
+  await expect(cards).toHaveCount(2);
+  await cards.first().press("Enter");
+  const cardMenu = page.getByRole("menu", {
+    name: ja ? "カードの操作" : "Card actions",
+  });
+  await expect(cardMenu.getByRole("menuitem", { name: "Flip" })).toHaveCount(
+    ja ? 1 : 2,
+  );
+  if (ja)
+    await expect(
+      cardMenu.getByRole("menuitem", { name: "裏返す" }),
+    ).toBeVisible();
+  await cardMenu
+    .getByRole("menuitem", { name: ja ? "カードを詳しく見る" : "Inspect card" })
+    .click();
+  const inspection = page.getByRole("dialog", {
+    name: ja ? "カードの詳細" : "Card inspection",
+  });
+  await expect(inspection).toBeVisible();
+  await inspection
+    .getByRole("button", {
+      name: ja ? "カードの詳細を閉じる" : "Close card inspection",
+    })
+    .click();
+  await expect(inspection).toHaveCount(0);
+
+  await cards.first().press("Enter");
+  await cardMenu
+    .getByRole("menuitem", { name: ja ? "移動" : "Move", exact: true })
+    .click();
+  const destination = page.getByRole("dialog", { name: ja ? "移動" : "Move" });
+  await destination.getByRole("button", { name: "Neon Dock" }).click();
+  await destination
+    .getByRole("button", { name: ja ? "確定" : "Confirm" })
+    .click();
+  await expect(cards).toHaveCount(1);
+
+  const dock = page.locator('[data-zone-actions-root][data-zone-id="row"]');
+  const zoneActions = dock.getByRole("button", {
+    name: ja ? "Neon Dockの操作" : "Neon Dock actions",
+  });
+  await zoneActions.hover();
+  await expect(page.locator(".db-zone-actions-tooltip")).toHaveText(
+    ja ? "Neon Dockの操作" : "Neon Dock actions",
+  );
+  await dock
+    .getByRole("button", { name: "Silver Station" })
+    .click({ modifiers: ["Shift"] });
+  const toolbar = page.getByRole("toolbar", {
+    name: ja ? "選択したカード" : "Selected cards",
+  });
+  await expect(toolbar.getByRole("status")).toHaveText(
+    ja ? "1枚を選択中" : "1 selected",
+  );
+  await toolbar
+    .getByRole("button", { name: ja ? "移動先…" : "Move to…" })
+    .click();
+  await page
+    .getByRole("menuitem", {
+      name: ja ? "Travel Cards · プレイヤー2" : "Travel Cards · Player 2",
+    })
+    .click();
+  await expect(
+    dock.getByRole("button", { name: "Silver Station" }),
+  ).toHaveCount(0);
+  await expect(page.locator("main > [role=status]")).toHaveText(
+    ja ? "player-1さんがカードを移動しました。" : "player-1 moved cards",
+  );
+}

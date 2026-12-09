@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import type { ComponentProps, ReactNode } from "react";
 export type SeatNumber = 1 | 2 | 3 | 4 | 5 | 6;
 export type SeatProps = ComponentProps<"section"> & {
@@ -33,9 +34,10 @@ export function Seat({
   children,
   ...props
 }: SeatProps) {
+  const text = useTableMessages();
   return (
     <section
-      aria-label={you ? `${name} (you)` : name}
+      aria-label={you ? text.youLabel(name) : name}
       {...props}
       data-player={playerId}
       data-seat={seat}
@@ -53,9 +55,11 @@ export function Seat({
       </span>
       <p className="db-seat-name">
         <span className="db-seat-name-text">{name}</span>
-        {you && <span className="db-seat-you">You</span>}
+        {you && <span className="db-seat-you">{text.you}</span>}
         {active && (
-          <span className="sr-only">{you ? "your turn" : "their turn"}</span>
+          <span className="sr-only">
+            {you ? text.yourTurnCue : text.theirTurn}
+          </span>
         )}
       </p>
       {score !== undefined && <span className="db-seat-score">{score}</span>}
@@ -67,7 +71,7 @@ export function Seat({
             ))}
           </span>
           {cards}
-          <span className="sr-only"> {cards === 1 ? "card" : "cards"}</span>
+          <span className="sr-only">{text.cardUnit(cards)}</span>
         </span>
       )}
       {lastAction && (

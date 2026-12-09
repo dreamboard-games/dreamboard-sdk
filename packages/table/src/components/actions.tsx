@@ -1,3 +1,5 @@
+import { useTableMessages } from "../table-locale";
+import { useInteractionPresentation } from "../interaction-presentation";
 import { Button } from "../ui/button";
 import { useGame } from "../runtime";
 import type { GameModel as Model } from "../runtime";
@@ -10,17 +12,24 @@ export interface ActionsProps<G = unknown> {
   className?: string;
 }
 export function Actions({ interaction: key, className }: ActionsProps) {
+  const text = useTableMessages();
+  const { actionLabel, unavailableReason } = useInteractionPresentation();
   const connection = useGame((game) => game.connection);
   const interaction = useGame((game) => game.interactions.find(key));
   if (!interaction) return null;
   const step = interaction.getStep();
+  const blocked = unavailableReason(interaction);
   const busy = interaction.getStatus() !== "open" || connection !== "ready";
   return (
     <div
       className={`db-actions flex flex-wrap items-center gap-3 ${className ?? ""}`}
     >
       <Button className="min-h-11" {...interaction.getSubmitProps()}>
-        {busy ? "Submitting…" : step ? "Continue" : interaction.label}
+        {busy
+          ? text.submitting
+          : step
+            ? text.continue
+            : actionLabel(interaction)}
       </Button>
       {step?.canCancel && (
         <Button
@@ -46,7 +55,7 @@ export function Actions({ interaction: key, className }: ActionsProps) {
               .catch((error) => interaction.game.getOptions().onError?.(error));
           }}
         >
-          Cancel
+          {text.cancel}
         </Button>
       )}
       <Button
@@ -59,11 +68,9 @@ export function Actions({ interaction: key, className }: ActionsProps) {
         data-disabled={busy}
         onClick={() => interaction.reset()}
       >
-        Reset selection
+        {text.resetSelection}
       </Button>
-      {interaction.getUnavailableReason() && (
-        <p role="status">{interaction.getUnavailableReason()}</p>
-      )}
+      {blocked && <p role="status">{blocked}</p>}
     </div>
   );
 }

@@ -30,6 +30,8 @@ import { Inspector } from "./components/inspector";
 import { CardPreview } from "./components/card-preview";
 import { Seat } from "./components/seat";
 
+export { TableLocaleProvider } from "./table-locale";
+export type { TableLocale } from "./table-messages";
 export type * from "./types";
 export type {
   TableOptions,

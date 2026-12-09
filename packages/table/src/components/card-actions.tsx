@@ -1,3 +1,5 @@
+import { useTableMessages } from "../table-locale";
+import { useInteractionPresentation } from "../interaction-presentation";
 import { Menu } from "@base-ui/react/menu";
 import { ActionContents, ActionMenuItem } from "./action-menu-item";
 import { isCardTargetInput } from "@dreamboard-games/sdk";
@@ -42,11 +44,11 @@ export function getCardActions(card: Card, bindings: CardActionBindings) {
     );
 }
 /**
- * Why the game's own actions for this card's zone can't take it now, as for an
+ * The game action that is blocked for this card, as for an
  * unaffordable card in hand. Null when none is meant for it here, as in a
  * discard pile, or when another player holds it.
  */
-export function getCardBlockedReason(card: Card, bindings: CardActionBindings) {
+export function getBlockedCardAction(card: Card, bindings: CardActionBindings) {
   if (card.game.players.getAll().some((p) => p.id === card.hostId && !p.isMe))
     return null;
   const meant = card.game.interactions.list().filter(
@@ -68,7 +70,7 @@ export function getCardBlockedReason(card: Card, bindings: CardActionBindings) {
   )
     return null;
   // Interaction reasons describe the whole action, such as no legal input.
-  return `You can't ${meant[0].label.toLowerCase()} this card now.`;
+  return meant[0];
 }
 
 type CardActionBindings = Pick<
@@ -104,6 +106,8 @@ export function CardActions({
   onInspect,
   children,
 }: CardActionsProps) {
+  const text = useTableMessages();
+  const { actionLabel, unavailableReason } = useInteractionPresentation();
   const openingInspection = useRef(false);
   // The SDK gesture button is an external anchor, so this menu mounts already open.
   // Focus its first command after Base UI has registered the portalled items.
@@ -123,7 +127,7 @@ export function CardActions({
   const card = useGame((game) => game.cards.find(cardId));
   if (!card) return null;
   const actions = getCardActions(card, bindings);
-  const blocked = getCardBlockedReason(card, bindings);
+  const blocked = getBlockedCardAction(card, bindings);
   function choose(action: CardAction) {
     if (onChooseAction) onChooseAction(action);
     else getCardActionInput(action, cardId)?.getSelectHandler(cardId)();
@@ -158,7 +162,7 @@ export function CardActions({
           <Menu.Popup
             ref={focusMenu}
             finalFocus={() => (openingInspection.current ? false : anchor)}
-            aria-label="Card actions"
+            aria-label={text.cardActions}
             className="db-card-actions db-action-menu"
             onKeyDownCapture={(event) => {
               if (
@@ -215,17 +219,17 @@ export function CardActions({
             <Menu.Arrow className="db-card-action-arrow" />
             {blocked ? (
               <p role="status" className="m-0 px-2 py-1 text-sm">
-                {blocked}
+                {text.cardActionBlocked(actionLabel(blocked))}
               </p>
             ) : null}
             {actions.map((action) => (
               <ActionMenuItem
                 key={action.key}
-                label={action.label}
+                label={actionLabel(action)}
                 disabled={!getCardActionInput(action, cardId)}
                 title={
                   !getCardActionInput(action, cardId)
-                    ? (action.getUnavailableReason() ?? undefined)
+                    ? unavailableReason(action)
                     : undefined
                 }
                 data-action="card-action"
@@ -243,7 +247,7 @@ export function CardActions({
                 onClick={() => choose(action)}
               >
                 <ActionContents
-                  label={action.label}
+                  label={actionLabel(action)}
                   keys={hints
                     .filter(
                       (hint) =>
@@ -256,13 +260,13 @@ export function CardActions({
             ))}
             {onInspect && (
               <ActionMenuItem
-                label="Inspect card"
+                label={text.inspectCard}
                 onClick={() => {
                   openingInspection.current = true;
                   onInspect();
                 }}
               >
-                <ActionContents icon={ScanEye} label="Inspect card" />
+                <ActionContents icon={ScanEye} label={text.inspectCard} />
               </ActionMenuItem>
             )}
             {children}

@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import type { TableAddress, ReorderBinding } from "../types";
 import type { TableCard } from "../runtime";
 import { isPositionDropTarget, type DropTarget } from "@dreamboard-games/sdk";
@@ -43,13 +44,15 @@ export type CardRowProps<G = unknown> = Omit<
 export function CardRow({
   zoneId,
   hostId,
-  label = "Cards",
+  label: labelProp,
   reorder,
   renderCard,
   className = "",
   ref,
   ...props
 }: CardRowProps) {
+  const text = useTableMessages();
+  const label = labelProp === undefined ? text.cards : labelProp;
   const row = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLSpanElement>(null);
   useImperativeHandle(ref, () => row.current!, []);

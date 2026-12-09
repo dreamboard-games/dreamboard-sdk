@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import type { ReactNode } from "react";
@@ -17,6 +18,8 @@ export function ZoneActions({
   children,
   className = "",
 }: ZoneActionsProps) {
+  const text = useTableMessages();
+  const actionsLabel = text.zoneActions(label);
   return (
     <Popover.Root>
       <Tooltip.Root>
@@ -27,7 +30,7 @@ export function ZoneActions({
                 <button
                   type="button"
                   className={`db-zone-actions-title ${className}`}
-                  aria-label={`${label} actions`}
+                  aria-label={actionsLabel}
                 />
               }
             />
@@ -38,7 +41,7 @@ export function ZoneActions({
         <Tooltip.Portal>
           <Tooltip.Positioner sideOffset={6} className="z-50">
             <Tooltip.Popup className="db-zone-actions-tooltip">
-              {label} actions
+              {actionsLabel}
             </Tooltip.Popup>
           </Tooltip.Positioner>
         </Tooltip.Portal>
@@ -54,7 +57,7 @@ export function ZoneActions({
           <Popover.Popup
             initialFocus
             className="db-card-actions"
-            aria-label={`${label} actions`}
+            aria-label={actionsLabel}
           >
             <Popover.Arrow className="db-card-action-arrow" />
             {children}

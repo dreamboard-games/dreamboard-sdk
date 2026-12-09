@@ -1,3 +1,5 @@
+import { useTableMessages } from "../table-locale";
+import { useInteractionPresentation } from "../interaction-presentation";
 import { Dialog } from "@base-ui/react/dialog";
 import { useState } from "react";
 import { useGame } from "../runtime";
@@ -12,6 +14,8 @@ export function FreePlayDealButton({
   interaction: string;
   source: string;
 }) {
+  const text = useTableMessages();
+  const { submitError } = useInteractionPresentation();
   const game = useGame();
   const count = game.zones.find(source, "table")?.count ?? 0;
   const players = game.players.getAll().length;
@@ -19,7 +23,10 @@ export function FreePlayDealButton({
   const action = game.interactions.find(interaction);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState<number | undefined>(1);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{
+    message?: string;
+    code?: string;
+  } | null>(null);
   const available = !!action?.getIsAvailable() && max >= 1;
   const valid =
     amount !== undefined &&
@@ -32,9 +39,11 @@ export function FreePlayDealButton({
     try {
       const result = await action.submit({ source, cardsPerPlayer: amount });
       if (result.accepted) setOpen(false);
-      else setError(result.message ?? result.errorCode);
+      else setError({ message: result.message, code: result.errorCode });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError({
+        message: cause instanceof Error ? cause.message : String(cause),
+      });
     }
   }
   return (
@@ -43,7 +52,7 @@ export function FreePlayDealButton({
       onOpenChange={(next) => {
         if (next) {
           setAmount(1);
-          setError("");
+          setError(null);
         }
         setOpen(next);
       }}
@@ -51,7 +60,7 @@ export function FreePlayDealButton({
       <Dialog.Trigger
         render={<Button variant="outline" disabled={!available} />}
       >
-        Deal…
+        {text.dealOpen}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="db-table-action-backdrop" />
@@ -68,13 +77,13 @@ export function FreePlayDealButton({
           }}
         >
           <Dialog.Title className="db-table-action-title">
-            Deal cards
+            {text.dealCards}
           </Dialog.Title>
           <Dialog.Description className="db-table-action-description">
-            Each of the {players} players gets the same number from the top.
+            {text.dealDescription(players)}
           </Dialog.Description>
           <Stepper
-            label="Cards per player"
+            label={text.cardsPerPlayer}
             value={amount}
             onChange={setAmount}
             bounds={{ min: 1, max, step: 1 }}
@@ -82,21 +91,25 @@ export function FreePlayDealButton({
           />
           <p role="status" className="db-table-action-hint">
             {valid
-              ? `${count - amount * players} left in the pile`
+              ? text.leftInPile(count - amount * players)
               : max > 0
-                ? `Enter a whole number from 1 to ${max}.`
-                : "Too few cards to deal to every player."}
+                ? text.wholeNumberRange(max)
+                : text.tooFewToDeal}
           </p>
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p role="alert">
+              {submitError(interaction, error, text.dealFailed)}
+            </p>
+          )}
           <div className="db-table-action-controls">
             <Dialog.Close render={<Button variant="outline" />}>
-              Cancel
+              {text.cancel}
             </Dialog.Close>
             <Button
               disabled={!available || !valid || busy}
               onClick={() => void submit()}
             >
-              {valid ? `Deal ${amount * players} cards` : "Deal"}
+              {valid ? text.dealCount(amount * players) : text.deal}
             </Button>
           </div>
         </Dialog.Popup>

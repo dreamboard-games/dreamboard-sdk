@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { Fragment, useId, useState, type ReactNode } from "react";
 import type { TableZoneDefinition as TableZone } from "../types";
 import type { ZoneHostId } from "@dreamboard-games/sdk";
@@ -224,6 +225,7 @@ export function TableSurface({
   controls,
   utility,
 }: TableSurfaceProps) {
+  const text = useTableMessages();
   const references = zones.filter(
     (zone) => zone.layout.display === "reference",
   );
@@ -273,7 +275,7 @@ export function TableSurface({
     opponents.length > 0 || references.length > 0 ? (
       <>
         {opponents.length > 0 ? (
-          <header className="db-table-opponents" aria-label="Other players">
+          <header className="db-table-opponents" aria-label={text.otherPlayers}>
             {opponents.map((player) => (
               <section
                 key={player.id}
@@ -320,7 +322,7 @@ export function TableSurface({
                     <button
                       type="button"
                       className="db-table-opponent-toggle"
-                      aria-label={`Show ${player.name}'s cards`}
+                      aria-label={text.showPlayerCards(player.name)}
                       aria-pressed={shownOpponent === player.id}
                       aria-controls={`${id}-${player.id}`}
                       onClick={() => setChosenOpponent(player.id)}
@@ -350,7 +352,10 @@ export function TableSurface({
           </header>
         ) : null}
         {references.length > 0 ? (
-          <aside className="db-table-references" aria-label="Reference cards">
+          <aside
+            className="db-table-references"
+            aria-label={text.referenceCards}
+          >
             <ZoneArea
               zones={references.filter((zone) => zone.scope === "shared")}
               hostId="table"
@@ -393,7 +398,7 @@ export function TableSurface({
       {facing && opponentCards.length > 0 ? (
         <section
           className="db-table-opponent-area"
-          aria-label={`${facing.name}'s cards`}
+          aria-label={text.playerCards(facing.name)}
         >
           <Bands
             zones={opponentCards}
@@ -404,7 +409,7 @@ export function TableSurface({
         </section>
       ) : null}
       {shared.length > 0 ? (
-        <section className="db-table-shared" aria-label="Shared table">
+        <section className="db-table-shared" aria-label={text.sharedTable}>
           <Bands zones={shared} hostId="table" renderZone={renderZone} />
         </section>
       ) : null}
@@ -451,6 +456,7 @@ export function TileTableSurface({
   ),
   status,
 }: TileTableSurfaceProps) {
+  const text = useTableMessages();
   const shared = zones.filter((zone) => zone.scope === "shared");
   const playerZones = zones.filter((zone) => zone.scope === "perPlayer");
   const hands = playerZones.filter((zone) => zone.layout.display === "hand");
@@ -491,7 +497,7 @@ export function TileTableSurface({
         />
       }
     >
-      <div role="group" aria-label="Players" className="db-table-tiles">
+      <div role="group" aria-label={text.players} className="db-table-tiles">
         {players.map((player) => (
           <Fragment key={player.id}>
             {renderTile(

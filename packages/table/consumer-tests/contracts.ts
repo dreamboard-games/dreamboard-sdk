@@ -1,5 +1,13 @@
+import {
+  describeFreePlayMove,
+  type FreePlayAction,
+} from "@dreamboard-games/table/free-play";
 import { compileManifest, createGame, z } from "@dreamboard-games/sdk/reducer";
-import { createTable } from "@dreamboard-games/table";
+import {
+  createTable,
+  TableLocaleProvider,
+  type TableLocale,
+} from "@dreamboard-games/table";
 import type { ComponentProps } from "react";
 
 const game = createGame({
@@ -30,3 +38,14 @@ type Layout = NonNullable<ComponentProps<typeof table.GameTable>["layout"]>;
 ({ market: { display: "row" } }) satisfies Layout;
 // @ts-expect-error Only zones in the game's manifest can be laid out.
 ({ deck: { display: "row" } }) satisfies Layout;
+
+const locale: TableLocale = "ja";
+const action: FreePlayAction = "draw";
+({
+  locale,
+  freePlayActions: { "play.take": action },
+  interactionLabels: { "play.buy": "購入" },
+  children: null,
+}) satisfies ComponentProps<typeof TableLocaleProvider>;
+describeFreePlayMove(null, [], locale);
+describeFreePlayMove(null, []);

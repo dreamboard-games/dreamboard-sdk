@@ -1,7 +1,7 @@
+export { freePlaySlotId } from "./free-play-slot";
 export { freePlayTools, type FreePlayTools } from "./free-play-tools";
 export {
   freePlayView,
-  freePlaySlotId,
   freePlayStateSchema,
   initialFreePlayState,
   type FreePlayView,
@@ -17,3 +17,4 @@ export {
   FreePlaySelectionBar,
   freePlayZoneProps,
 } from "./free-play-ui";
+export type { FreePlayAction } from "./free-play-messages";

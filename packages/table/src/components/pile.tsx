@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 export type PileProps = Omit<ComponentProps<"figure">, "children"> & {
   count: number;
@@ -19,6 +20,7 @@ export function Pile({
   className = "",
   ...props
 }: PileProps) {
+  const text = useTableMessages();
   // One edge per six cards, up to four.
   const depth = Math.min(4, Math.ceil(count / 6));
   return (
@@ -46,7 +48,7 @@ export function Pile({
       <figcaption>
         {label}
         <span className="sr-only">
-          {count === 0 ? "empty" : `${count} ${count === 1 ? "card" : "cards"}`}
+          {count === 0 ? text.emptyPile : `${count}${text.cardUnit(count)}`}
         </span>
       </figcaption>
     </figure>

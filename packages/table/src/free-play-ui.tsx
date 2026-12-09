@@ -1,3 +1,8 @@
+import { freePlaySlotId } from "./free-play-slot";
+import { freePlayMoveText } from "./free-play-messages";
+import { useInteractionPresentation } from "./interaction-presentation";
+import { useTableMessages } from "./table-locale";
+import type { TableLocale } from "./table-messages";
 import type { AnyCard } from "@dreamboard-games/sdk";
 import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, Minus, Plus, X } from "lucide-react";
@@ -9,11 +14,7 @@ import { Card, CardBack, type CardState } from "./components/card";
 import { ImageCard } from "./components/image-card";
 import { useGame } from "./runtime";
 import type { TableZoneProps, ZoneLayout } from "./types";
-import {
-  freePlaySlotId,
-  type FreePlayMove,
-  type FreePlayView,
-} from "./free-play-state";
+import { type FreePlayView } from "./free-play-state";
 
 type ZoneActions = {
   move?: string;
@@ -117,6 +118,7 @@ export function FreePlayCardFace({
   view: FreePlayView | null;
   children?: ReactNode;
 }) {
+  const text = useTableMessages();
   const marker =
     view?.markers[freePlaySlotId(card.zone, card.hostId)]?.[card.index];
   const face =
@@ -131,13 +133,13 @@ export function FreePlayCardFace({
       <ImageCard
         data-card-type={card.view.cardType}
         src={card.view.frontImage}
-        alt={card.view.name ?? "Card"}
+        alt={card.view.name ?? text.card}
         state={state}
         layout={layout}
       />
     ) : (
       <Card data-card-type={card.view.cardType} state={state} layout={layout}>
-        {card.view.name ?? "Card"}
+        {card.view.name ?? text.card}
       </Card>
     ));
   if (!marker?.exhausted && !marker?.damage) return face;
@@ -148,39 +150,25 @@ export function FreePlayCardFace({
     >
       {face}
       <span className="db-free-play-markers">
-        {marker.exhausted && <span>Exhausted</span>}
-        {marker.damage > 0 && <span>{marker.damage} damage</span>}
+        {marker.exhausted && <span>{text.exhausted}</span>}
+        {marker.damage > 0 && <span>{text.damageCount(marker.damage)}</span>}
       </span>
     </div>
   );
 }
 
-const moveText: Record<FreePlayMove["kind"], string> = {
-  deal: "dealt cards to everyone",
-  draw: "drew a card",
-  playCard: "played a card",
-  move: "moved cards",
-  reorder: "reordered cards",
-  flip: "flipped cards",
-  shuffle: "shuffled a zone",
-  exhaust: "changed exhaustion",
-  addDamage: "added damage",
-  removeDamage: "removed damage",
-  increaseCounter: "increased a counter",
-  decreaseCounter: "decreased a counter",
-};
-
 /** A live-region announcement for the latest move visible to this seat. */
 export function describeFreePlayMove(
   view: Pick<FreePlayView, "moves"> | null,
   players: readonly { id: string; name: string }[],
+  locale: TableLocale = "en",
 ): string | undefined {
   const latest = Object.entries(view?.moves ?? {}).sort(
     (a, b) => b[1].number - a[1].number,
   )[0];
   if (!latest) return;
   const actor = players.find((player) => player.id === latest[0]);
-  if (actor) return actor.name + " " + moveText[latest[1].kind];
+  if (actor) return freePlayMoveText(actor.name, latest[1].kind, locale);
 }
 
 export function FreePlaySeat({
@@ -199,6 +187,7 @@ export function FreePlaySeat({
   increaseCounter?: string;
   decreaseCounter?: string;
 }) {
+  const text = useTableMessages();
   const game = useGame();
   const you = game.me?.id === player.id;
   const slots =
@@ -232,7 +221,7 @@ export function FreePlaySeat({
               <button
                 {...minus}
                 disabled={balances[counter.id] === 0 || minus.disabled}
-                aria-label={"Decrease " + counter.name}
+                aria-label={text.decrease(counter.name)}
               >
                 <Minus aria-hidden="true" />
               </button>
@@ -243,7 +232,7 @@ export function FreePlaySeat({
             {increase && (
               <button
                 {...increase.getSubmitProps(params)}
-                aria-label={"Increase " + counter.name}
+                aria-label={text.increase(counter.name)}
               >
                 <Plus aria-hidden="true" />
               </button>
@@ -280,7 +269,9 @@ export function FreePlaySelectionBar({
     Record<"move" | "flip" | "exhaust" | "addDamage" | "removeDamage", string>
   >;
 }) {
+  const text = useTableMessages();
   const game = useGame();
+  const { actionLabel, choiceLabel } = useInteractionPresentation();
   const cardIds = [...game.cardSelection.cardIds];
   if (!cardIds.length) return null;
   const find = (kind: keyof typeof actions) =>
@@ -296,16 +287,16 @@ export function FreePlaySelectionBar({
   return (
     <div
       role="toolbar"
-      aria-label="Selected cards"
+      aria-label={text.selectedCards}
       className="db-free-play-selection"
     >
       <span role="status" className="db-free-play-selection-count">
-        {cardIds.length} selected
+        {text.selectedCount(cardIds.length)}
       </span>
       {move && choices.length > 0 && (
         <Menu.Root>
           <Menu.Trigger className="db-free-play-selection-menu">
-            {move.label} to…
+            {text.moveTo(actionLabel(move), true)}
             <ChevronDown aria-hidden="true" />
           </Menu.Trigger>
           <Menu.Portal>
@@ -316,7 +307,7 @@ export function FreePlaySelectionBar({
               className="z-50"
             >
               <Menu.Popup
-                aria-label={move.label + " to"}
+                aria-label={text.moveTo(actionLabel(move), false)}
                 className="db-card-actions db-action-menu"
               >
                 {choices.map((choice) => {
@@ -330,7 +321,14 @@ export function FreePlaySelectionBar({
                       disabled={submit.disabled}
                       onClick={() => submit.onClick()}
                     >
-                      <ActionContents label={choice.label} />
+                      <ActionContents
+                        label={choiceLabel(
+                          game,
+                          move.key,
+                          "destination",
+                          choice,
+                        )}
+                      />
                     </ActionMenuItem>
                   );
                 })}
@@ -343,25 +341,29 @@ export function FreePlaySelectionBar({
         const action = find(kind);
         return action ? (
           <button key={kind} {...action.getSubmitProps({ cardIds })}>
-            {action.label}
+            {actionLabel(action)}
           </button>
         ) : null;
       })}
       {(addDamage || removeDamage) && (
-        <span role="group" aria-label="Damage" className="db-free-play-stepper">
+        <span
+          role="group"
+          aria-label={text.damage}
+          className="db-free-play-stepper"
+        >
           {removeDamage && (
             <button
               {...removeDamage.getSubmitProps({ cardIds })}
-              aria-label={removeDamage.label}
+              aria-label={actionLabel(removeDamage)}
             >
               <Minus aria-hidden="true" />
             </button>
           )}
-          <span className="db-free-play-stepper-value">Damage</span>
+          <span className="db-free-play-stepper-value">{text.damage}</span>
           {addDamage && (
             <button
               {...addDamage.getSubmitProps({ cardIds })}
-              aria-label={addDamage.label}
+              aria-label={actionLabel(addDamage)}
             >
               <Plus aria-hidden="true" />
             </button>
@@ -371,7 +373,7 @@ export function FreePlaySelectionBar({
       <button
         type="button"
         className="db-free-play-selection-clear"
-        aria-label="Clear selection"
+        aria-label={text.clearSelection}
         onClick={() => game.cardSelection.clear()}
       >
         <X aria-hidden="true" />

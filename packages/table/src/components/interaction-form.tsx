@@ -1,3 +1,5 @@
+import { useTableMessages } from "../table-locale";
+import { useInteractionPresentation } from "../interaction-presentation";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Minus, Plus } from "lucide-react";
@@ -24,28 +26,29 @@ export function InteractionForm({
   renderInput,
   renderSelected,
 }: InteractionFormProps) {
+  const text = useTableMessages();
+  const { actionLabel, choiceLabel } = useInteractionPresentation();
   const interaction = useGame((game) => game.interactions.find(key));
   if (!interaction) return null;
+  const interactionLabel = actionLabel(interaction);
   const step = interaction.getStep();
   const label = (input: string) => labels?.[input] ?? readable(input);
   return (
     <section
       className={`db-interaction-form grid gap-3 ${className}`}
-      aria-label={interaction.label}
+      aria-label={interactionLabel}
     >
-      <h3>{interaction.label}</h3>
+      <h3>{interactionLabel}</h3>
       {interaction.help && <p>{interaction.help}</p>}
       {step && (
         <>
-          <p>
-            Step {step.index + 1} of {step.total}
-          </p>
-          <dl aria-label="Saved choices">
+          <p>{text.stepOf(step.index + 1, step.total)}</p>
+          <dl aria-label={text.savedChoices}>
             {Object.entries(step.selected).map(([input, value]) => (
               <div key={input} className="flex gap-2">
                 <dt>{label(input)}:</dt>
                 <dd className="m-0 min-w-0 break-words">
-                  {renderSelected?.(input, value) ?? describe(value)}
+                  {renderSelected?.(input, value) ?? describe(value, text)}
                 </dd>
               </div>
             ))}
@@ -60,6 +63,9 @@ export function InteractionForm({
             key={input.key}
             control={input.getControl()}
             label={label(input.key)}
+            choiceLabel={(option) =>
+              choiceLabel(interaction.game, key, input.key, option)
+            }
           />
         );
       })}
@@ -78,26 +84,39 @@ function readable(key: string) {
     .toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
-function describe(value: RuntimeJson): string {
-  if (value === null) return "None";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.map(describe).join(", ");
+function describe(
+  value: RuntimeJson,
+  text: ReturnType<typeof useTableMessages>,
+): string {
+  if (value === null) return text.none;
+  if (typeof value === "boolean") return value ? text.yes : text.no;
+  if (Array.isArray(value))
+    return value.map((entry) => describe(entry, text)).join(", ");
   if (typeof value === "object")
     return (
       Object.entries(value)
         .filter(([, amount]) => amount !== 0)
         .map(
           ([key, amount]) =>
-            `${describe(amount)} ${readable(key).toLowerCase()}`,
+            `${describe(amount, text)} ${readable(key).toLowerCase()}`,
         )
-        .join(", ") || "None"
+        .join(", ") || text.none
     );
   return String(value);
 }
 
 const removable =
   "min-h-11 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground";
-function Control({ control, label }: { control: InputControl; label: string }) {
+function Control({
+  control,
+  label,
+  choiceLabel,
+}: {
+  control: InputControl;
+  label: string;
+  choiceLabel(option: { value: RuntimeJson; label: string }): string;
+}) {
+  const text = useTableMessages();
   if (control.type === "boundedNumber") {
     const { min, max, step = 1 } = control.domain;
     if (control.mode === "single")
@@ -142,7 +161,7 @@ function Control({ control, label }: { control: InputControl; label: string }) {
                 )
               }
             >
-              Remove value {index + 1}
+              {text.removeValue(index + 1)}
             </Button>
           </div>
         ))}
@@ -153,7 +172,7 @@ function Control({ control, label }: { control: InputControl; label: string }) {
           disabled={control.value.length >= manyLimit(control.domain)}
           onClick={() => control.setValue([...control.value, min])}
         >
-          Add value
+          {text.addValue}
         </Button>
       </fieldset>
     );
@@ -197,7 +216,7 @@ function Control({ control, label }: { control: InputControl; label: string }) {
         <legend>{label}</legend>
         {control.value.map((value, index) => (
           <fieldset className="grid gap-2" key={index}>
-            <legend>Allocation {index + 1}</legend>
+            <legend>{text.allocation(index + 1)}</legend>
             {row(value, (next) =>
               control.setValue(
                 control.value.map((previous, row) =>
@@ -215,7 +234,7 @@ function Control({ control, label }: { control: InputControl; label: string }) {
                 )
               }
             >
-              Remove allocation {index + 1}
+              {text.removeAllocation(index + 1)}
             </Button>
           </fieldset>
         ))}
@@ -226,7 +245,7 @@ function Control({ control, label }: { control: InputControl; label: string }) {
           disabled={control.value.length >= manyLimit(control.domain)}
           onClick={() => control.setValue([...control.value, empty])}
         >
-          Add allocation
+          {text.addAllocation}
         </Button>
       </fieldset>
     );
@@ -243,11 +262,11 @@ function Control({ control, label }: { control: InputControl; label: string }) {
             {...option.props}
             aria-pressed={option.selected}
           >
-            {option.label}
+            {choiceLabel(option)}
           </Button>
         ))}
       </div>
-      {control.options.length === 0 && <p>No choices available</p>}
+      {control.options.length === 0 && <p>{text.noChoices}</p>}
     </fieldset>
   );
 }
@@ -275,6 +294,7 @@ export function Stepper({
   inputProps?: InputControl["props"];
   onChange(value: number | undefined): void;
 }) {
+  const text = useTableMessages();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const changeStep = (direction: number) => {
@@ -291,7 +311,7 @@ export function Stepper({
         <button
           type="button"
           className={stepButton}
-          aria-label={`Decrease ${label}`}
+          aria-label={text.decrease(label)}
           disabled={disabled || (value ?? min) <= min}
           onClick={() => changeStep(-1)}
         >
@@ -320,7 +340,7 @@ export function Stepper({
         <button
           type="button"
           className={stepButton}
-          aria-label={`Increase ${label}`}
+          aria-label={text.increase(label)}
           disabled={disabled || (value !== undefined && value >= max)}
           onClick={() => (value === undefined ? onChange(min) : changeStep(1))}
         >
