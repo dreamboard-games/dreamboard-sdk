@@ -264,6 +264,8 @@ for (const scenario of [
         .toBeGreaterThan(0);
     }
     await page.getByRole("button", { name: "Done", exact: true }).click();
+    // Audit the board after the drawer has finished exiting and released its focus guards.
+    await expect(page.locator(".stormtrail-log")).not.toBeAttached();
     await page.screenshot({
       path: `/tmp/hex-ui-${scenario.at}-${testInfo.project.name}.png`,
       fullPage: true,
