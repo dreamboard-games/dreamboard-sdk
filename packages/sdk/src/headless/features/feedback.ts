@@ -30,12 +30,13 @@ export interface FeedbackOptions {
   ): { cue?: FeedbackCue; haptic?: HapticStyle } | void;
 }
 
-const sampleGains: Record<SampleCue, number> = {
-  "card.place": 0.62,
-  "card.slide": 0.34,
-  "card.deal": 0.48,
-  "card.flip": 0.52,
-  "resource.gain": 0.5,
+// Skip the quiet lead-in in the bundled recordings; authored samples start at zero.
+const sampleMix: Record<SampleCue, { gain: number; offset: number }> = {
+  "card.place": { gain: 0.62, offset: 0.105 },
+  "card.slide": { gain: 0.34, offset: 0.125 },
+  "card.deal": { gain: 0.48, offset: 0.04 },
+  "card.flip": { gain: 0.52, offset: 0.038 },
+  "resource.gain": { gain: 0.5, offset: 0.075 },
 };
 
 const coalesceMs: Partial<Record<FeedbackCue, number>> = {
@@ -418,8 +419,7 @@ export function feedbackFeature<G>(
       override ??
       (cue in tableSounds ? tableSounds[cue as SampleCue] : undefined);
     if (sample) {
-      const gainLevel =
-        cue in sampleGains ? sampleGains[cue as SampleCue] : 0.55;
+      const mix = cue in sampleMix ? sampleMix[cue as SampleCue] : undefined;
       const decoded = decodeSample(context, sample);
       void decoded
         .then((buffer) => {
@@ -434,9 +434,9 @@ export function feedbackFeature<G>(
           node.playbackRate.value =
             0.96 + Math.random() * 0.08 + Math.min(step, 8) * 0.015;
           const gain = context.createGain();
-          gain.gain.setValueAtTime(gainLevel, context.currentTime);
+          gain.gain.setValueAtTime(mix?.gain ?? 0.55, context.currentTime);
           node.connect(gain).connect(destination);
-          node.start();
+          node.start(0, override ? 0 : mix?.offset);
         })
         .catch(() => {});
       return;
