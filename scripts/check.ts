@@ -28,6 +28,7 @@ export function lint(): void {
   for (const directory of [
     "packages/sdk",
     "packages/table",
+    "packages/compiler",
     "examples/reference-games",
     "templates/game",
     "scripts",

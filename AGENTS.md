@@ -6,7 +6,7 @@ here; put durable design explanations in `docs/`.
 
 ## Environment and commands
 
-- Use `pnpm`, Node 24 or newer, and the pinned `pnpm@10.4.1`.
+- Use `pnpm`, Node 26 for the workspace checks, and the pinned `pnpm@10.4.1`.
 - Install with `pnpm install --frozen-lockfile`.
 - Use `pnpm check` as the authoritative browser-free clean-checkout gate. It
   must not change tracked files.
