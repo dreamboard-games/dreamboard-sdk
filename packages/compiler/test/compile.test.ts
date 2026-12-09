@@ -284,3 +284,21 @@ test("keeps authored reducer errors stable and evaluator startup failures identi
     ),
   ).rejects.toBe(unavailable);
 });
+
+test("terminates a CPU-bound local evaluator within its wall-time budget", async () => {
+  await expect(
+    nodeSubprocessEvaluator.evaluate({
+      runner: "export function run() { for (;;) {} }",
+      artifact: new Uint8Array(),
+    }),
+  ).rejects.toThrow(/10000 ms time limit/);
+}, 30_000);
+
+test("rejects excessive subprocess output with the output-limit diagnostic", async () => {
+  await expect(
+    nodeSubprocessEvaluator.evaluate({
+      runner: 'export function run() { return "x".repeat(1_048_576); }',
+      artifact: new Uint8Array(),
+    }),
+  ).rejects.toThrow(/1048576 byte output limit/);
+});

@@ -15,6 +15,10 @@ export interface ModuleEvaluator {
   evaluate(input: { artifact: Uint8Array; runner: string }): Promise<unknown>;
 }
 
+// Includes cold Node startup, SDK loading and scheduling on an author's workstation.
+const localTimeoutMs = 10_000;
+const localOutputLimit = 1_048_576;
+
 export const nodeSubprocessEvaluator: ModuleEvaluator = {
   async evaluate({ artifact, runner }) {
     const dir = await mkdtemp(path.join(tmpdir(), "dreamboard-evaluate-"));
@@ -39,18 +43,31 @@ export const nodeSubprocessEvaluator: ModuleEvaluator = {
         {
           cwd: dir,
           env: {},
-          timeout: 1000,
+          timeout: localTimeoutMs,
           killSignal: "SIGKILL",
-          maxBuffer: 1_048_576,
+          maxBuffer: localOutputLimit,
         },
       );
       const value: unknown = JSON.parse(stdout);
       return value;
     } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
+      ) {
+        throw new Error(
+          `Module evaluation exceeded its ${localOutputLimit} byte output limit.`,
+          { cause: error },
+        );
+      }
       if (error instanceof Error && "killed" in error && error.killed)
-        throw new Error("Module evaluation exceeded its time limit.", {
-          cause: error,
-        });
+        throw new Error(
+          `Module evaluation exceeded its ${localTimeoutMs} ms time limit.`,
+          {
+            cause: error,
+          },
+        );
       if (
         error instanceof Error &&
         "stderr" in error &&

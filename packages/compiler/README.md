@@ -15,4 +15,4 @@ if (result.kind === "rejected") {
 }
 ```
 
-The default evaluator executes trusted local game modules in a bounded Node 26 subprocess. Hosted compilers supply a `ModuleEvaluator` for their own isolated subprocess and a workspace adapter for dependency installation and native TypeScript execution.
+The default evaluator executes trusted local game modules in a Node 26 subprocess with a 10-second wall-time budget covering startup and evaluation. Standard output and standard error each have a 1 MiB limit. Hosted compilers supply a `ModuleEvaluator` for their own isolated subprocess and a workspace adapter for dependency installation and native TypeScript execution.
