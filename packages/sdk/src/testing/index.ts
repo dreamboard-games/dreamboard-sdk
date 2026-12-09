@@ -13,3 +13,4 @@ export * from "./reducer-scenario/index.js";
 export * from "./sources/index.js";
 
 export * from "./candidate-verification.js";
+export { verifyTutorial } from "./verify-tutorial.js";

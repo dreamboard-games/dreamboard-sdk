@@ -146,3 +146,283 @@ select:focus-visible {
 .hearts-hand-order:disabled {
   opacity: 0.5;
 }
+
+#root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+aside[aria-label="Local development"] {
+  flex: none;
+  max-height: 18dvh;
+  overflow: auto;
+  padding: 0.25rem 0.5rem;
+}
+.hearts-room {
+  flex: 1;
+  min-height: 0;
+  --table: #194f43;
+  --table-foreground: #fff6dc;
+  --card-w-hand: clamp(3.2rem, 11dvh, 7.6rem);
+}
+.hearts-room .db-table-stage {
+  height: 100%;
+}
+.hearts-room .db-table-table {
+  background: radial-gradient(ellipse at 50% 44%, #326e58, #194c40 75%);
+}
+.hearts-room .db-table-table-top {
+  height: auto;
+  overflow: visible;
+  padding: 0.4rem clamp(0.6rem, 3vw, 2.5rem);
+}
+.hearts-hud,
+.hearts-hand-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+.hearts-hud h1 {
+  margin: 0;
+  margin-right: auto;
+  font:
+    600 clamp(1.45rem, 4vw, 2.6rem)/1.15 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.hearts-hud i {
+  color: #ffac9c;
+  font-style: normal;
+}
+.hearts-hud button {
+  border: 1px solid #92b5a1;
+  border-radius: 1.2rem;
+  padding: 0.35rem 0.7rem;
+}
+.hearts-hud span {
+  font-variant-numeric: tabular-nums;
+}
+.hearts-room .db-opponent-strip {
+  height: auto;
+  padding: 0.45rem 0 0;
+  gap: 0.3rem;
+}
+.hearts-room .db-opponent-strip > div {
+  padding: 0.22rem 0.4rem;
+  border-radius: 0.45rem;
+  background: #184536;
+}
+.hearts-room .db-opponent-strip small {
+  font-size: 0.68rem;
+  color: #d5eadc;
+}
+.hearts-room .db-opponent-strip span {
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.hearts-room .db-stage-arena {
+  display: grid;
+  place-items: center;
+  padding: 0.25rem;
+}
+.hearts-felt {
+  width: min(100%, 52rem);
+  text-align: center;
+}
+.hearts-felt h2 {
+  margin: 0 0 0.55rem;
+  font:
+    500 clamp(1.1rem, 3.3vw, 2rem)/1.2 Georgia,
+    serif;
+}
+.hearts-slots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(0.24rem, 1.5vw, 0.8rem);
+  --card-w: clamp(2.75rem, min(18vw, 16dvh), 7.8rem);
+}
+.hearts-slots > * {
+  width: var(--card-w);
+  aspect-ratio: 5/7;
+}
+.hearts-slot {
+  border: 1px dashed #a4c9ad;
+  border-radius: 0.55rem;
+  background: #123a302e;
+}
+.hearts-pass p {
+  margin: 0.45rem 0;
+}
+.hearts-room .db-stage-hand:has(> *) {
+  height: auto;
+}
+.hearts-hand-heading {
+  max-width: 60rem;
+  margin: auto;
+  padding: 0 0.7rem;
+  font-size: 0.85rem;
+}
+.hearts-hand-order legend {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.hearts-hand-order-options {
+  border: 0;
+}
+.hearts-hand-order-options span {
+  padding: 0.25rem 0.65rem;
+  min-height: 1.8rem;
+  min-width: 2.5rem;
+  color: #173e31;
+}
+.hearts-hand-order-options input:checked + span {
+  background: #d3edd9;
+  color: #153b30;
+}
+.hearts-room .db-stage-actions {
+  color: #153b30;
+  background: #edf2df;
+  height: 4.6rem;
+  padding: 0.25rem 0.55rem;
+}
+.hearts-room .db-stage-actions > * {
+  max-width: 60rem;
+  margin: auto;
+}
+.hearts-pass-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.hearts-pass-actions button {
+  flex: 1;
+  border-radius: 0.6rem;
+  color: #fff;
+  background: #214f3f;
+  font-weight: 650;
+}
+.hearts-pass-actions button:disabled {
+  color: #4c5a50;
+  background: #d6dfd2;
+}
+.hearts-trick-heading {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+}
+.hearts-trick-heading h2 {
+  margin: 0;
+}
+.hearts-room .db-stage-banner {
+  position: static;
+  width: auto;
+  height: auto;
+}
+.hearts-room .db-stage-banner-text {
+  background: #182e29;
+  color: #fff3d1;
+}
+.hearts-room .db-results {
+  background: #faf6e9;
+  color: #193d32;
+  border-radius: 1rem;
+  padding: 0.5rem;
+}
+@media (max-height: 480px) {
+  .hearts-room .db-table-table-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .hearts-hud {
+    flex: 1;
+  }
+  .hearts-room .db-opponent-strip {
+    width: 50%;
+    padding: 0;
+  }
+  .hearts-room .db-stage-actions {
+    height: 3.5rem;
+  }
+  .hearts-hand-heading {
+    position: absolute;
+    left: 0.25rem;
+    bottom: 0.2rem;
+    display: grid;
+    z-index: 2;
+  }
+}
+
+/* Keep local scenario tools compact, leaving the same play surface available when switching seats. */
+aside[aria-label="Local development"] {
+  height: auto;
+  max-height: 4.5rem;
+  overflow: auto;
+}
+aside[aria-label="Local development"] .db-scenario-controls {
+  padding: 0.1rem 0.4rem;
+}
+aside[aria-label="Local development"] summary {
+  margin: 0;
+  font-size: 0.72rem;
+}
+aside[aria-label="Local development"] .db-scenario-toolbar {
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+}
+aside[aria-label="Local development"] .db-scenario-toolbar > div {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+}
+aside[aria-label="Local development"] .db-scenario-toolbar select,
+aside[aria-label="Local development"] .db-scenario-toolbar button {
+  min-height: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.72rem;
+}
+.hearts-room .db-stage-arena {
+  container-type: size;
+  overflow: hidden;
+}
+.hearts-slots {
+  --card-w: clamp(2rem, min(18vw, 16dvh, 45cqh), 7.8rem);
+}
+.hearts-felt h2 {
+  margin-bottom: 0.25rem;
+}
+@media (max-height: 480px) {
+  aside[aria-label="Local development"] {
+    max-height: 3.4rem;
+  }
+  .hearts-room .db-stage-hand {
+    --card-w-hand: 3rem;
+  }
+  .hearts-felt h2,
+  .hearts-pass p {
+    font-size: 0.85rem;
+    margin: 0;
+  }
+  .hearts-room .db-table-table-middle {
+    padding: 0;
+  }
+  .hearts-room .db-stage-arena {
+    padding: 0;
+  }
+}
+.hearts-play-placeholder {
+  border-radius: 0.6rem;
+  background: #d6dfd2;
+  color: #4c5a50;
+  font-weight: 650;
+}
+
+.hearts-room .db-opponent-strip small b {
+  font-weight: 500;
+}

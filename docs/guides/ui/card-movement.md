@@ -170,3 +170,11 @@ const origin = useGame((game) => game.cards.get(cardId).getOrigin());
 ```
 
 When a card lands, the table framework looks for its released drag copy first, then the control in its former zone, then the source zone or seat. It draws the flight in a portal so a clipped or scrolling zone keeps the moving card visible.
+
+## Land a completed trick before sweeping it
+
+Inside a `TableStage`, identify each visible card with `data-card={card.id}`, places with `data-zone` and `data-zone-host`, and seats with `data-player`. The stage measures the outgoing layout before React changes it. A hidden source travels back-first. Arrivals travel on a short arc and start from the drag copy when the player dropped the card. Put anything that should travel with a card, such as a value badge, inside its control. For a public trick swept into a hidden pile, set `data-flight-to-player={winnerId}` on the trick: cards leaving for one place gather into a stack, pause, then go together. The hand's existing flight handles confirmed draws.
+
+A simultaneous deal from a shuffled hidden deck into several hands can leave the observed origin unknown. When the rules publicly identify the deck, give its element `data-zone="deck" data-zone-host="table"` and the receiving card or region `data-flight-from-zone="deck" data-flight-from-host="table"` during the deal. The stage flies newly rendered arrivals from that anchor back-first only when the frame advances. Initial mounts, reconnect gaps and reduced motion skip the flight.
+
+Use `usePresentation(view, version, perspective, planBeats)` from `@dreamboard-games/table` to hold projected game views while the reducer continues normally. The planner receives the previous view, next view and projected events. Return beats with an id, a duration in milliseconds, and the view to show. A beat may carry a banner, sound cue and haptic. Render the returned view and supply `presentationKey={beat?.id}` to the stage so a held trick sweeps on release. Use a `StageBanner` with `onSkip={skip}` in the overlay. A following frame that plans no beats of its own lets the running beat finish over the live view instead of cutting it short. Reduced motion releases the live view immediately and exposes `announcement` for a status region. The Hearts reference game demonstrates an atomic four-card trick.

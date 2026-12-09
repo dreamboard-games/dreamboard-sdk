@@ -156,6 +156,9 @@ export function createSourceLifecycle(options: {
   };
   return {
     source,
+    resolveAsset(path: string) {
+      return closed ? undefined : assetUrls?.[path];
+    },
     retry() {
       if (closed || !pending) return;
       try {

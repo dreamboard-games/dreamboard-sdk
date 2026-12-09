@@ -114,6 +114,105 @@ try {
           page,
           story.id.endsWith("--japanese") ? "ja" : "en",
         );
+      if (story.id === "table-tablestage--tutorial-banner") {
+        const coach = page.getByRole("region", { name: "Learn the table" });
+        const banner = coach.locator(".db-stage-banner");
+        await expect(banner).toHaveText("Round oneYou lead");
+        await expect(banner).toHaveAttribute("data-tone", "win");
+        await expect(banner).toBeInViewport({ ratio: 1 });
+        await expect(
+          coach.getByText("Play a card from your hand."),
+        ).toBeInViewport({ ratio: 1 });
+        await page.locator(".db-stage-hand [data-value]").first().click();
+        await expect(
+          page.getByRole("button", { name: "Inspect card" }),
+        ).toBeVisible();
+        await coach.getByRole("button", { name: "Continue" }).click();
+        await expect(banner).toHaveCount(0);
+        await coach.getByRole("button", { name: "Replay" }).click();
+        await expect(banner).toBeVisible();
+        await coach.getByRole("button", { name: "Skip tutorial" }).click();
+        await expect(coach).toHaveCount(0);
+      }
+      if (story.id === "table-tablestage--committed-choice") {
+        const card = page.locator(".db-stage-hand [data-value]").first();
+        const id = await card.getAttribute("data-value");
+        await card.click();
+        await page
+          .locator("footer")
+          .getByRole("button", { name: "Send card", exact: true })
+          .click();
+        const dialog = page.getByRole("dialog", { name: "Send card" });
+        await expect(dialog).toContainText("Step 2 of 2");
+        await expect(dialog.getByLabel("Saved choices")).toContainText(id!);
+        await dialog
+          .getByRole("button", { name: "Table centre", exact: true })
+          .click();
+        await dialog.locator('[data-action="submit"]').click();
+        await expect(dialog).toHaveCount(0);
+        await expect(
+          page.getByRole("region", { name: "Played cards" }),
+        ).toContainText(id!);
+      }
+      if (story.id === "table-tablestage--fanned" && name === "phone") {
+        await page.getByRole("button", { name: /Browse .* cards/ }).click();
+        await page
+          .getByRole("dialog")
+          .locator('[data-value^="hearts-"]')
+          .first()
+          .click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page
+          .locator("footer")
+          .getByRole("button", { name: "Inspect card" })
+          .click();
+        await expect(
+          page.getByRole("dialog", { name: "Card inspection" }),
+        ).toContainText("hearts-");
+        await page
+          .getByRole("button", { name: "Close card inspection" })
+          .click();
+        await page
+          .locator("footer")
+          .getByRole("button", { name: "Play", exact: true })
+          .click();
+        await expect(
+          page.getByRole("region", { name: "Played cards" }),
+        ).toContainText("hearts-");
+      }
+      if (story.id === "table-tablestage--direct-play") {
+        const dock = page.locator(".db-stage-actions");
+        await expect(
+          dock.getByRole("button", { name: "Play", exact: true }),
+        ).toBeDisabled();
+        const before = await dock.boundingBox();
+        const heart = page
+          .locator('.db-stage-hand [data-value^="hearts-"]')
+          .first();
+        const id = await heart.getAttribute("data-value");
+        await heart.click();
+        await expect(heart).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+        await dock.getByRole("button", { name: "Inspect card" }).click();
+        await expect(
+          page.getByRole("dialog", { name: "Card inspection" }),
+        ).toBeVisible();
+        await page
+          .getByRole("button", { name: "Close card inspection" })
+          .click();
+        await dock.getByRole("button", { name: "Play", exact: true }).click();
+        await expect(
+          page.getByRole("region", { name: "Played cards" }),
+        ).toContainText(id!);
+        expect(await dock.boundingBox()).toEqual(before);
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollHeight <= innerHeight &&
+              document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+      }
       if (story.id === "table-gametable--standard") {
         const table = page.locator('main[data-phase="passing"]');
         await expect(table).toBeVisible();

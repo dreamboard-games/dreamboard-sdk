@@ -1,4 +1,6 @@
 import { useTableMessages } from "../table-locale";
+import { useInteractionPresentation } from "../interaction-presentation";
+import { useStagedCard, type CardTapMode } from "./table-stage";
 import type { TableAction } from "../types";
 import type { TableCard } from "../runtime";
 import type { SeatCardId } from "@dreamboard-games/sdk";
@@ -39,6 +41,8 @@ import { createPortal } from "react-dom";
 
 export interface CardControlProps<G = unknown> {
   cardId: SeatCardId<G>;
+  tapMode?: CardTapMode;
+  secondTapSubmits?: boolean;
   drag: CardGestureOptions<G>["drag"];
   renderCard(card: TableCard<G>, state: CardState): ReactNode;
   /**
@@ -73,9 +77,11 @@ export interface CardControlProps<G = unknown> {
   }): ReactNode;
 }
 
-/** The menu opener owns activation; card.select runs only when an action is chosen. */
+/** Taps stage a card within a tabletop, or open its contextual menu on an unbound surface. */
 export function CardControl({
   cardId,
+  tapMode,
+  secondTapSubmits = false,
   drag,
   renderCard,
   renderPreview = (card) => renderCard(card, "idle"),
@@ -92,6 +98,10 @@ export function CardControl({
   children,
 }: CardControlProps) {
   const text = useTableMessages();
+  const { actionLabel } = useInteractionPresentation();
+  const staged = useStagedCard();
+  const mode = tapMode ?? (staged ? "select" : "menu");
+  const feedback = useGame((game) => game.feedback);
   const presentation = useCardPresentation(cardId);
   const card = presentation.card;
   const browsing = useCardBrowsingContext();
@@ -129,7 +139,10 @@ export function CardControl({
   ) : (
     renderPreview(card)
   );
-  const selected = selection?.selected || card.getIsSelected();
+  const selected =
+    selection?.selected ||
+    card.getIsSelected() ||
+    staged?.selected?.id === card.id;
   const raised = selected || (open && card.getIsEligible());
   const state: CardState = raised
     ? "selected"
@@ -167,8 +180,8 @@ export function CardControl({
       data-action="select"
       data-hovered={(gesture.isActive && !dragging) || undefined}
       data-disabled={String(!card.getCanSelect())}
-      aria-haspopup="menu"
-      aria-expanded={open}
+      aria-haspopup={mode === "menu" ? "menu" : undefined}
+      aria-expanded={mode === "menu" ? open : undefined}
       aria-pressed={selected}
       aria-label={
         (presentation.hidden ? text.faceDownCard : getCardLabel?.(card)) ??
@@ -185,9 +198,54 @@ export function CardControl({
         const blocked = getBlockedCardAction(card, bindings);
         const pick = !blocked && actions.length === 1 ? actions[0] : null;
         const input = pick ? getCardActionInput(pick, cardId) : undefined;
-        if (pick && input && input.selectionMode === "many") {
-          if (onChooseAction) onChooseAction(pick);
+        const candidate = {
+          id: card.id,
+          bindings,
+          choose: onChooseAction,
+          preview,
+        };
+        if (mode !== "menu" && (blocked || !actions.length)) {
+          setShake((v) => v + 1);
+          feedback.play("card.invalid", "error");
+          staged?.stage(
+            candidate,
+            blocked ? text.cardActionBlocked(actionLabel(blocked)) : undefined,
+          );
+          if (browsing.inSheet) browsing.closeSheet();
+          return;
+        }
+        if (
+          pick &&
+          input &&
+          (input.selectionMode === "many" ||
+            mode === "instant" ||
+            (mode === "select" && selected && secondTapSubmits))
+        ) {
+          if (mode !== "menu")
+            feedback.play(
+              input.selectionMode === "many"
+                ? input.getIsSelected(cardId)
+                  ? "card.deselect"
+                  : "card.select"
+                : "card.place",
+              "light",
+            );
+          if (mode !== "menu" && staged && input.selectionMode === "single")
+            staged.commit(candidate, pick);
+          else if (onChooseAction) onChooseAction(pick);
+          else if (
+            mode !== "menu" &&
+            input.selectionMode === "single" &&
+            pick.getInputs().length === 1
+          )
+            pick.getSubmitHandler({ [input.key]: cardId })();
           else input.getSelectHandler(cardId)();
+          return;
+        }
+        if (mode !== "menu" && staged) {
+          feedback.play(selected ? "card.deselect" : "card.select", "light");
+          staged.stage(selected ? null : candidate);
+          if (browsing.inSheet) browsing.closeSheet();
           return;
         }
         setOpen(actions.length ? !open : true);
@@ -209,7 +267,11 @@ export function CardControl({
           control,
         })
       ) : (
-        <motion.div layoutId={card.id} initial={false} transition={cardSettle}>
+        <motion.div
+          layoutId={staged ? undefined : card.id}
+          initial={false}
+          transition={cardSettle}
+        >
           {control}
         </motion.div>
       )}
@@ -217,7 +279,11 @@ export function CardControl({
         (!overlay.settling || !overlay.landing) &&
         anchor &&
         createPortal(
-          <motion.div ref={overlay.ref} className="db-drag-overlay">
+          <motion.div
+            ref={overlay.ref}
+            className="db-drag-overlay"
+            data-drag-card={card.id}
+          >
             <motion.div
               layoutId={card.id}
               initial={false}

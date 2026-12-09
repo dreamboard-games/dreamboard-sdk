@@ -5,8 +5,7 @@ import {
   useGameShortcuts,
   useShortcutTarget,
   type GamePlayer,
-  HandDrawer,
-  Actions,
+  Hand,
   type GameCard as HandCard,
 } from "../game";
 import { PlayingCard, CardBack, type CardState } from "@dreamboard-games/table";
@@ -26,53 +25,25 @@ function renderCard(card: HandCard, state: CardState) {
   );
 }
 
-export function HandRow({ recipientName }: { recipientName: string }) {
+export function HandRow() {
   const game = useGame();
   const me = game.me;
   if (!me) return null;
-  const passing = game.phase.is("passing");
-  const play = game.interactions.find("playing.playCard");
-  const selected = game.zones.find("hand", me.id)?.getSelectedCardIds() ?? [];
   return (
-    <section className="grid gap-3" aria-label="Your cards">
-      <HandOrder hostId={me.id} />
-      <HandDrawer
+    <section className="hearts-hand-row" aria-label="Your cards">
+      <div className="hearts-hand-heading">
+        <strong>Your hand · {game.view?.hand.length}</strong>
+        <HandOrder hostId={me.id} />
+      </div>
+      <Hand
         zoneId="hand"
         hostId={me.id}
-        label={`Your hand · ${game.view?.hand.length ?? 0} cards`}
+        options={{ tuck: 0.1, focusScale: 1.4, angle: 1.5 }}
+        label="Your hand"
         className="hearts-hand"
         getCardLabel={cardLabel}
         renderCard={renderCard}
       />
-      {game.phase.is("playing") && (
-        <p>
-          {play?.getIsAvailable()
-            ? "Tap a legal card and choose Play card, or drag it up."
-            : "Waiting for the active player."}
-        </p>
-      )}
-      {passing && (
-        <>
-          <p aria-live="polite">
-            Passing to {recipientName}: {selected.length}/3 selected
-            {selected.length > 0
-              ? ` · ${selected
-                  .map(
-                    (id) =>
-                      game.view?.hand.find((card) => card.id === id)?.name ??
-                      id,
-                  )
-                  .join(", ")}`
-              : ""}
-          </p>
-          {game.interactions.find("passing.submit")?.getIsAvailable() && (
-            <Actions
-              interaction="passing.submit"
-              className="flex flex-wrap gap-3 [&_button]:min-h-11 [&_button]:rounded-xl [&_button]:border-2 [&_button]:border-slate-900 [&_button]:bg-white [&_button]:text-slate-900 [&_button]:px-4 [&_button]:py-2 [&_button]:disabled:opacity-50"
-            />
-          )}
-        </>
-      )}
     </section>
   );
 }
@@ -117,9 +88,6 @@ function HandOrder({ hostId }: { hostId: GamePlayer["id"] }) {
           </label>
         ))}
       </div>
-      <p className="text-sm text-slate-600">
-        Press S with a card or sort option focused to change order.
-      </p>
     </fieldset>
   );
 }

@@ -11,7 +11,7 @@ import {
 export const {
   Actions,
   GameProvider,
-  HandDrawer,
+  Hand,
   Inspector,
   useGame,
   useDragOverlay,
@@ -37,9 +37,7 @@ export const {
   },
 });
 export type GamePlayer = Player<typeof game>;
-export type GameCard = Parameters<
-  ComponentProps<typeof HandDrawer>["renderCard"]
->[0];
+export type GameCard = Parameters<ComponentProps<typeof Hand>["renderCard"]>[0];
 
 export const coverage = {
   "passing.submit": HandRow,

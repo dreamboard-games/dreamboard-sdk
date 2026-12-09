@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GameSource } from "@dreamboard-games/sdk";
 import { GameProvider, useGame } from "./game";
 import { App } from "./App";
@@ -18,6 +18,10 @@ function ErrorNotice({
   source: GameSource;
   dismiss(): void;
 }) {
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    notice.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   const version = useGame((state) => state.version);
   const me = useGame((state) => state.me?.id ?? null);
   if (
@@ -29,6 +33,7 @@ function ErrorNotice({
     return null;
   return (
     <div
+      ref={notice}
       role="alert"
       className="flex items-center justify-between gap-3 border-b-2 border-red-800 bg-red-50 p-4 text-red-950"
     >
@@ -65,12 +70,15 @@ export function GameShell({
       }}
     >
       {children}
-      <ErrorNotice
-        error={error}
-        source={source}
-        dismiss={() => setError(null)}
+      <App
+        notice={
+          <ErrorNotice
+            error={error}
+            source={source}
+            dismiss={() => setError(null)}
+          />
+        }
       />
-      <App />
     </GameProvider>
   );
 }

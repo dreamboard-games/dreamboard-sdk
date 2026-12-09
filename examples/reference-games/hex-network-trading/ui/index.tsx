@@ -6,5 +6,5 @@ import "./style.css";
 export { App, default } from "./App";
 
 createRoot(document.getElementById("root")!).render(
-  <GameShell source={iframeSource()} />,
+  <GameShell source={iframeSource({ ownsTurnFeedback: true })} />,
 );

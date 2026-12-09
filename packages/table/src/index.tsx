@@ -128,3 +128,8 @@ export * from "./components/scenario-controls";
 export * from "./components/square-grid";
 export * from "./components/standings";
 export * from "./components/zone-actions";
+
+export * from "./components/learning";
+export * from "./components/table-stage";
+export * from "./components/presentation";
+export * from "./components/card-flight";

@@ -66,6 +66,11 @@ export type SourceState =
       readonly failure: null;
     };
 export interface GameSource {
+  playHaptic?(style: import("../../shared/haptics.js").HapticStyle): boolean;
+  readonly presentation?: Pick<
+    Store<import("./iframe.js").PluginPresentation>,
+    "get" | "subscribe"
+  >;
   readonly store: Pick<Store<SourceState>, "get" | "subscribe">;
   dispose(): void;
 }

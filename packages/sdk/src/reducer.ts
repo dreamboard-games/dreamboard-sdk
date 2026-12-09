@@ -176,3 +176,5 @@ export type {
   BoardEdgeId,
   BoardVertexId,
 } from "./shared/domain/board-identities.js";
+
+export { materializeTutorialInitialization } from "./reducer/manifest/tutorial-initialization.js";

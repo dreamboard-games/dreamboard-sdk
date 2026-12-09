@@ -1,5 +1,5 @@
 export { staticSource } from "./static.js";
-export { iframeSource } from "./iframe.js";
+export { iframeSource, type PluginPresentation } from "./iframe.js";
 export { hostSource } from "./host-websocket.js";
 export type {
   GameSource,
