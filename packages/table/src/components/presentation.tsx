@@ -153,9 +153,20 @@ export function StageBanner({
     const interactive = Boolean(onSkip);
     const body = (
       <>
-        <div className="db-stage-ribbon" data-has-media={media ? "true" : undefined}>
-          <span className="db-stage-ribbon-rule" data-edge="top" aria-hidden="true" />
-          <span className="db-stage-ribbon-rule" data-edge="bottom" aria-hidden="true" />
+        <div
+          className="db-stage-ribbon"
+          data-has-media={media ? "true" : undefined}
+        >
+          <span
+            className="db-stage-ribbon-rule"
+            data-edge="top"
+            aria-hidden="true"
+          />
+          <span
+            className="db-stage-ribbon-rule"
+            data-edge="bottom"
+            aria-hidden="true"
+          />
           <span className="db-stage-ribbon-glint" aria-hidden="true" />
           {tone === "win" && (
             <span className="db-stage-ribbon-sparks" aria-hidden="true">
@@ -175,7 +186,9 @@ export function StageBanner({
           <div className="db-stage-ribbon-body">
             {media && <div className="db-stage-ribbon-media">{media}</div>}
             <span role="status" className="db-stage-banner-text">
-              {eyebrow && <em className="db-stage-banner-eyebrow">{eyebrow}</em>}
+              {eyebrow && (
+                <em className="db-stage-banner-eyebrow">{eyebrow}</em>
+              )}
               <strong>{title}</strong>
               {subtitle && <small>{subtitle}</small>}
             </span>

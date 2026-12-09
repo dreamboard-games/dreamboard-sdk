@@ -179,8 +179,12 @@ export function CardControl({
       data-card={card.id}
       data-action="select"
       data-hovered={(gesture.isActive && !dragging) || undefined}
-      data-disabled={mode === "inspect" ? undefined : String(!card.getCanSelect())}
-      aria-haspopup={mode === "menu" ? "menu" : mode === "inspect" ? "dialog" : undefined}
+      data-disabled={
+        mode === "inspect" ? undefined : String(!card.getCanSelect())
+      }
+      aria-haspopup={
+        mode === "menu" ? "menu" : mode === "inspect" ? "dialog" : undefined
+      }
       aria-expanded={mode === "menu" ? open : undefined}
       aria-pressed={mode === "inspect" ? undefined : selected}
       aria-label={
