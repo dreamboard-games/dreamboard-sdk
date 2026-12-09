@@ -8,6 +8,7 @@ import {
   type PackageExportTarget,
 } from "./lib/package-json.ts";
 import { catalogVersion, readCatalogs } from "./reference/catalogs.ts";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
@@ -539,6 +540,7 @@ async function verifyPackedPackage(
           dependencies: {
             // This consumer exercises every facade, including optional adapters.
             ...manifest.peerDependencies,
+            zod: catalogVersion(catalogs, "zod", "catalog:"),
             "@types/react": catalogVersion(
               catalogs,
               "@types/react",
@@ -614,6 +616,28 @@ async function verifyPackedPackage(
         sdkVersion: z.literal(manifest.version),
         compilerVersion: z.literal(manifest.version),
       }).parse(JSON.parse(output));
+      await writeFile(path.join(consumer, "invalid.bin"), Buffer.from([0xff]));
+      const rejected = spawnSync(
+        "pnpm",
+        ["exec", "dreamboard-compile", "check", "--json"],
+        {
+          cwd: consumer,
+          encoding: "utf8",
+        },
+      );
+      if (rejected.status !== 1)
+        throw new Error("Expected an invalid game to exit with code 1.");
+      z.object({
+        status: z.literal("rejected"),
+        diagnostics: z
+          .array(
+            z.object({
+              code: z.literal("UNSUPPORTED_BINARY_SOURCE"),
+              context: z.object({ file: z.literal("invalid.bin") }),
+            }),
+          )
+          .length(1),
+      }).parse(JSON.parse(rejected.stdout));
     }
     const contractsDir = path.join(
       packagesDir,

@@ -21,7 +21,7 @@ The default evaluator executes trusted local game modules in a Node 26 subproces
 
 ## Checking a game
 
-From a game Git working tree with its pinned SDK dependencies installed, run
+From a game Git working tree, run `pnpm install --frozen-lockfile` to install its pinned dependencies, then run
 `pnpm exec dreamboard-compile check` on Node 26. It checks the preview profile
 using the current working files, including new files Git would include. Use
 `--json` for diagnostics with the compiler and SDK versions. A rejected game
