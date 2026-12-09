@@ -49,6 +49,7 @@ export function iframeSource(
   const target = window;
   const parent = target.parent;
   let channel: { id: string; origin: string } | null = null;
+  let pendingRenderError: Error | null = null;
   let negotiated = false;
   let sequence = 0;
   let receivedSequence = -1;
@@ -77,6 +78,22 @@ export function iframeSource(
     const { connection } = lifecycle.source.store.get();
     return connection !== "closed" && connection !== "failed";
   };
+  function reportRenderError(error: Error) {
+    if (!isOpen()) return;
+    if (!channel) {
+      pendingRenderError = error;
+      return;
+    }
+    try {
+      send({
+        type: "runtime.error",
+        code: "ui-render-error",
+        message: error.message,
+      });
+    } finally {
+      lifecycle.fail(error);
+    }
+  }
   function receive(event: MessageEvent) {
     if (event.source !== parent) return;
     const parsed = HostToPluginEnvelopeSchema.safeParse(event.data);
@@ -116,6 +133,11 @@ export function iframeSource(
     receivedSequence = envelope.sequence;
     const payload = envelope.payload;
     if (payload.type === "runtime.init") {
+      if (pendingRenderError) {
+        reportRenderError(pendingRenderError);
+        pendingRenderError = null;
+        return;
+      }
       lifecycle.session(payload.session);
       if (isOpen()) {
         // Older hosts can ignore the capability and still receive ready.
@@ -162,6 +184,7 @@ export function iframeSource(
   target.addEventListener("message", receive);
   return {
     ...lifecycle.source,
+    reportRenderError,
     presentation,
     resolveAsset: lifecycle.resolveAsset,
     playHaptic(style) {

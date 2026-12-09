@@ -5,6 +5,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { createGameHook } from "./create-game-hook.js";
 import { createTestSource } from "../testing/sources/test-source.js";
+import { iframeSource } from "../headless/sources/iframe.js";
+import {
+  DREAMBOARD_PLUGIN_PROTOCOL,
+  DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
+  type HostToPluginPayload,
+  type PluginToHostEnvelope,
+} from "../shared/protocol/protocol.js";
 import { frame, session } from "../headless/sources/__fixtures__/frames.js";
 import type {
   SourceSnapshot,
@@ -70,6 +77,80 @@ async function mount(element: ReactElement) {
     render: async (next: ReactElement) => act(async () => root.render(next)),
   };
 }
+
+test.each(["before init", "on first frame"])(
+  "a render failure %s shows a fallback and reports once on the initialized iframe channel",
+  async (timing) => {
+    const { GameProvider, useGame } = createGameHook()({});
+    const source = iframeSource();
+    const posted = vi
+      .spyOn(window.parent, "postMessage")
+      .mockImplementation(() => {});
+    const onError = vi.fn();
+    let sequence = 0;
+    const receive = (payload: HostToPluginPayload) =>
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          source: window.parent,
+          origin: "https://studio.example",
+          data: {
+            protocol: DREAMBOARD_PLUGIN_PROTOCOL,
+            version: DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
+            channelId: "test-channel",
+            sequence: ++sequence,
+            payload,
+          },
+        }),
+      );
+    function Game() {
+      const frame = useGame((game) => game.snapshot);
+      if (frame || timing === "before init")
+        throw new Error("Could not draw the table");
+      return <p>Waiting for frame</p>;
+    }
+
+    try {
+      const { host } = await mount(
+        <StrictMode>
+          <GameProvider source={source} onError={onError}>
+            <Game />
+          </GameProvider>
+        </StrictMode>,
+      );
+      expect(posted).not.toHaveBeenCalled();
+      await act(async () => {
+        receive({ type: "runtime.init", session });
+        receive({ type: "gameplay.frame", frame: frame() });
+      });
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+        "The game could not be displayed.",
+      );
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(source.store.get().connection).toBe("failed");
+      const errors = posted.mock.calls.filter(
+        ([msg]) =>
+          (msg as PluginToHostEnvelope).payload.type === "runtime.error",
+      );
+      expect(errors).toMatchObject([
+        [
+          {
+            protocol: DREAMBOARD_PLUGIN_PROTOCOL,
+            version: DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
+            channelId: "test-channel",
+            payload: {
+              type: "runtime.error",
+              code: "ui-render-error",
+              message: "Could not draw the table",
+            },
+          },
+          "https://studio.example",
+        ],
+      ]);
+    } finally {
+      posted.mockRestore();
+    }
+  },
+);
 
 test("selectors isolate renders and Subscribe uses immutable selected values", async () => {
   const source = createTestSource(snapshot());
