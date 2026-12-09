@@ -586,6 +586,7 @@ async function verifyPackedPackage(
       "utf8",
     );
     run(process.execPath, [probe], { cwd: consumer });
+    await rm(probe);
     if (name === "@dreamboard-games/compiler") {
       const game = path.join(rootDir, "templates/game");
       await cp(path.join(game, "app"), path.join(consumer, "app"), {
