@@ -31,6 +31,7 @@ import type {
   TargetOptions,
 } from "../headless/targets.js";
 import {
+  Component,
   createContext,
   useContext,
   useId,
@@ -143,6 +144,31 @@ export interface DragOverlay<G> {
   readonly ref: (element: HTMLElement | null) => (() => void) | undefined;
 }
 
+class GameRenderBoundary extends Component<
+  {
+    children?: ReactNode;
+    report(error: Error): void;
+  },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(cause: unknown) {
+    this.props.report(
+      cause instanceof Error ? cause : new Error(String(cause)),
+    );
+  }
+  render() {
+    return this.state.failed ? (
+      <p role="alert">The game could not be displayed.</p>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
 /** Bind erased game types and features; each provider owns its source lifetime. */
 export function createGameHook<Game, Source extends GameSource = GameSource>() {
   return function <const Enabled extends Features = Record<never, never>>(
@@ -212,7 +238,15 @@ export function createGameHook<Game, Source extends GameSource = GameSource>() {
       return owned ? (
         <Context.Provider value={owned.instance}>
           <GestureContext.Provider value={owned.session}>
-            {children}
+            <GameRenderBoundary
+              report={(error) => {
+                if (options.source.reportRenderError)
+                  options.source.reportRenderError(error);
+                else options.onError?.(error);
+              }}
+            >
+              {children}
+            </GameRenderBoundary>
           </GestureContext.Provider>
         </Context.Provider>
       ) : null;

@@ -252,3 +252,70 @@ test("an empty hand preserves the card aspect ratio measured before it emptied",
     vi.restoreAllMocks();
   }
 });
+
+test("a shared draw pile opens its authored menu child", async () => {
+  const { createTable } = await import("./index");
+  const { GameProvider, GameTable, TableZone } = createTable<unknown>();
+  const source = createTestSource({
+    me: "alice",
+    players: [{ playerId: "alice", displayName: "Alice" }],
+    version: 1,
+    frame: {
+      players: ["alice"],
+      events: [],
+      view: {},
+      flow: {
+        currentPhase: "play",
+        activePlayers: ["alice"],
+        simultaneousPhase: null,
+      },
+      availableInteractions: [],
+      zones: {
+        deck: {
+          table: {
+            metadata: { name: "Deck", scope: "shared", visibility: "hidden" },
+            tiles: [],
+            cardIds: ["back"],
+            cardViewsById: {},
+            cardBacksById: {},
+            playableByCardId: {},
+          },
+        },
+      },
+    },
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <GameTable
+            renderZone={(zone, hostId) => (
+              <TableZone
+                zone={zone}
+                hostId={hostId}
+                draw={{
+                  interaction: "play.draw",
+                  destinationZoneId: "hand",
+                  destinationHostId: "alice",
+                  menu: <button>Deal to everyone</button>,
+                }}
+              />
+            )}
+          />
+        </GameProvider>,
+      ),
+    );
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[data-draw-pile="deck"]')!.click(),
+    );
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "Deal to everyone",
+    );
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

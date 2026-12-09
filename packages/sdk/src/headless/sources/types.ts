@@ -66,6 +66,8 @@ export type SourceState =
       readonly failure: null;
     };
 export interface GameSource {
+  /** Notify the presentation host that the game UI cannot render. */
+  reportRenderError?(error: Error): void;
   playHaptic?(style: import("../../shared/haptics.js").HapticStyle): boolean;
   readonly presentation?: Pick<
     Store<import("./iframe.js").PluginPresentation>,
