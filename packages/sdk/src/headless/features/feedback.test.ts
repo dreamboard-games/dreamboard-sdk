@@ -187,9 +187,22 @@ describe("feedbackFeature", () => {
     // All 5 Kenney CC0 samples warm up immediately on first gesture.
     expect(audio.decoded.length).toBe(5);
 
+    env.source.presentation.setState(() => ({
+      mode: "play",
+      preferences: {
+        muted: false,
+        haptics: true,
+        volume: 0.25,
+        suppressFrameFeedback: true,
+      },
+    }));
+    game.feedback.playFrame("card.place");
+    await Promise.resolve();
+    expect(audio.bufferSources).toHaveLength(0);
     game.feedback.play("card.place");
     await Promise.resolve();
     expect(audio.bufferSources.length).toBe(1);
+    expect(audio.gains[0]?.values).toContain(0.25);
     expect(audio.gains.some((g) => g.values.includes(0.62))).toBe(true);
 
     // Coalesces immediate duplicate card.place within the 90ms window.

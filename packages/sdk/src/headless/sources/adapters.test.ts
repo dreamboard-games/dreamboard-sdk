@@ -235,13 +235,19 @@ describe("iframe source", () => {
     expect(source.store.get().snapshot).toBeNull();
     receive({ type: "runtime.init", session });
     expect(
-      parent.postMessage.mock.calls.slice(0, 3).map(([item]) => item.payload),
+      parent.postMessage.mock.calls.slice(0, 4).map(([item]) => item.payload),
     ).toEqual([
       { type: "runtime.capabilities", compactGameplayFrames: true },
       {
         type: "runtime.capabilities",
         compactGameplayFrames: true,
         supportsPresentation: true,
+      },
+      {
+        type: "runtime.capabilities",
+        compactGameplayFrames: true,
+        supportsPresentation: true,
+        supportsFeedbackPreferences: true,
       },
       { type: "runtime.ready" },
     ]);

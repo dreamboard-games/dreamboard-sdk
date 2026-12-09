@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../ui/button";
 import { CardBack } from "./card";
+import { CardControl } from "./card-control";
 import { CardRow } from "./card-row";
 import { Hand } from "./hand";
 import { DrawPile } from "./draw-pile";
@@ -107,6 +108,36 @@ export function TableZone({
         additive ? [...game.cardSelection.cardIds, ...ids] : ids,
       ),
   });
+
+  if (zone.layout.display === "reference" && zone.scope === "shared")
+    return (
+      <section
+        data-zone={zone.id}
+        data-zone-host={hostId}
+        data-display="reference"
+        className="db-table-zone"
+        aria-label={zone.name}
+      >
+        <div className="db-table-cards">
+          {cards.map((card) => (
+            <CardControl
+              key={card.id}
+              cardId={card.id}
+              clickOnly
+              tapMode="inspect"
+              drag={false}
+              className="db-table-table-card"
+              renderCard={renderCard}
+              renderPreview={renderPreview}
+              getCardLabel={(item) => cardLabel(item, text.faceDownCard)}
+            />
+          ))}
+        </div>
+        <span className="db-table-zone-label db-table-zone-caption">
+          {zone.name}
+        </span>
+      </section>
+    );
 
   const ownedActions =
     owned && pile && zone.visibility !== "public" && shuffleAction ? (

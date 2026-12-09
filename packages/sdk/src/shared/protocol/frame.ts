@@ -21,6 +21,9 @@ export interface PluginPlayerSummary {
 export type PluginLaunchMode = "play" | "rules" | "tutorial";
 export interface PluginPreferences {
   readonly muted: boolean;
+  readonly volume?: number;
+  /** Silent snapshot navigation and the first frame back at live play. */
+  readonly suppressFrameFeedback?: boolean;
   readonly haptics: boolean;
 }
 export interface PluginSessionDescriptor {

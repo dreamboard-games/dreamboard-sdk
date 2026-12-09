@@ -25,7 +25,6 @@ import { motion, useMotionValue, type MotionValue } from "motion/react";
 import {
   memo,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -407,14 +406,6 @@ export function Hand({
   );
   // A mouse crossing a sliver between moving cards keeps its last card in
   // focus, so a slow sweep never drops the hand; leaving the hand clears it.
-  const feedback = useGame((game) => game.feedback);
-  const previousScrub = useRef<CardId | null>(null);
-  useEffect(() => {
-    const id = browsing.session ? activeCardId : null;
-    if (id && previousScrub.current && id !== previousScrub.current)
-      feedback.play("card.slide", "tick");
-    previousScrub.current = id;
-  }, [activeCardId, browsing.session, feedback]);
   const [lastPointed, setLastPointed] = useState<CardId | null>(null);
   const pointed = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" || event.buttons !== 0) return;
@@ -422,10 +413,7 @@ export function Hand({
       .closest("[data-card]")
       ?.getAttribute("data-card");
     const id = ids.find((candidate) => candidate === value);
-    if (id !== undefined && id !== lastPointed) {
-      feedback.play("card.slide", "tick");
-      setLastPointed(id);
-    }
+    if (id !== undefined && id !== lastPointed) setLastPointed(id);
   };
   // Keep a picked-up card readable if the mouse stays in its hand. Capture
   // and shared-layout motion can prevent the layer receiving pointerleave.

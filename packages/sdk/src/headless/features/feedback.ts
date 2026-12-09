@@ -21,7 +21,8 @@ export interface FeedbackOptions {
   sounds?: Partial<
     Record<
       FeedbackCue,
-      string | ((context: AudioContext, step?: number) => void)
+      | string
+      | ((context: AudioContext, step?: number, output?: AudioNode) => void)
     >
   >;
   onEvent?(
@@ -66,6 +67,7 @@ function getNoiseBuffer(context: AudioContext): AudioBuffer | null {
 
 function playNoiseBurst(
   context: AudioContext,
+  output: AudioNode,
   at: number,
   options: {
     duration: number;
@@ -100,13 +102,14 @@ function playNoiseBurst(
   gain.gain.setValueAtTime(0.0001, at);
   gain.gain.exponentialRampToValueAtTime(options.gain, at + attack);
   gain.gain.exponentialRampToValueAtTime(0.0001, at + options.duration);
-  source.connect(filter).connect(gain).connect(context.destination);
+  source.connect(filter).connect(gain).connect(output);
   source.start(at);
   source.stop(at + options.duration + 0.01);
 }
 
 function playTone(
   context: AudioContext,
+  output: AudioNode,
   at: number,
   options: {
     frequency: number;
@@ -136,9 +139,9 @@ function playTone(
     const filter = context.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(options.filterHz, at);
-    oscillator.connect(filter).connect(gain).connect(context.destination);
+    oscillator.connect(filter).connect(gain).connect(output);
   } else {
-    oscillator.connect(gain).connect(context.destination);
+    oscillator.connect(gain).connect(output);
   }
   oscillator.start(at);
   oscillator.stop(at + options.duration + 0.015);
@@ -157,25 +160,30 @@ function playTone(
       0.0001,
       at + options.duration * 0.65,
     );
-    overtone.connect(overtoneGain).connect(context.destination);
+    overtone.connect(overtoneGain).connect(output);
     overtone.start(at);
     overtone.stop(at + options.duration * 0.65 + 0.015);
   }
 }
 
-function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
+function playSynthCue(
+  context: AudioContext,
+  output: AudioNode,
+  cue: SynthCue,
+  step: number,
+) {
   const now = context.currentTime;
   const clampedStep = Math.max(0, Math.min(step, 8));
   const pitchScale = 2 ** (clampedStep / 12);
   switch (cue) {
     case "button.tap":
-      playNoiseBurst(context, now, {
+      playNoiseBurst(context, output, now, {
         duration: 0.018,
         frequency: 1550,
         q: 1.8,
         gain: 0.075,
       });
-      playTone(context, now, {
+      playTone(context, output, now, {
         frequency: 245,
         endFrequency: 118,
         duration: 0.036,
@@ -185,13 +193,13 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
       });
       return;
     case "card.select":
-      playNoiseBurst(context, now, {
+      playNoiseBurst(context, output, now, {
         duration: 0.016,
         frequency: 2300,
         q: 1.9,
         gain: 0.06,
       });
-      playTone(context, now, {
+      playTone(context, output, now, {
         frequency: 392 * pitchScale,
         endFrequency: 440 * pitchScale,
         duration: 0.072,
@@ -202,7 +210,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
       });
       return;
     case "card.deselect":
-      playTone(context, now, {
+      playTone(context, output, now, {
         frequency: 330,
         endFrequency: 220,
         duration: 0.062,
@@ -212,7 +220,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
       });
       return;
     case "card.invalid":
-      playTone(context, now, {
+      playTone(context, output, now, {
         frequency: 130,
         endFrequency: 72,
         duration: 0.068,
@@ -220,7 +228,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
         type: "triangle",
         filterHz: 420,
       });
-      playTone(context, now + 0.072, {
+      playTone(context, output, now + 0.072, {
         frequency: 102,
         endFrequency: 58,
         duration: 0.075,
@@ -230,7 +238,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
       });
       return;
     case "card.sweep":
-      playNoiseBurst(context, now, {
+      playNoiseBurst(context, output, now, {
         duration: 0.185,
         frequency: 1050,
         endFrequency: 360,
@@ -240,7 +248,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
       });
       return;
     case "turn.start":
-      playTone(context, now, {
+      playTone(context, output, now, {
         frequency: 587.33,
         duration: 0.19,
         gain: 0.095,
@@ -248,7 +256,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
         filterHz: 2100,
         harmonic: 0.22,
       });
-      playTone(context, now + 0.085, {
+      playTone(context, output, now + 0.085, {
         frequency: 880,
         duration: 0.23,
         gain: 0.09,
@@ -258,14 +266,14 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
       });
       return;
     case "moment.settle":
-      playTone(context, now, {
+      playTone(context, output, now, {
         frequency: 261.63,
         duration: 0.19,
         gain: 0.085,
         type: "triangle",
         filterHz: 1400,
       });
-      playTone(context, now + 0.036, {
+      playTone(context, output, now + 0.036, {
         frequency: 392,
         duration: 0.22,
         gain: 0.075,
@@ -274,7 +282,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
       });
       return;
     case "moment.callout":
-      playTone(context, now, {
+      playTone(context, output, now, {
         frequency: 440,
         duration: 0.24,
         gain: 0.105,
@@ -282,7 +290,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
         filterHz: 2400,
         harmonic: 0.25,
       });
-      playTone(context, now + 0.032, {
+      playTone(context, output, now + 0.032, {
         frequency: 659.25,
         duration: 0.27,
         gain: 0.095,
@@ -293,7 +301,7 @@ function playSynthCue(context: AudioContext, cue: SynthCue, step: number) {
       return;
     case "moment.win":
       [392, 493.88, 587.33, 783.99].forEach((hz, index) => {
-        playTone(context, now + index * 0.048, {
+        playTone(context, output, now + index * 0.048, {
           frequency: hz,
           duration: index === 3 ? 0.34 : 0.24,
           gain: index === 3 ? 0.105 : 0.095,
@@ -312,6 +320,7 @@ export function feedbackFeature<G>(
   options: FeedbackOptions = {},
 ) {
   let audio: AudioContext | undefined;
+  let output: GainNode | undefined;
   let active = false;
   const lastPlayed = new Map<FeedbackCue, number>();
   const samples = new Map<string, Promise<AudioBuffer>>();
@@ -344,9 +353,12 @@ export function feedbackFeature<G>(
 
   function unlock() {
     if (typeof AudioContext === "undefined" || prefs()?.muted) return;
-    const created = !audio;
-    audio ??= new AudioContext();
-    if (created) warmSamples(audio);
+    if (!audio) {
+      audio = new AudioContext({ latencyHint: "interactive" });
+      output = audio.createGain();
+      output.connect(audio.destination);
+      warmSamples(audio);
+    }
     if (audio.state === "suspended") void audio.resume().catch(() => {});
   }
   function enable() {
@@ -362,6 +374,7 @@ export function feedbackFeature<G>(
     document.removeEventListener("keydown", unlock, true);
     if (audio) void audio.close().catch(() => {});
     audio = undefined;
+    output = undefined;
     samples.clear();
     lastPlayed.clear();
   }
@@ -386,11 +399,19 @@ export function feedbackFeature<G>(
         navigator.vibrate?.(hapticPatterns[haptic]);
     }
     const context = audio;
-    if (!cue || !context || context.state !== "running" || prefs()?.muted)
+    if (
+      !cue ||
+      !context ||
+      !output ||
+      context.state !== "running" ||
+      prefs()?.muted
+    )
       return;
+    const destination = output;
+    destination.gain.setValueAtTime(prefs()?.volume ?? 1, context.currentTime);
     const override = options.sounds?.[cue];
     if (typeof override === "function") {
-      override(context, step);
+      override(context, step, destination);
       return;
     }
     const sample =
@@ -414,13 +435,16 @@ export function feedbackFeature<G>(
             0.96 + Math.random() * 0.08 + Math.min(step, 8) * 0.015;
           const gain = context.createGain();
           gain.gain.setValueAtTime(gainLevel, context.currentTime);
-          node.connect(gain).connect(context.destination);
+          node.connect(gain).connect(destination);
           node.start();
         })
         .catch(() => {});
       return;
     }
-    playSynthCue(context, cue as SynthCue, step);
+    playSynthCue(context, destination, cue as SynthCue, step);
+  }
+  function playFrame(cue?: FeedbackCue, haptic?: HapticStyle, step = 0) {
+    if (!prefs()?.suppressFrameFeedback) play(cue, haptic, step);
   }
   // Subscribe lazily: features are composed before the complete model exists.
   let last = game.snapshot;
@@ -439,14 +463,14 @@ export function feedbackFeature<G>(
       !previous.frame.flow.activePlayers.includes(previous.me) &&
       next.frame.flow.activePlayers.includes(next.me)
     )
-      play("turn.start", "light");
+      playFrame("turn.start", "light");
     for (const event of next.frame.events) {
       const feedback = options.onEvent?.(event);
-      if (feedback) play(feedback.cue, feedback.haptic);
+      if (feedback) playFrame(feedback.cue, feedback.haptic);
     }
   });
   return {
-    root: { feedback: { play, enable } },
+    root: { feedback: { play, playFrame, enable } },
     dispose() {
       unsubscribe();
       disable();

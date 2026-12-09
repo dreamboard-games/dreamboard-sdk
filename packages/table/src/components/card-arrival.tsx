@@ -40,6 +40,13 @@ export function CardArrival({
 }) {
   const reduced = useReducedMotion();
   const feedback = useGame((game) => game.feedback);
+  useLayoutEffect(() => {
+    feedback.playFrame(
+      hidden ? "card.flip" : "card.deal",
+      undefined,
+      staggerIndex,
+    );
+  }, [feedback, hidden, staggerIndex]);
   const [phase, setPhase] = useState<"waiting" | "flight" | "flip">(
     landed ? "waiting" : origin ? "flight" : "flip",
   );
@@ -117,11 +124,6 @@ export function CardArrival({
         delay: Math.min(staggerIndex * 0.045, 0.32),
       }}
       onAnimationComplete={() => {
-        feedback.play(
-          hidden ? "card.flip" : "card.deal",
-          undefined,
-          staggerIndex,
-        );
         moving.current = false;
         if (flipped.current) onComplete();
         else setPhase("flip");
