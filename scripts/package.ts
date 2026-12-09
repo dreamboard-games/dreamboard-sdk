@@ -8,9 +8,11 @@ import {
   type PackageExportTarget,
 } from "./lib/package-json.ts";
 import { catalogVersion, readCatalogs } from "./reference/catalogs.ts";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
+  cp,
   mkdir,
   mkdtemp,
   readFile,
@@ -115,7 +117,7 @@ export async function assertPublicationBoundary(): Promise<void> {
       throw new Error(`${manifest.name} must remain private.`);
     }
   }
-  if (publicPackages.sort().join() !== publicPackageNames.join()) {
+  if (publicPackages.sort().join() !== [...publicPackageNames].sort().join()) {
     throw new Error(
       `Expected ${publicPackageNames.join(", ")} to be public; found ${publicPackages.join(", ") || "none"}.`,
     );
@@ -498,7 +500,8 @@ async function verifyPackedPackage(
         }
       }
     }
-    assertPeerHygiene(manifest, "packed package.json");
+    if (name !== "@dreamboard-games/compiler")
+      assertPeerHygiene(manifest, "packed package.json");
     await assertSdkExportTargets(packageRoot);
     await assertNoDanglingDeclarations(packageRoot);
     await assertNoPrivateImports(packageRoot);
@@ -526,9 +529,18 @@ async function verifyPackedPackage(
             .required({ packageManager: true })
             .parse(await readJson(path.join(rootDir, "package.json")))
             .packageManager,
+          pnpm: {
+            overrides: Object.fromEntries(
+              Object.entries(tarballs).map(([pkg, file]) => [
+                pkg,
+                `file:${file}`,
+              ]),
+            ),
+          },
           dependencies: {
             // This consumer exercises every facade, including optional adapters.
             ...manifest.peerDependencies,
+            zod: catalogVersion(catalogs, "zod", "catalog:"),
             "@types/react": catalogVersion(
               catalogs,
               "@types/react",
@@ -540,10 +552,7 @@ async function verifyPackedPackage(
               "catalog:",
             ),
             ...Object.fromEntries(
-              Object.entries(tarballs).map(([pkg, file]) => [
-                pkg,
-                `file:${file}`,
-              ]),
+              publicPackageNames.map((pkg) => [pkg, manifest.version]),
             ),
           },
         },
@@ -577,6 +586,60 @@ async function verifyPackedPackage(
       "utf8",
     );
     run(process.execPath, [probe], { cwd: consumer });
+    await rm(probe);
+    if (name === "@dreamboard-games/compiler") {
+      const game = path.join(rootDir, "templates/game");
+      await cp(path.join(game, "app"), path.join(consumer, "app"), {
+        recursive: true,
+      });
+      await cp(
+        path.join(game, "manifest.ts"),
+        path.join(consumer, "manifest.ts"),
+      );
+      await mkdir(path.join(consumer, "ui"));
+      await writeFile(
+        path.join(consumer, "ui/index.tsx"),
+        "document.title = 'Counter';",
+      );
+      await writeFile(
+        path.join(consumer, "rule.md"),
+        "Add one to the counter.",
+      );
+      await writeFile(path.join(consumer, ".gitignore"), "node_modules/\n");
+      run("git", ["init", "--quiet"], { cwd: consumer });
+      const output = run(
+        "pnpm",
+        ["exec", "dreamboard-compile", "check", "--json"],
+        { cwd: consumer, capture: true },
+      );
+      z.object({
+        status: z.literal("compiled"),
+        sdkVersion: z.literal(manifest.version),
+        compilerVersion: z.literal(manifest.version),
+      }).parse(JSON.parse(output));
+      await writeFile(path.join(consumer, "invalid.bin"), Buffer.from([0xff]));
+      const rejected = spawnSync(
+        "pnpm",
+        ["exec", "dreamboard-compile", "check", "--json"],
+        {
+          cwd: consumer,
+          encoding: "utf8",
+        },
+      );
+      if (rejected.status !== 1)
+        throw new Error("Expected an invalid game to exit with code 1.");
+      z.object({
+        status: z.literal("rejected"),
+        diagnostics: z
+          .array(
+            z.object({
+              code: z.literal("UNSUPPORTED_BINARY_SOURCE"),
+              context: z.object({ file: z.literal("invalid.bin") }),
+            }),
+          )
+          .length(1),
+      }).parse(JSON.parse(rejected.stdout));
+    }
     const contractsDir = path.join(
       packagesDir,
       path.basename(name),
@@ -619,13 +682,20 @@ async function verifyPackedPackage(
 export async function packPackages(outputDirectory: string) {
   const sdk = await packPackage("@dreamboard-games/sdk", outputDirectory);
   const table = await packPackage("@dreamboard-games/table", outputDirectory);
-  if (sdk.version !== table.version)
-    throw new Error("The SDK and table must use the same release version.");
+  const compiler = await packPackage(
+    "@dreamboard-games/compiler",
+    outputDirectory,
+  );
+  if (sdk.version !== table.version || sdk.version !== compiler.version)
+    throw new Error(
+      "The SDK, table and compiler must use the same release version.",
+    );
   const tarballs = {
     "@dreamboard-games/sdk": sdk.path,
     "@dreamboard-games/table": table.path,
+    "@dreamboard-games/compiler": compiler.path,
   };
-  return { packages: [sdk, table], tarballs };
+  return { packages: [sdk, table, compiler], tarballs };
 }
 
 export async function packAndVerifyPackages(outputDirectory: string) {

@@ -18,3 +18,11 @@ if (result.kind === "rejected") {
 ```
 
 The default evaluator executes trusted local game modules in a Node 26 subprocess with a 10-second wall-time budget covering startup and evaluation. Standard output and standard error each have a 1 MiB limit. Hosted compilers supply a `ModuleEvaluator` for their own isolated subprocess and a workspace adapter for dependency installation and native TypeScript execution.
+
+## Checking a game
+
+From a game Git working tree, run `pnpm install --frozen-lockfile` to install its pinned dependencies, then run
+`pnpm exec dreamboard-compile check` on Node 26. It checks the preview profile
+using the current working files, including new files Git would include. Use
+`--json` for diagnostics with the compiler and SDK versions. A rejected game
+returns exit code 1. The local evaluator executes game code in a child process.

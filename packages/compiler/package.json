@@ -1,7 +1,6 @@
 {
   "name": "@dreamboard-games/compiler",
-  "private": true,
-  "version": "0.5.0-alpha.52",
+  "version": "0.5.0-alpha.53",
   "description": "Compile Dreamboard game sources into reducer and UI bundles.",
   "type": "module",
   "engines": {
@@ -53,5 +52,8 @@
     "url": "git+https://github.com/dreamboard-games/dreamboard-sdk.git",
     "directory": "packages/compiler"
   },
-  "license": "SEE LICENSE IN LICENSE.md"
+  "license": "SEE LICENSE IN LICENSE.md",
+  "bin": {
+    "dreamboard-compile": "./dist/cli.js"
+  }
 }

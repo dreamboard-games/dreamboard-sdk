@@ -34,7 +34,7 @@ new behavior genuinely belongs in this repository.
 
 ## Repository boundaries
 
-- `packages/sdk` and `packages/table` are published together.
+- `packages/sdk`, `packages/table` and `packages/compiler` are published together.
 - The package declarations, export map, and authored package README define the
   public API. Do not generate a second API reference.
 - `scripts/` is Node 24 TypeScript. Prefer shared typed helpers and
@@ -87,7 +87,7 @@ layout and Axe results directly. Screenshots and traces are failure artifacts.
 
 ## Release verification
 
-`pnpm release:verify` runs the shared core checks, creates the SDK and table tarballs,
+`pnpm release:verify` runs the shared core checks, creates the SDK, table and compiler tarballs,
 smokes those artifacts, and verifies the reference games against the
 same files. It writes the immutable candidate description to
 `build/release/candidate/candidate.json`.
