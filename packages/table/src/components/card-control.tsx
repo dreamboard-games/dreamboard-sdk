@@ -137,6 +137,8 @@ export function CardControl({
   }, [menu, onMenuChange]);
   if (!card) return null;
   const actions = getCardActions(card, bindings);
+  const referenceBack =
+    clickOnly && !presentation.hidden ? backImageOf(card) : null;
   const preview = presentation.hidden ? (
     <CardBack image={backImageOf(card)} />
   ) : (
@@ -345,6 +347,9 @@ export function CardControl({
         (gesture.inspecting && !browsing.session && !browsing.covered)) && (
         <CardPreview
           via={inspecting ? "action" : gesture.inspecting!}
+          reverse={
+            referenceBack ? <CardBack image={referenceBack} /> : undefined
+          }
           anchor={anchor}
           onClose={() => setInspecting(false)}
         >

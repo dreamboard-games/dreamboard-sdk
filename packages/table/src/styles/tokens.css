@@ -891,6 +891,10 @@
     box-shadow: 0 2px 10px #0004;
     cursor: pointer;
   }
+  .db-inspect-reverse {
+    left: -22px;
+    right: auto;
+  }
   .db-inspect-close:focus-visible {
     outline: 3px solid var(--card-back);
     outline-offset: 3px;
