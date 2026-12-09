@@ -1,4 +1,4 @@
-export const manifestRunner = `export async function run(artifactUrl) {
+export const manifestRunner = `async function check(artifactUrl) {
 function manifestDeterminismError(api) {
   return new Error("manifest.ts may not use " + api + "; manifest evaluation must be deterministic.");
 }

@@ -256,3 +256,31 @@ test("reports a runtime TypeScript error at the authored source location", async
     diagnostics: [{ code: "TS2322", file: "app/game.ts", line: 1 }],
   });
 }, 30_000);
+
+test("keeps authored reducer errors stable and evaluator startup failures identifiable", async () => {
+  const badBundle = Buffer.from("export default {}");
+  await expect(
+    validateReducerBundle(badBundle, nodeSubprocessEvaluator),
+  ).rejects.toMatchObject({
+    code: "invalid_reducer_bundle",
+    details: { path: "app/index.ts" },
+    message: expect.stringContaining(
+      "Reducer bundle app/index.js requires exact contract",
+    ),
+  });
+  const unavailable = new Error("Could not start evaluator");
+  const evaluator = {
+    async evaluate() {
+      throw unavailable;
+    },
+  };
+  await expect(validateReducerBundle(badBundle, evaluator)).rejects.toBe(
+    unavailable,
+  );
+  await expect(
+    materializeAuthoredManifestFromSourceFiles(
+      [{ path: "manifest.ts", content: "export default {};" }],
+      evaluator,
+    ),
+  ).rejects.toBe(unavailable);
+});

@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { z } from "zod";
 import { ReducerWireZod } from "@dreamboard-games/sdk/reducer";
 import { manifestRunner } from "./manifest-runner.js";
 import { SourceValidationError } from "./source-validation-error.js";
@@ -64,23 +65,44 @@ export const nodeSubprocessEvaluator: ModuleEvaluator = {
   },
 };
 
+// Only the authored check runs inside this catch. Subprocess startup and transport failures
+// remain distinguishable to the caller, including in the hosted evaluator.
+const runCheck = `export async function run(artifactUrl) {
+  try {
+    return {kind: "valid", value: await check(artifactUrl)};
+  } catch (error) {
+    return {kind: "invalid", message: error instanceof Error ? error.message : String(error)};
+  }
+}`;
+const evaluationResult = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("valid"), value: z.unknown() }),
+  z.object({ kind: z.literal("invalid"), message: z.string() }),
+]);
+async function checkedValue(
+  evaluator: ModuleEvaluator,
+  artifact: Uint8Array,
+  runner: string,
+  code: string,
+  file: string,
+) {
+  const result = evaluationResult.parse(
+    await evaluator.evaluate({ artifact, runner }),
+  );
+  if (result.kind === "invalid")
+    throw new SourceValidationError(code, result.message, { path: file });
+  return result.value;
+}
 export async function evaluateManifest(
   bundle: string,
   evaluator: ModuleEvaluator,
 ) {
-  try {
-    return await evaluator.evaluate({
-      artifact: Buffer.from(bundle),
-      runner: manifestRunner,
-    });
-  } catch (error) {
-    throw new SourceValidationError(
-      "INVALID_MANIFEST",
-      error instanceof Error ? error.message : String(error),
-      {},
-      error,
-    );
-  }
+  return checkedValue(
+    evaluator,
+    Buffer.from(bundle),
+    manifestRunner + "\n" + runCheck,
+    "INVALID_MANIFEST",
+    "manifest.ts",
+  );
 }
 
 export async function validateReducerBundle(
@@ -90,11 +112,12 @@ export async function validateReducerBundle(
   const result = await build({
     stdin: {
       contents: `import { assertReducerBundleContract } from "@dreamboard-games/sdk/reducer";
-export async function run(artifactUrl) {
+async function check(artifactUrl) {
   const module = await import(artifactUrl);
-  assertReducerBundleContract(module.default, artifactUrl);
+  assertReducerBundleContract(module.default, "app/index.js");
   return module.default.botStrategies ?? [];
-}`,
+}
+${runCheck}`,
       resolveDir: import.meta.dirname,
     },
     bundle: true,
@@ -103,9 +126,12 @@ export async function run(artifactUrl) {
     write: false,
     logLevel: "silent",
   });
-  const catalog = await evaluator.evaluate({
+  const catalog = await checkedValue(
+    evaluator,
     artifact,
-    runner: result.outputFiles[0].text,
-  });
+    result.outputFiles[0].text,
+    "invalid_reducer_bundle",
+    "app/index.ts",
+  );
   return ReducerWireZod.BotStrategyCatalogSchema.parse(catalog);
 }
