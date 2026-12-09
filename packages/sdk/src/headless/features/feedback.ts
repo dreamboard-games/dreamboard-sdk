@@ -9,6 +9,7 @@ type SynthCue =
   | "card.select"
   | "card.deselect"
   | "card.invalid"
+  | "resource.spend"
   | "card.sweep"
   | "turn.start"
   | "moment.settle"
@@ -208,6 +209,15 @@ function playSynthCue(
         type: "triangle",
         filterHz: 1850,
         harmonic: 0.25,
+      });
+      return;
+    case "resource.spend":
+      playTone(context, output, now, {
+        frequency: 410,
+        endFrequency: 240,
+        duration: 0.085,
+        gain: 0.1,
+        type: "triangle",
       });
       return;
     case "card.deselect":

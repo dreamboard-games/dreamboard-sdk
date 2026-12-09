@@ -199,6 +199,13 @@ export function TableCard({
           ) : null}
           {flight && anchor ? (
             <CardArrival
+              cue={
+                flight.dragOwnsSound
+                  ? undefined
+                  : flight.hidden
+                    ? "card.flip"
+                    : "card.place"
+              }
               origin={flight.box}
               landed={flight.landed}
               hidden={flight.hidden}

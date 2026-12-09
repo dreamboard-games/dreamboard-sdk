@@ -173,6 +173,7 @@ export function useCardMotion() {
 export type CardEntry = {
   box: CardPlacement | null;
   hidden: boolean;
+  dragOwnsSound?: boolean;
   /** The draw overlay owns the flight until this settles. */
   landed?: Promise<unknown>;
 };
@@ -223,14 +224,16 @@ export function cardEntry(
   ).find((element) =>
     element.dataset.dragCards?.split("\n").includes(String(card.id)),
   );
-  const place =
-    document.querySelector(`[data-drag-card="${id}"]`) ??
-    groupOverlay ??
-    from?.querySelector(`[data-card="${id}"]`) ??
-    from;
+  const drag =
+    document.querySelector(`[data-drag-card="${id}"]`) ?? groupOverlay;
+  const place = drag ?? from?.querySelector(`[data-card="${id}"]`) ?? from;
   if (place) {
     const { x, y, width, height } = place.getBoundingClientRect();
-    return { box: { x, y, width, height, rotate: 0 }, hidden: origin.hidden };
+    return {
+      box: { x, y, width, height, rotate: 0 },
+      hidden: origin.hidden,
+      dragOwnsSound: !!drag,
+    };
   }
   return origin.hidden ? { box: null, hidden: true } : null;
 }

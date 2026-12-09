@@ -16,6 +16,7 @@ import type { CardPlacement } from "./card-motion";
 export function CardArrival({
   origin,
   staggerIndex = 0,
+  cue,
   landed,
   hidden,
   target,
@@ -27,6 +28,7 @@ export function CardArrival({
 }: {
   origin: CardPlacement | null;
   staggerIndex?: number;
+  cue?: "card.place" | "card.deal" | "card.flip";
   /** The draw overlay owns the flight until this settles. */
   landed?: Promise<unknown>;
   hidden: boolean;
@@ -41,12 +43,8 @@ export function CardArrival({
   const reduced = useReducedMotion();
   const feedback = useGame((game) => game.feedback);
   useLayoutEffect(() => {
-    feedback.playFrame(
-      hidden ? "card.flip" : "card.deal",
-      undefined,
-      staggerIndex,
-    );
-  }, [feedback, hidden, staggerIndex]);
+    if (cue) feedback.playFrame(cue);
+  }, [feedback, cue]);
   const [phase, setPhase] = useState<"waiting" | "flight" | "flip">(
     landed ? "waiting" : origin ? "flight" : "flip",
   );
