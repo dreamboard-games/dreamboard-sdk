@@ -70,6 +70,7 @@ export class UiBundleCompiler implements UiProjectCompiler {
   ): Promise<CompilationOutcome> {
     // Authored modules are compiled as ordinary source files.
     const preparedFiles = files;
+    const binaryAssets = new Set(binaryAssetPaths);
     const perf = this.trackerFactory(
       "ui-bundle",
       {
@@ -127,32 +128,9 @@ export class UiBundleCompiler implements UiProjectCompiler {
         });
         return {
           kind: "rejected",
-          diagnostics: typeDiagnostics.map((diagnostic) => {
-            if (
-              diagnostic.type !== "file" ||
-              diagnostic.code !== "TS2307" ||
-              !typeCheckResult.workspace
-            )
-              return diagnostic;
-            const specifier = /Cannot find module ['"]([^'"]+)['"]/.exec(
-              diagnostic.message,
-            )?.[1];
-            if (!specifier?.startsWith(".")) return diagnostic;
-            const asset = path
-              .relative(
-                typeCheckResult.workspace.sourceDir,
-                path.resolve(path.dirname(diagnostic.file), specifier),
-              )
-              .split(path.sep)
-              .join("/");
-            return binaryAssetPaths.includes(asset)
-              ? {
-                  ...diagnostic,
-                  code: "binary_asset_import",
-                  message: binaryAssetMessage(asset),
-                }
-              : diagnostic;
-          }),
+          diagnostics: typeDiagnostics.map((diagnostic) =>
+            explainBinaryImport(diagnostic, binaryAssets),
+          ),
         };
       }
 
@@ -171,65 +149,53 @@ export class UiBundleCompiler implements UiProjectCompiler {
 
       // Bundle with esbuild
       const result = await perf.measure("esbuild-bundle", () =>
-        esbuild.build({
-          entryPoints: [resolvedEntryPoint],
-          bundle: true,
-          write: false,
-          outfile: bundleOutputPath,
-          format: "iife",
-          platform: "browser",
-          target,
-          minify,
+        esbuild
+          .build({
+            entryPoints: [resolvedEntryPoint],
+            bundle: true,
+            write: false,
+            outfile: bundleOutputPath,
+            format: "iife",
+            platform: "browser",
+            target,
+            minify,
 
-          jsx: "automatic",
-          jsxImportSource: "react",
-          treeShaking: true,
-          sourcemap: false,
-          loader: {
-            ".svg": "dataurl",
-            ".png": "dataurl",
-            ".jpg": "dataurl",
-            ".jpeg": "dataurl",
-            ".gif": "dataurl",
-            ".webp": "dataurl",
-            ".woff": "dataurl",
-            ".woff2": "dataurl",
-            ".ttf": "dataurl",
-            ".otf": "dataurl",
-          },
-          plugins: [
-            this.createStylesPlugin(workspace, files),
-            {
-              name: "runtime-binary-assets",
-              setup(build) {
-                build.onResolve({ filter: /^\./ }, (args) => {
-                  const asset = path
-                    .relative(
-                      workspace.sourceDir,
-                      path.resolve(args.resolveDir, args.path),
-                    )
-                    .split(path.sep)
-                    .join("/");
-                  return binaryAssetPaths.includes(asset)
-                    ? { errors: [{ text: binaryAssetMessage(asset) }] }
-                    : undefined;
-                });
-              },
+            jsx: "automatic",
+            jsxImportSource: "react",
+            treeShaking: true,
+            sourcemap: false,
+            loader: {
+              ".svg": "dataurl",
+              ".png": "dataurl",
+              ".jpg": "dataurl",
+              ".jpeg": "dataurl",
+              ".gif": "dataurl",
+              ".webp": "dataurl",
+              ".woff": "dataurl",
+              ".woff2": "dataurl",
+              ".ttf": "dataurl",
+              ".otf": "dataurl",
             },
-          ],
-          logLevel: "silent",
-          absWorkingDir: workspace.rootDir,
-          tsconfig: workspace.tsConfigPath,
-          nodePaths: [
-            path.join(workspace.sourceDir, "node_modules"),
-            path.join(workspace.rootDir, "node_modules"),
-          ],
-        }),
+            plugins: [this.createStylesPlugin(workspace, files)],
+            logLevel: "silent",
+            absWorkingDir: workspace.rootDir,
+            tsconfig: workspace.tsConfigPath,
+            nodePaths: [
+              path.join(workspace.sourceDir, "node_modules"),
+              path.join(workspace.rootDir, "node_modules"),
+            ],
+          })
+          .catch((error: esbuild.BuildFailure) => {
+            if (!Array.isArray(error.errors)) throw error;
+            return { errors: error.errors, outputFiles: [] };
+          }),
       );
 
       // Check for errors
       if (result.errors && result.errors.length > 0) {
-        const diagnostics = this.convertEsbuildErrors(result.errors);
+        const diagnostics = this.convertEsbuildErrors(result.errors).map(
+          (diagnostic) => explainBinaryImport(diagnostic, binaryAssets),
+        );
         perf.logSummary("error", {
           diagnosticCount: diagnostics.length,
           esbuildErrorCount: result.errors.length,
@@ -532,9 +498,9 @@ ${marker}<html lang="en">
       if (error.location?.file && error.location?.line !== undefined) {
         const fileDiagnostic: FileCompilationDiagnostic = {
           type: "file",
-          file: error.location.file,
+          file: error.location.file.replace(/^src\//, ""),
           line: error.location.line,
-          column: error.location.column || 1,
+          column: error.location.column + 1,
           message,
           severity,
         };
@@ -586,6 +552,21 @@ ${marker}<html lang="en">
   }
 }
 
-function binaryAssetMessage(asset: string) {
-  return `Binary asset "${asset}" is delivered at runtime. Resolve it via source.resolveAsset("${asset}") or card.frontImage for Studio cards.`;
+function explainBinaryImport(
+  diagnostic: CompilationDiagnostic,
+  binaryAssets: ReadonlySet<string>,
+): CompilationDiagnostic {
+  if (diagnostic.type !== "file") return diagnostic;
+  const specifier =
+    /^(?:Cannot find module|Could not resolve) ['"]([^'"]+)['"]/.exec(
+      diagnostic.message,
+    )?.[1];
+  if (!specifier?.startsWith(".")) return diagnostic;
+  const asset = path.posix.join(path.posix.dirname(diagnostic.file), specifier);
+  if (!binaryAssets.has(asset)) return diagnostic;
+  return {
+    ...diagnostic,
+    code: "binary_asset_import",
+    message: `Binary asset "${asset}" is delivered at runtime. Resolve it via source.resolveAsset("${asset}") or card.frontImage for Studio cards.`,
+  };
 }

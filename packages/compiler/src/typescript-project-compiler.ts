@@ -465,7 +465,10 @@ export class TypeScriptProjectCompiler implements RuntimeProjectCompiler {
       const result = await perf.measure("emit-program", () => program.emit());
       diagnostics.push(...result.diagnostics);
     }
-    return this.convertDiagnosticsToCompilationDiagnostics(diagnostics);
+    return this.convertDiagnosticsToCompilationDiagnostics(
+      diagnostics,
+      workspace.sourceDir,
+    );
   }
 
   private createDiskTsConfigCompilerOptions(
@@ -651,6 +654,7 @@ export class TypeScriptProjectCompiler implements RuntimeProjectCompiler {
    */
   private convertDiagnosticsToCompilationDiagnostics(
     diagnostics: Diagnostic[],
+    sourceDir: string,
   ): CompilationDiagnostic[] {
     return diagnostics.map((diagnostic) => {
       const message = diagnosticMessage(diagnostic);
@@ -665,7 +669,7 @@ export class TypeScriptProjectCompiler implements RuntimeProjectCompiler {
         const position = diagnostic.startPosition;
         const fileDiagnostic: FileCompilationDiagnostic = {
           type: "file",
-          file: diagnostic.fileName,
+          file: projectDiagnosticPath(diagnostic.fileName, sourceDir),
           line: position.line + 1,
           column: position.character + 1,
           message,
@@ -761,4 +765,17 @@ function diagnosticMessage(diagnostic: Diagnostic, indent = ""): string {
       diagnosticMessage(child, indent + "  "),
     ),
   ].join("\n");
+}
+
+function projectDiagnosticPath(file: string, sourceDir: string) {
+  for (const root of [sourceDir, fs.realpathSync(sourceDir)]) {
+    const relative = path.relative(root, file);
+    if (
+      !relative.startsWith(".." + path.sep) &&
+      relative !== ".." &&
+      !path.isAbsolute(relative)
+    )
+      return relative.split(path.sep).join("/");
+  }
+  return file;
 }

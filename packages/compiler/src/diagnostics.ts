@@ -1,3 +1,4 @@
+import { SourceValidationError } from "./source-validation-error.js";
 export type CompilerDiagnostic =
   | {
       type: "file";
@@ -26,3 +27,16 @@ export type CompilerDiagnostic =
         details?: string;
       };
     };
+
+export function compileErrorDiagnostic(error: unknown): CompilerDiagnostic {
+  const issue = error instanceof SourceValidationError ? error : undefined;
+  const file = issue?.details.path;
+  return {
+    type: "project",
+    severity: "error",
+    category: issue ? "source_validation" : "project",
+    code: issue?.code ?? "compile_failed",
+    message: error instanceof Error ? error.message : String(error),
+    ...(typeof file === "string" ? { context: { file } } : {}),
+  };
+}

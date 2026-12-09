@@ -60,31 +60,45 @@ test("compiles game reducer and UI with authored CSS and canonical manifest", as
   });
 }, 30_000);
 
-test("excludes only binary assets and rejects static binary imports with author guidance", async () => {
-  const entries = [
-    ...sources.filter((file) => file.path !== "ui/index.tsx"),
-    text(
-      "ui/index.tsx",
-      'import logo from "../assets/logo.png";document.body.append(logo);',
-    ),
-    { path: "assets/logo.png", bytes: Buffer.from([0, 1, 2]) },
-    text("assets/icon.svg", "<svg/>"),
-  ];
-  const tree = partitionSourceTree(entries);
-  expect(tree.files.some((f) => f.path === "assets/icon.svg")).toBe(true);
-  expect(tree.files.some((f) => f.path === "assets/logo.png")).toBe(false);
-  const result = await compile(entries);
-  expect(result).toMatchObject({
-    kind: "rejected",
-    diagnostics: [
-      {
-        message: expect.stringContaining(
-          'source.resolveAsset("assets/logo.png")',
+test.each([false, true])(
+  "diagnoses a binary import with an ambient module declaration: %s",
+  async (ambient) => {
+    const entries = [
+      ...sources.filter((file) => file.path !== "ui/index.tsx"),
+      text(
+        "ui/index.tsx",
+        'import logo from "../assets/logo.png";document.body.append(logo);',
+      ),
+      { path: "assets/logo.png", bytes: Buffer.from([0, 1, 2]) },
+      text("assets/icon.svg", "<svg/>"),
+    ];
+    if (ambient)
+      entries.push(
+        text(
+          "ui/image.d.ts",
+          'declare module "*.png" {const url:string; export default url;}',
         ),
-      },
-    ],
-  });
-}, 30_000);
+      );
+    const tree = partitionSourceTree(entries);
+    expect(tree.files.some((f) => f.path === "assets/icon.svg")).toBe(true);
+    expect(tree.files.some((f) => f.path === "assets/logo.png")).toBe(false);
+    const result = await compile(entries);
+    expect(result).toMatchObject({
+      kind: "rejected",
+      diagnostics: [
+        {
+          code: "binary_asset_import",
+          file: "ui/index.tsx",
+          line: 1,
+          message: expect.stringContaining(
+            'source.resolveAsset("assets/logo.png")',
+          ),
+        },
+      ],
+    });
+  },
+  30_000,
+);
 
 test("enforces canonical input limits and safe source paths", () => {
   expect(() => partitionSourceTree([text("bad.bin", "\0")])).toThrow(/binary/);
@@ -213,3 +227,17 @@ test("rejects invalid bot metadata", async () => {
     validateReducerBundle(Buffer.from(reducer), nodeSubprocessEvaluator),
   ).rejects.toThrow(/bot strategy/);
 });
+
+test("rejects UI JavaScript over the hosted size cap", async () => {
+  const entries = sources.filter((file) => file.path !== "ui/index.tsx");
+  entries.push(
+    text(
+      "ui/index.tsx",
+      `document.body.append("${"a".repeat(5 * 1024 * 1024)}");`,
+    ),
+  );
+  expect(await compile(entries)).toMatchObject({
+    kind: "rejected",
+    diagnostics: [{ code: "bundle_output_too_large" }],
+  });
+}, 30_000);

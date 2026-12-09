@@ -1,7 +1,10 @@
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CompilerDiagnostic } from "./diagnostics.js";
+import {
+  compileErrorDiagnostic,
+  type CompilerDiagnostic,
+} from "./diagnostics.js";
 import type {
   CompilationArtifact,
   RuntimeProjectCompiler,
@@ -162,21 +165,7 @@ export async function compileGameProject(input: {
     });
     return result.kind === "compiled" ? { ...result, manifest } : result;
   } catch (error) {
-    const issue = error instanceof SourceValidationError ? error : undefined;
-    const file = issue?.details.path;
-    return {
-      kind: "rejected",
-      diagnostics: [
-        {
-          type: "project",
-          severity: "error",
-          category: issue ? "source_validation" : "project",
-          code: issue?.code ?? "compile_failed",
-          message: error instanceof Error ? error.message : String(error),
-          ...(typeof file === "string" ? { context: { file } } : {}),
-        },
-      ],
-    };
+    return { kind: "rejected", diagnostics: [compileErrorDiagnostic(error)] };
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
