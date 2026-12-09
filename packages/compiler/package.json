@@ -1,0 +1,57 @@
+{
+  "name": "@dreamboard-games/compiler",
+  "private": true,
+  "version": "0.5.0-alpha.52",
+  "description": "Compile Dreamboard game sources into reducer and UI bundles.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run test",
+    "lint": "eslint src test"
+  },
+  "dependencies": {
+    "@csstools/postcss-rebase-url": "3.0.2",
+    "@dreamboard-games/sdk": "workspace:*",
+    "@tailwindcss/oxide": "4.3.3",
+    "autoprefixer": "10.5.4",
+    "esbuild": "0.27.7",
+    "eslint": "9.39.5",
+    "postcss": "8.5.19",
+    "sharp": "0.34.5",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "typescript-native": "npm:typescript@7.1.0-beta",
+    "typescript-eslint": "8.64.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/eslint": "9.6.1",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dreamboard-games/dreamboard-sdk.git",
+    "directory": "packages/compiler"
+  },
+  "license": "SEE LICENSE IN LICENSE.md"
+}
