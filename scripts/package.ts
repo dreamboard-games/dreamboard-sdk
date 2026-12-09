@@ -499,7 +499,8 @@ async function verifyPackedPackage(
         }
       }
     }
-    if (name !== "@dreamboard-games/compiler") assertPeerHygiene(manifest, "packed package.json");
+    if (name !== "@dreamboard-games/compiler")
+      assertPeerHygiene(manifest, "packed package.json");
     await assertSdkExportTargets(packageRoot);
     await assertNoDanglingDeclarations(packageRoot);
     await assertNoPrivateImports(packageRoot);
@@ -527,7 +528,14 @@ async function verifyPackedPackage(
             .required({ packageManager: true })
             .parse(await readJson(path.join(rootDir, "package.json")))
             .packageManager,
-          pnpm: { overrides: Object.fromEntries(Object.entries(tarballs).map(([pkg,file]) => [pkg, `file:${file}`])) },
+          pnpm: {
+            overrides: Object.fromEntries(
+              Object.entries(tarballs).map(([pkg, file]) => [
+                pkg,
+                `file:${file}`,
+              ]),
+            ),
+          },
           dependencies: {
             // This consumer exercises every facade, including optional adapters.
             ...manifest.peerDependencies,
@@ -542,7 +550,7 @@ async function verifyPackedPackage(
               "catalog:",
             ),
             ...Object.fromEntries(
-              publicPackageNames.map(pkg => [pkg, manifest.version]),
+              publicPackageNames.map((pkg) => [pkg, manifest.version]),
             ),
           },
         },
@@ -578,15 +586,34 @@ async function verifyPackedPackage(
     run(process.execPath, [probe], { cwd: consumer });
     if (name === "@dreamboard-games/compiler") {
       const game = path.join(rootDir, "templates/game");
-      await cp(path.join(game, "app"), path.join(consumer, "app"), { recursive: true });
-      await cp(path.join(game, "manifest.ts"), path.join(consumer, "manifest.ts"));
+      await cp(path.join(game, "app"), path.join(consumer, "app"), {
+        recursive: true,
+      });
+      await cp(
+        path.join(game, "manifest.ts"),
+        path.join(consumer, "manifest.ts"),
+      );
       await mkdir(path.join(consumer, "ui"));
-      await writeFile(path.join(consumer, "ui/index.tsx"), "document.title = 'Counter';");
-      await writeFile(path.join(consumer, "rule.md"), "Add one to the counter.");
+      await writeFile(
+        path.join(consumer, "ui/index.tsx"),
+        "document.title = 'Counter';",
+      );
+      await writeFile(
+        path.join(consumer, "rule.md"),
+        "Add one to the counter.",
+      );
       await writeFile(path.join(consumer, ".gitignore"), "node_modules/\n");
-      run("git", ["init", "--quiet"], {cwd:consumer});
-      const output = run("pnpm", ["exec", "dreamboard-compile", "check", "--json"], {cwd:consumer, capture:true});
-      z.object({status:z.literal("compiled"), sdkVersion:z.literal(manifest.version), compilerVersion:z.literal(manifest.version)}).parse(JSON.parse(output));
+      run("git", ["init", "--quiet"], { cwd: consumer });
+      const output = run(
+        "pnpm",
+        ["exec", "dreamboard-compile", "check", "--json"],
+        { cwd: consumer, capture: true },
+      );
+      z.object({
+        status: z.literal("compiled"),
+        sdkVersion: z.literal(manifest.version),
+        compilerVersion: z.literal(manifest.version),
+      }).parse(JSON.parse(output));
     }
     const contractsDir = path.join(
       packagesDir,
@@ -630,9 +657,14 @@ async function verifyPackedPackage(
 export async function packPackages(outputDirectory: string) {
   const sdk = await packPackage("@dreamboard-games/sdk", outputDirectory);
   const table = await packPackage("@dreamboard-games/table", outputDirectory);
-  const compiler = await packPackage("@dreamboard-games/compiler", outputDirectory);
+  const compiler = await packPackage(
+    "@dreamboard-games/compiler",
+    outputDirectory,
+  );
   if (sdk.version !== table.version || sdk.version !== compiler.version)
-    throw new Error("The SDK, table and compiler must use the same release version.");
+    throw new Error(
+      "The SDK, table and compiler must use the same release version.",
+    );
   const tarballs = {
     "@dreamboard-games/sdk": sdk.path,
     "@dreamboard-games/table": table.path,

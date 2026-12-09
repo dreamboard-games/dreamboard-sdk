@@ -170,7 +170,7 @@ test("standalone starter needs no dependency conversion or repository parent", a
         {
           "@dreamboard-games/sdk": "/tmp/candidate.tgz",
           "@dreamboard-games/table": "/tmp/table.tgz",
-        "@dreamboard-games/compiler": "/tmp/compiler.tgz",
+          "@dreamboard-games/compiler": "/tmp/compiler.tgz",
         },
         repository,
         catalogs,
@@ -188,7 +188,7 @@ test("standalone starter needs no dependency conversion or repository parent", a
         {
           "@dreamboard-games/sdk": "/tmp/candidate.tgz",
           "@dreamboard-games/table": "/tmp/table.tgz",
-        "@dreamboard-games/compiler": "/tmp/compiler.tgz",
+          "@dreamboard-games/compiler": "/tmp/compiler.tgz",
         },
         repository,
         catalogs,

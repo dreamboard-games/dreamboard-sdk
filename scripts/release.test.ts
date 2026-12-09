@@ -66,7 +66,11 @@ test("verifies all release archives and rejects unexpected, modified and mismatc
       name: "@dreamboard-games/table" as const,
       file: "table.tgz",
     };
-    const compiler = { ...sdk, name: "@dreamboard-games/compiler" as const, file:"compiler.tgz" };
+    const compiler = {
+      ...sdk,
+      name: "@dreamboard-games/compiler" as const,
+      file: "compiler.tgz",
+    };
     const candidate: ReleaseCandidate = {
       schemaVersion: 2,
       release: deriveReleaseMetadata(sdk.version),

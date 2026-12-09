@@ -17,15 +17,29 @@ import {
 
 const usage = "Usage: dreamboard-compile check [--json]";
 const version = z.object({ version: z.string() });
-const compilerVersion = version.parse(createRequire(import.meta.url)("../package.json")).version;
+const compilerVersion = version.parse(
+  createRequire(import.meta.url)("../package.json"),
+).version;
 const dependencyMap = z.record(z.string(), z.string()).optional();
-const packageManifest = z.object({dependencies:dependencyMap,devDependencies:dependencyMap,optionalDependencies:dependencyMap});
+const packageManifest = z.object({
+  dependencies: dependencyMap,
+  devDependencies: dependencyMap,
+  optionalDependencies: dependencyMap,
+});
 
 async function workingTree(root: string) {
   // Git owns ignore rules, including previously committed files that now match them.
-  const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."], {
-    cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  }).split("\0").filter(Boolean);
+  const paths = execFileSync(
+    "git",
+    ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."],
+    {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  )
+    .split("\0")
+    .filter(Boolean);
   const entries: { path: string; bytes: Buffer }[] = [];
   for (const name of new Set(paths)) {
     const file = path.join(root, name);
@@ -33,14 +47,25 @@ async function workingTree(root: string) {
       if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
     });
     if (!stat) continue; // An unstaged deletion is absent from the working tree.
-    if (!stat.isFile() || await realpath(file) !== file) {
-      throw new SourceValidationError("UNSUPPORTED_SOURCE_ARCHIVE_ENTRY", "Game source must contain regular files.", {path:name});
+    if (!stat.isFile() || (await realpath(file)) !== file) {
+      throw new SourceValidationError(
+        "UNSUPPORTED_SOURCE_ARCHIVE_ENTRY",
+        "Game source must contain regular files.",
+        { path: name },
+      );
     }
     if (stat.size > MAX_SOURCE_FILE_BYTES)
-      throw new SourceValidationError("SOURCE_FILE_TOO_LARGE", `File exceeds the 16 MiB limit: ${name}`, {path:name});
+      throw new SourceValidationError(
+        "SOURCE_FILE_TOO_LARGE",
+        `File exceeds the 16 MiB limit: ${name}`,
+        { path: name },
+      );
     if (entries.length === MAX_SOURCE_FILES)
-      throw new SourceValidationError("SOURCE_FILE_LIMIT", `Game exceeds the ${MAX_SOURCE_FILES} file limit.`);
-    entries.push({path:name, bytes: await readFile(file)});
+      throw new SourceValidationError(
+        "SOURCE_FILE_LIMIT",
+        `Game exceeds the ${MAX_SOURCE_FILES} file limit.`,
+      );
+    entries.push({ path: name, bytes: await readFile(file) });
   }
   return partitionSourceTree(entries);
 }
@@ -48,51 +73,94 @@ async function workingTree(root: string) {
 async function check() {
   const root = await realpath(process.cwd());
   const projectRequire = createRequire(path.join(root, "package.json"));
-  const installedSdk = version.parse(projectRequire("@dreamboard-games/sdk/package.json")).version;
-  const manifest = packageManifest.parse(JSON.parse(await readFile(path.join(root,"package.json"), "utf8")));
+  const installedSdk = version.parse(
+    projectRequire("@dreamboard-games/sdk/package.json"),
+  ).version;
+  const manifest = packageManifest.parse(
+    JSON.parse(await readFile(path.join(root, "package.json"), "utf8")),
+  );
   const sdk = "@dreamboard-games/sdk";
-  const pins = [manifest.dependencies?.[sdk], manifest.devDependencies?.[sdk], manifest.optionalDependencies?.[sdk]].filter(pin => pin !== undefined);
-  if (installedSdk !== DREAMBOARD_SDK_VERSION || pins.some(pin => pin !== DREAMBOARD_SDK_VERSION))
-    throw new SourceValidationError("SDK_VERSION_MISMATCH", `Pin ${sdk} to ${DREAMBOARD_SDK_VERSION} and install the project's dependencies.`, {path:"package.json"});
+  const pins = [
+    manifest.dependencies?.[sdk],
+    manifest.devDependencies?.[sdk],
+    manifest.optionalDependencies?.[sdk],
+  ].filter((pin) => pin !== undefined);
+  if (
+    installedSdk !== DREAMBOARD_SDK_VERSION ||
+    pins.some((pin) => pin !== DREAMBOARD_SDK_VERSION)
+  )
+    throw new SourceValidationError(
+      "SDK_VERSION_MISMATCH",
+      `Pin ${sdk} to ${DREAMBOARD_SDK_VERSION} and install the project's dependencies.`,
+      { path: "package.json" },
+    );
   return compileGameProject({
-    sourceTree: await workingTree(root), nodeModulesDir: path.join(root, "node_modules"), profile: "preview",
+    sourceTree: await workingTree(root),
+    nodeModulesDir: path.join(root, "node_modules"),
+    profile: "preview",
   });
 }
 
 function render(diagnostic: CompilerDiagnostic) {
-  const location = diagnostic.type === "file"
-    ? [diagnostic.file, diagnostic.line, diagnostic.column].filter(value => value !== undefined).join(":")
-    : diagnostic.context?.file;
-  return [location, diagnostic.code, diagnostic.message].filter(Boolean).join(" ");
+  const location =
+    diagnostic.type === "file"
+      ? [diagnostic.file, diagnostic.line, diagnostic.column]
+          .filter((value) => value !== undefined)
+          .join(":")
+      : diagnostic.context?.file;
+  return [location, diagnostic.code, diagnostic.message]
+    .filter(Boolean)
+    .join(" ");
 }
 
 async function run() {
   const { values, positionals } = parseArgs({
-    allowPositionals:true, options:{json:{type:"boolean"},help:{type:"boolean",short:"h"}},
+    allowPositionals: true,
+    options: {
+      json: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
   });
-  if (values.help) {console.log(usage); return;}
-  if (positionals.length !== 1 || positionals[0] !== "check") throw new Error(usage);
-  const result = await check().catch((error:unknown) => {
+  if (values.help) {
+    console.log(usage);
+    return;
+  }
+  if (positionals.length !== 1 || positionals[0] !== "check")
+    throw new Error(usage);
+  const result = await check().catch((error: unknown) => {
     const source = error instanceof SourceValidationError ? error : undefined;
     const file = source?.details.path;
     const diagnostic: CompilerDiagnostic = {
-      type:"project", category:source ? "source_validation" : "configuration", severity:"error",
-      code:source?.code ?? "check_failed", message:error instanceof Error ? error.message : String(error),
-      ...(typeof file === "string" ? {context:{file}} : {}),
+      type: "project",
+      category: source ? "source_validation" : "configuration",
+      severity: "error",
+      code: source?.code ?? "check_failed",
+      message: error instanceof Error ? error.message : String(error),
+      ...(typeof file === "string" ? { context: { file } } : {}),
     };
-    return {kind:"rejected" as const, diagnostics:[diagnostic]};
+    return { kind: "rejected" as const, diagnostics: [diagnostic] };
   });
   const diagnostics = result.kind === "rejected" ? result.diagnostics : [];
-  if (values.json) console.log(JSON.stringify({status:result.kind,compilerVersion,sdkVersion:DREAMBOARD_SDK_VERSION,diagnostics}));
+  if (values.json)
+    console.log(
+      JSON.stringify({
+        status: result.kind,
+        compilerVersion,
+        sdkVersion: DREAMBOARD_SDK_VERSION,
+        diagnostics,
+      }),
+    );
   else {
-    console.log(`Dreamboard compiler ${compilerVersion} · SDK ${DREAMBOARD_SDK_VERSION}`);
+    console.log(
+      `Dreamboard compiler ${compilerVersion} · SDK ${DREAMBOARD_SDK_VERSION}`,
+    );
     for (const issue of diagnostics) console.error(render(issue));
     if (result.kind === "compiled") console.log("Game compiled successfully.");
   }
   if (result.kind === "rejected") process.exitCode = 1;
 }
 
-run().catch((error:unknown) => {
+run().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 });
