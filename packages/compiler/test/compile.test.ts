@@ -241,3 +241,18 @@ test("rejects UI JavaScript over the hosted size cap", async () => {
     diagnostics: [{ code: "bundle_output_too_large" }],
   });
 }, 30_000);
+
+test("reports a runtime TypeScript error at the authored source location", async () => {
+  const entries = sources.map((file) =>
+    file.path === "app/game.ts"
+      ? text(
+          file.path,
+          'export const count: number = "three";\n' + file.bytes.toString(),
+        )
+      : file,
+  );
+  expect(await compile(entries)).toMatchObject({
+    kind: "rejected",
+    diagnostics: [{ code: "TS2322", file: "app/game.ts", line: 1 }],
+  });
+}, 30_000);
