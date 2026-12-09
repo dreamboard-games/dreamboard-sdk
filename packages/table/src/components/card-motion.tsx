@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -50,10 +51,11 @@ const CardMotionContext = createContext<{
 /** Subscribe separately so pointer motion never rerenders the game provider's children. */
 function DropFeedback() {
   const feedback = useGame((game) => game.feedback);
-  const releasing = useDragOverlay()?.settling === true;
-  useEffect(() => {
-    if (releasing) feedback.play("card.place", "medium");
-  }, [feedback, releasing]);
+  const overlay = useDragOverlay();
+  const cue = overlay ? (overlay.settling ? "card.place" : "card.slide") : null;
+  useLayoutEffect(() => {
+    if (cue) feedback.play(cue, "medium");
+  }, [feedback, cue]);
   return null;
 }
 

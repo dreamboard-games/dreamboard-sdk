@@ -44,7 +44,12 @@ export const PluginPlayerSummarySchema = z
   .strict();
 
 const preferencesSchema = z
-  .object({ muted: z.boolean(), haptics: z.boolean() })
+  .object({
+    muted: z.boolean(),
+    haptics: z.boolean(),
+    volume: z.number().min(0).max(1).optional(),
+    suppressFrameFeedback: z.boolean().optional(),
+  })
   .strict();
 const launchModeSchema = z.enum(["play", "rules", "tutorial"]);
 export const PluginSessionDescriptorSchema = z
@@ -258,6 +263,7 @@ export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
       type: z.literal("runtime.capabilities"),
       compactGameplayFrames: z.literal(true),
       supportsPresentation: z.literal(true).optional(),
+      supportsFeedbackPreferences: z.literal(true).optional(),
       ownsTurnFeedback: z.boolean().optional(),
       hasVisualRules: z.boolean().optional(),
       hasTutorial: z.boolean().optional(),

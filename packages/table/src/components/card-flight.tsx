@@ -220,6 +220,11 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
     const width = departing ? from.width : to.width,
       height = departing ? from.height : to.height;
     if (!width || !height) return;
+    if (!departing && !fromDrag)
+      this.props.cue(
+        hidden ? "card.flip" : index ? "card.deal" : "card.place",
+        index,
+      );
     Object.assign(ghost.style, {
       position: "fixed",
       left: `${from.x + from.width / 2 - width / 2}px`,
@@ -316,11 +321,9 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
         await animation;
         if (!this.flights.has(cleanup)) return;
         showFace();
-        this.props.cue("card.flip", index);
         animation = animate(ghost, { rotateY: [-90, 0] }, { duration: 0.1 });
         await animation;
-      } else if (!departing && !fromDrag)
-        this.props.cue(index ? "card.deal" : "card.place", index);
+      }
       if (this.flights.has(cleanup)) cleanup();
     });
   }
@@ -358,7 +361,7 @@ export function CardFlightLayer({
       presentationKey={presentationKey}
       departurePlayer={departurePlayer}
       origin={(id) => game.cards.find(id)?.getOrigin() ?? null}
-      cue={(cue, step) => game.feedback.play(cue, undefined, step)}
+      cue={(cue, step) => game.feedback.playFrame(cue, undefined, step)}
     >
       {children}
     </FlightBoundary>

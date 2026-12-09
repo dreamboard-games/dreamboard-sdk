@@ -42,6 +42,8 @@ import { createPortal } from "react-dom";
 export interface CardControlProps<G = unknown> {
   cardId: SeatCardId<G>;
   tapMode?: CardTapMode;
+  /** Click-only reference cards stay outside gameplay gestures and shortcuts. */
+  clickOnly?: boolean;
   secondTapSubmits?: boolean;
   drag: CardGestureOptions<G>["drag"];
   renderCard(card: TableCard<G>, state: CardState): ReactNode;
@@ -81,6 +83,7 @@ export interface CardControlProps<G = unknown> {
 export function CardControl({
   cardId,
   tapMode,
+  clickOnly = false,
   secondTapSubmits = false,
   drag,
   renderCard,
@@ -134,6 +137,8 @@ export function CardControl({
   }, [menu, onMenuChange]);
   if (!card) return null;
   const actions = getCardActions(card, bindings);
+  const referenceBack =
+    clickOnly && !presentation.hidden ? backImageOf(card) : null;
   const preview = presentation.hidden ? (
     <CardBack image={backImageOf(card)} />
   ) : (
@@ -163,7 +168,7 @@ export function CardControl({
   const dragGhost = draggedInOverlay && (overlay?.cardIds.length ?? 0) > 1;
   const control = (
     <button
-      {...gesture.props}
+      {...(clickOnly ? {} : gesture.props)}
       ref={setAnchor}
       type="button"
       className={className}
@@ -177,7 +182,7 @@ export function CardControl({
       }}
       data-value={card.id}
       data-card={card.id}
-      data-action="select"
+      data-action={mode === "inspect" ? "inspect" : "select"}
       data-hovered={(gesture.isActive && !dragging) || undefined}
       data-disabled={
         mode === "inspect" ? undefined : String(!card.getCanSelect())
@@ -342,6 +347,9 @@ export function CardControl({
         (gesture.inspecting && !browsing.session && !browsing.covered)) && (
         <CardPreview
           via={inspecting ? "action" : gesture.inspecting!}
+          reverse={
+            referenceBack ? <CardBack image={referenceBack} /> : undefined
+          }
           anchor={anchor}
           onClose={() => setInspecting(false)}
         >

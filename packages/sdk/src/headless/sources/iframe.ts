@@ -120,7 +120,7 @@ export function iframeSource(
       if (isOpen()) {
         // Older hosts can ignore the capability and still receive ready.
         send({ type: "runtime.capabilities", compactGameplayFrames: true });
-        send({
+        const capabilities = {
           type: "runtime.capabilities",
           compactGameplayFrames: true,
           supportsPresentation: true,
@@ -133,7 +133,9 @@ export function iframeSource(
           ...(options.hasTutorial !== undefined && {
             hasTutorial: options.hasTutorial,
           }),
-        });
+        } as const;
+        send(capabilities);
+        send({ ...capabilities, supportsFeedbackPreferences: true });
         if (payload.session.preferences || payload.session.mode)
           update(payload.session.preferences, payload.session.mode);
         send({ type: "runtime.ready" });

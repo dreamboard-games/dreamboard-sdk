@@ -112,7 +112,7 @@ export function usePresentation<View>(
         ? !(pendingFirst.minDurationMs && pendingFirst.minDurationMs > 0)
         : dismissible;
   useEffect(() => {
-    if (current) game.feedback.play(current.cue, current.haptic);
+    if (current) game.feedback.playFrame(current.cue, current.haptic);
   }, [game, current]);
   const announcement = reduced
     ? transition.beats.find((item) => item.banner)?.banner

@@ -64,6 +64,7 @@ const en = {
   inspectCard: "Inspect card",
   cardInspection: "Card inspection",
   closeInspection: "Close card inspection",
+  showReverse: "Show reverse side",
   cardActionBlocked: (label: string) =>
     `You can't ${label.toLowerCase()} this card now.`,
   zoneActions: (label: string) => `${label} actions`,
@@ -190,6 +191,7 @@ const ja: typeof en = {
   inspectCard: "カードを詳しく見る",
   cardInspection: "カードの詳細",
   closeInspection: "カードの詳細を閉じる",
+  showReverse: "裏面を表示",
   cardActionBlocked: (label) =>
     `今はこのカードに「${label}」を実行できません。`,
   zoneActions: (label) => `${label}の操作`,

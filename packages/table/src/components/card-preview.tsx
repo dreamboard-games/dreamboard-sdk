@@ -1,5 +1,5 @@
 import { useTableMessages } from "../table-locale";
-import { X } from "lucide-react";
+import { FlipHorizontal2, X } from "lucide-react";
 import { Dialog } from "@base-ui/react/dialog";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -13,6 +13,7 @@ export interface CardPreviewProps {
   via: "hover" | "hold" | "action";
   anchor: Element | null;
   children: ReactNode;
+  reverse?: ReactNode;
   onClose?(): void;
 }
 /** Alt/Option, a held finger, or the card menu explicitly opens inspection. */
@@ -20,9 +21,11 @@ export function CardPreview({
   via,
   anchor,
   children,
+  reverse,
   onClose,
 }: CardPreviewProps) {
   const text = useTableMessages();
+  const [showReverse, setShowReverse] = useState(false);
   const reduced = useReducedMotion();
   const [size, setSize] = useState({
     width: 0,
@@ -73,7 +76,7 @@ export function CardPreview({
           } as CSSProperties
         }
       >
-        {children}
+        {showReverse && reverse ? reverse : children}
       </div>
     </div>
   );
@@ -97,6 +100,17 @@ export function CardPreview({
               {text.cardInspection}
             </Dialog.Title>
             {face}
+            {reverse && (
+              <button
+                type="button"
+                className="db-inspect-close db-inspect-reverse"
+                aria-label={text.showReverse}
+                aria-pressed={showReverse}
+                onClick={() => setShowReverse((shown) => !shown)}
+              >
+                <FlipHorizontal2 aria-hidden="true" size={22} />
+              </button>
+            )}
             <Dialog.Close
               className="db-inspect-close"
               aria-label={text.closeInspection}
