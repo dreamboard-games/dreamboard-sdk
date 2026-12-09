@@ -21,6 +21,18 @@ export class ModuleEvaluationLimitError extends Error {}
 const localTimeoutMs = 10_000;
 const localOutputLimit = 1_048_576;
 
+const nodeRunnerBootstrap = `
+import { Console } from "node:console";
+globalThis.console = new Console({stdout:process.stderr,stderr:process.stderr});
+try {
+  const {run} = await import(process.argv[1]);
+  process.stdout.write(JSON.stringify(await run(process.argv[2])));
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+}
+`;
+
 export const nodeSubprocessEvaluator: ModuleEvaluator = {
   async evaluate({ artifact, runner }) {
     const dir = await mkdtemp(path.join(tmpdir(), "dreamboard-evaluate-"));
@@ -38,7 +50,7 @@ export const nodeSubprocessEvaluator: ModuleEvaluator = {
           `--allow-fs-read=${dir}`,
           "--input-type=module",
           "-e",
-          "try { const {run}=await import(process.argv[1]);process.stdout.write(JSON.stringify(await run(process.argv[2]))); } catch (error) {console.error(error instanceof Error ? error.message : String(error));process.exitCode=1;}",
+          nodeRunnerBootstrap,
           pathToFileURL(runnerPath).href,
           pathToFileURL(artifactPath).href,
         ],

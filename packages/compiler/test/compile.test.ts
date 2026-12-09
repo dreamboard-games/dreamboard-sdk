@@ -39,7 +39,14 @@ function compile(entries: typeof sources) {
 }
 test("compiles game reducer and UI with authored CSS and canonical manifest", async () => {
   const result = await compile([
-    ...sources,
+    ...sources.map((file) =>
+      ["manifest.ts", "app/index.ts"].includes(file.path)
+        ? text(
+            file.path,
+            'console.log("Loading game module");\n' + file.bytes.toString(),
+          )
+        : file,
+    ),
     text("ui/rules.tsx", "export default () => null;"),
     text("test/fails.ts", "invalid TypeScript!"),
   ]);
