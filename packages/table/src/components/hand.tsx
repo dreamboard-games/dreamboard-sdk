@@ -620,11 +620,8 @@ export function Hand({
                         key={id}
                         cardId={id}
                         visualPickup={visualPickup}
-                        arriving={presentation.arrivingIds.includes(id)}
-                        staggerIndex={Math.max(
-                          0,
-                          presentation.arrivingIds.indexOf(id),
-                        )}
+                        batchSize={presentation.arrivingIds.length}
+                        arrivalIndex={presentation.arrivingIds.indexOf(id)}
                         zoneId={zoneId}
                         hostId={hostId}
                         gameUI={clip?.closest("[data-game-ui]") ?? null}
@@ -681,8 +678,8 @@ export function Hand({
 
 interface HandCardProps {
   visualPickup: boolean;
-  arriving: boolean;
-  staggerIndex: number;
+  batchSize: number;
+  arrivalIndex: number;
   cardId: CardId;
   zoneId: ZoneId;
   hostId: Card["hostId"];
@@ -708,8 +705,8 @@ interface HandCardProps {
 }
 const HandCard = memo(function HandCard({
   visualPickup,
-  arriving,
-  staggerIndex,
+  batchSize,
+  arrivalIndex,
   cardId,
   zoneId,
   hostId,
@@ -736,11 +733,18 @@ const HandCard = memo(function HandCard({
   const card = useGame((game) => game.cards.find(cardId));
   const table = useCardMotion();
   // A card arriving from elsewhere starts there, turning face up if it was hidden.
-  const [arrival, setArrival] = useState(() =>
-    arriving && card
-      ? cardEntry(card, { zoneId, hostId }, table, gameUI)
-      : null,
-  );
+  const [arrival, setArrival] = useState(() => {
+    if (arrivalIndex < 0 || !card) return null;
+    const entry = cardEntry(card, { zoneId, hostId }, table, gameUI);
+    if (!entry) return null;
+    const cue =
+      entry.dragOwnsSound || arrivalIndex > 0
+        ? undefined
+        : batchSize > 1
+          ? ("card.deal" as const)
+          : ("card.place" as const);
+    return { ...entry, cue, index: arrivalIndex };
+  });
   const finishArrival = useCallback(() => setArrival(null), []);
   // Keep pose out of shared layout's size/scroll projection. The source owns
   // these values throughout pickup, return and an interrupted regrab.
@@ -845,7 +849,8 @@ const HandCard = memo(function HandCard({
               </div>
               {arrival && anchor && (
                 <CardArrival
-                  staggerIndex={staggerIndex}
+                  staggerIndex={arrival.index}
+                  cue={arrival.cue}
                   origin={arrival.box}
                   landed={arrival.landed}
                   hidden={arrival.hidden}

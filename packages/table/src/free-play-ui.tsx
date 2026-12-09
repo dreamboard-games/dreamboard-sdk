@@ -6,7 +6,7 @@ import type { TableLocale } from "./table-messages";
 import type { AnyCard } from "@dreamboard-games/sdk";
 import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, Minus, Plus, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ActionContents, ActionMenuItem } from "./components/action-menu-item";
 import { hostCollisionPadding } from "./components/host-insets";
 import { Seat } from "./components/seat";
@@ -205,6 +205,29 @@ export function FreePlaySeat({
     game.phase.current + "." + decreaseCounter,
   );
   const balances = view?.balances[player.id] ?? {};
+  const snapshot = game.snapshot;
+  const previous = useRef({ snapshot, playerId: player.id, balances });
+  useEffect(() => {
+    const last = previous.current;
+    previous.current = { snapshot, playerId: player.id, balances };
+    if (
+      !snapshot ||
+      !last.snapshot ||
+      snapshot.me !== last.snapshot.me ||
+      player.id !== last.playerId ||
+      snapshot.version !== last.snapshot.version + 1
+    )
+      return;
+    for (const [id, value] of Object.entries(balances)) {
+      const before = last.balances[id];
+      if (before !== undefined && value !== before) {
+        game.feedback.playFrame(
+          value > before ? "resource.gain" : "resource.spend",
+        );
+        break;
+      }
+    }
+  }, [snapshot, player.id, balances, game.feedback]);
   const score = view?.counters
     .filter((counter) => Object.hasOwn(balances, counter.id))
     .map((counter) => {

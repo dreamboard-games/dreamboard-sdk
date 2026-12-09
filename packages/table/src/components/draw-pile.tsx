@@ -63,12 +63,12 @@ export function DrawPile(props: DrawPileProps) {
     label: labelProp,
     className,
     children,
-    ...source
+    zoneId,
+    hostId,
   } = props;
   const label = labelProp === undefined ? text.drawPile : labelProp;
   const actionsLabel = text.zoneActions(label);
-  const { zoneId, hostId } = source;
-  const shortcutTarget = { kind: "zone" as const, ...source };
+  const shortcutTarget = { kind: "zone" as const, zoneId, hostId };
   const shortcut = useShortcutTarget(shortcutTarget);
   const hints = useShortcutHints(shortcutTarget);
   const draw = useGame((game) => game.interactions.find(key));
@@ -80,6 +80,7 @@ export function DrawPile(props: DrawPileProps) {
   const back = useGame(backAt(0));
   const nextBack = useGame(backAt(1));
   const snapshot = useGame((game) => game.snapshot);
+  const feedback = useGame((game) => game.feedback);
   const request = useGame((game) => game.request);
   const table = useCardMotion();
   const reduced = useReducedMotion();
@@ -310,6 +311,7 @@ export function DrawPile(props: DrawPileProps) {
             reduced ? 1 : cardDragScale,
             reduced ? { duration: 0 } : cardPickup,
           );
+          feedback.play("card.slide", "medium");
           setGhost({ box, phase: "drag", snapshot });
           highlighted.current = destination();
           latest.current.table.setDrop(destinationZone);
@@ -427,7 +429,7 @@ export function DrawPile(props: DrawPileProps) {
         className={className}
       >
         {drawControl}
-        <PileRiffle {...source} />
+        <PileRiffle {...sourceZone} />
       </Pile>
       {open && (
         <Popover.Root
