@@ -11,6 +11,7 @@ import {
   MAX_SOURCE_FILES,
   MAX_SOURCE_FILE_BYTES,
   partitionSourceTree,
+  validateCompilerPackagePins,
   SourceValidationError,
   type CompilerDiagnostic,
 } from "./index.js";
@@ -21,13 +22,6 @@ const version = z.object({ version: z.string() });
 const compilerVersion = version.parse(
   createRequire(import.meta.url)("../package.json"),
 ).version;
-const dependencyMap = z.record(z.string(), z.string()).optional();
-const packageManifest = z.object({
-  dependencies: dependencyMap,
-  devDependencies: dependencyMap,
-  optionalDependencies: dependencyMap,
-});
-
 async function workingTree(root: string) {
   // Git owns ignore rules, including previously committed files that now match them.
   const paths = execFileSync(
@@ -84,22 +78,13 @@ async function check() {
   const installedSdk = version.parse(
     projectRequire("@dreamboard-games/sdk/package.json"),
   ).version;
-  const manifest = packageManifest.parse(
+  validateCompilerPackagePins(
     JSON.parse(await readFile(path.join(root, "package.json"), "utf8")),
   );
-  const sdk = "@dreamboard-games/sdk";
-  const pins = [
-    manifest.dependencies?.[sdk],
-    manifest.devDependencies?.[sdk],
-    manifest.optionalDependencies?.[sdk],
-  ].filter((pin) => pin !== undefined);
-  if (
-    installedSdk !== DREAMBOARD_SDK_VERSION ||
-    pins.some((pin) => pin !== DREAMBOARD_SDK_VERSION)
-  )
+  if (installedSdk !== DREAMBOARD_SDK_VERSION)
     throw new SourceValidationError(
       "SDK_VERSION_MISMATCH",
-      `Pin ${sdk} to ${DREAMBOARD_SDK_VERSION} and install the project's dependencies.`,
+      `Pin @dreamboard-games/sdk to ${DREAMBOARD_SDK_VERSION} and install the project's dependencies.`,
       { path: "package.json" },
     );
   return compileGameProject({
