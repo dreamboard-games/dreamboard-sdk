@@ -6,6 +6,7 @@ import {
   materializeAuthoredManifestFromSourceFiles,
   nodeSubprocessEvaluator,
   partitionSourceTree,
+  sourceRule,
   prepareRuntimeExecutableCandidate,
   validateReducerBundle,
 } from "../src/index.js";
@@ -105,16 +106,16 @@ test("enforces canonical input limits and safe source paths", () => {
   expect(() => partitionSourceTree([text("../outside", "")])).toThrow(
     /normalized/,
   );
-  expect(() => partitionSourceTree([text("manifest.ts", "")])).toThrow(
-    /rule.md/,
-  );
+  expect(() =>
+    sourceRule(partitionSourceTree([text("manifest.ts", "")])),
+  ).toThrow(/rule.md/);
   expect(() =>
     partitionSourceTree(
       Array.from({ length: 1025 }, () => text("rule.md", "x")),
     ),
   ).toThrow(/1024/);
   expect(() =>
-    partitionSourceTree([{ path: "rule.md", bytes: Buffer.alloc(1_048_577) }]),
+    sourceRule(partitionSourceTree([text("rule.md", "a".repeat(1_048_577))])),
   ).toThrow(/1 MiB/);
   expect(() =>
     partitionSourceTree([
@@ -324,5 +325,16 @@ test("attributes exceeded evaluation budgets to the authored entrypoint", async 
   ).rejects.toMatchObject({
     code: "INVALID_MANIFEST",
     details: { path: "manifest.ts" },
+  });
+});
+
+test("preserves captured source while rejecting compilation without rules", async () => {
+  const files = [text("manifest.ts", "export default {};")];
+  expect(partitionSourceTree(files).files).toHaveLength(1);
+  expect(await compile(files)).toMatchObject({
+    kind: "rejected",
+    diagnostics: [
+      { code: "MISSING_REQUIRED_FILE", context: { file: "rule.md" } },
+    ],
   });
 });

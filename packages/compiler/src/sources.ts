@@ -28,19 +28,23 @@ export function assertSourcePath(file: string) {
   }
 }
 
-export function partitionSourceTree(
-  entries: readonly { path: string; bytes: Uint8Array }[],
-): PartitionedSourceTree {
-  if (!entries.length)
+export function assertSourceFileCount(count: number): void {
+  if (!count)
     throw new SourceValidationError(
       "EMPTY_SOURCE",
       "Workspace did not contain source revision files.",
     );
-  if (entries.length > MAX_SOURCE_FILES)
+  if (count > MAX_SOURCE_FILES)
     throw new SourceValidationError(
       "SOURCE_FILE_LIMIT",
-      `Workspace contains ${entries.length} source files, exceeding the 1024 file limit.`,
+      `Workspace contains ${count} source files, exceeding the 1024 file limit.`,
     );
+}
+
+export function partitionSourceTree(
+  entries: readonly { path: string; bytes: Uint8Array }[],
+): PartitionedSourceTree {
+  assertSourceFileCount(entries.length);
   const files: SourceFile[] = [];
   const assets = new Map<string, Uint8Array>();
   for (const { path, bytes } of entries) {
@@ -49,12 +53,6 @@ export function partitionSourceTree(
       throw new SourceValidationError(
         "SOURCE_FILE_TOO_LARGE",
         `Workspace source file ${path} exceeds the 16 MiB limit.`,
-        { path },
-      );
-    if (path === "rule.md" && bytes.length > 1024 * 1024)
-      throw new SourceValidationError(
-        "RULE_TOO_LARGE",
-        "Workspace rule.md exceeds the 1 MiB limit.",
         { path },
       );
     if (isUtf8(bytes) && !bytes.includes(0))
@@ -67,13 +65,24 @@ export function partitionSourceTree(
         { path },
       );
   }
-  if (!files.some((file) => file.path === "rule.md"))
+  return { files, assets };
+}
+
+export function sourceRule(tree: PartitionedSourceTree): string {
+  const rule = tree.files.find((file) => file.path === "rule.md");
+  if (!rule)
     throw new SourceValidationError(
       "MISSING_REQUIRED_FILE",
       "Workspace is missing required rule.md.",
       { path: "rule.md" },
     );
-  return { files, assets };
+  if (Buffer.byteLength(rule.content) > 1024 * 1024)
+    throw new SourceValidationError(
+      "RULE_TOO_LARGE",
+      "Workspace rule.md exceeds the 1 MiB limit.",
+      { path: "rule.md" },
+    );
+  return rule.content;
 }
 
 export async function assertCardImagesInSource(

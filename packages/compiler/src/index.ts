@@ -24,6 +24,7 @@ import { prepareRuntimeExecutableCandidate } from "./runtime-artifacts.js";
 import { SourceValidationError } from "./source-validation-error.js";
 import {
   assertCardImagesInSource,
+  sourceRule,
   materializeCompilerWorkspaceSources,
   canonicalCompilerSources,
   selectRuntimeSources,
@@ -141,6 +142,7 @@ export async function compileGameProject(input: {
   const evaluator = input.evaluator ?? nodeSubprocessEvaluator;
   const scratch = await mkdtemp(path.join(tmpdir(), "dreamboard-compile-"));
   try {
+    sourceRule(input.sourceTree);
     const manifest = await materializeAuthoredManifestFromSourceFiles(
       input.sourceTree.files,
       evaluator,
