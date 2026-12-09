@@ -199,15 +199,273 @@
 .db-stage-banner[data-tone="win"] .db-stage-banner-text {
   border-bottom: 0.25rem solid gold;
 }
+.db-stage-banner-eyebrow {
+  font-style: normal;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--db-banner-accent, #e8c980);
+}
+/* Style A: Full-width Foil Ribbon blocking announcement */
+.db-stage-banner[data-variant="ribbon"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgb(8 20 16 / 0.56),
+    rgb(6 15 12 / 0.78)
+  );
+  backdrop-filter: blur(2px);
+  animation: db-banner-scrim-in 240ms ease-out both;
+  cursor: default;
+}
+.db-stage-banner[data-variant="ribbon"][data-can-skip] {
+  cursor: pointer;
+}
+.db-stage-ribbon {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(0.85rem, 2.8dvh, 1.35rem) 1.25rem;
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--db-banner-bg, rgb(13 31 24 / 0.94)) 15%,
+    var(--db-banner-bg-center, rgb(19 45 35 / 0.97)) 50%,
+    var(--db-banner-bg, rgb(13 31 24 / 0.94)) 85%,
+    transparent 100%
+  );
+  animation: db-ribbon-enter 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.db-stage-banner[data-variant="ribbon"][data-tone="win"] .db-stage-ribbon {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(38 30 14 / 0.93) 14%,
+    rgb(66 50 21 / 0.96) 50%,
+    rgb(38 30 14 / 0.93) 86%,
+    transparent 100%
+  );
+}
+.db-stage-ribbon-rule {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--db-banner-accent, #e8c980) 26%,
+    #fff3cf 50%,
+    var(--db-banner-accent, #e8c980) 74%,
+    transparent
+  );
+  transform-origin: center;
+  animation: db-rule-sweep 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.db-stage-ribbon-rule[data-edge="top"] {
+  top: 0;
+}
+.db-stage-ribbon-rule[data-edge="bottom"] {
+  bottom: 0;
+}
+.db-stage-ribbon-glint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    108deg,
+    transparent 34%,
+    rgb(255 244 206 / 0.28) 50%,
+    transparent 66%
+  );
+  transform: translateX(-120%);
+  animation: db-foil-sweep 950ms 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.db-stage-ribbon-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.db-stage-ribbon-sparks i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #fae29f;
+  box-shadow: 0 0 8px var(--db-banner-accent, #e8c980);
+  animation: db-spark-burst 740ms cubic-bezier(0.12, 0.85, 0.2, 1) forwards;
+}
+.db-stage-ribbon-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  max-width: min(92vw, 38rem);
+}
+.db-stage-ribbon-media {
+  flex: none;
+  animation: db-media-pop 400ms 80ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.db-stage-banner[data-variant="ribbon"] .db-stage-banner-text {
+  background: transparent;
+  color: var(--db-banner-ink, #fbf4e2);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+  gap: 0.25rem;
+}
+.db-stage-ribbon[data-has-media] .db-stage-banner-text {
+  text-align: left;
+}
+.db-stage-banner[data-variant="ribbon"] .db-stage-banner-text strong {
+  font-size: clamp(1.25rem, 3.8dvh, 1.85rem);
+  line-height: 1.2;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.55);
+}
+.db-stage-banner[data-variant="ribbon"] .db-stage-banner-text small {
+  font-size: clamp(0.78rem, 1.8dvh, 0.92rem);
+  opacity: 0.88;
+}
+.db-stage-banner-hint {
+  margin-top: 0.75rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: rgb(245 239 226 / 0.75);
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 220ms ease,
+    transform 220ms ease;
+}
+.db-stage-banner-hint[data-ready] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Snappy non-blocking top toast */
+.db-stage-banner[data-variant="toast"] {
+  inset: 0.75rem 0 auto;
+  height: auto;
+  pointer-events: none;
+  z-index: 18;
+}
+.db-stage-banner[data-variant="toast"] .db-stage-banner-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--db-banner-accent, #d9b566);
+  background: var(--db-banner-bg, rgb(13 31 24 / 0.94));
+  color: var(--db-banner-ink, #f5efe2);
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 0.46),
+    0 0 14px rgb(201 164 92 / 0.2);
+  animation: db-toast-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.db-stage-toast-media {
+  display: inline-flex;
+  align-items: center;
+}
 @keyframes db-banner-pop {
   from {
     opacity: 0;
     transform: translateY(4px) scale(0.93);
   }
 }
+@keyframes db-banner-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes db-ribbon-enter {
+  from {
+    opacity: 0;
+    transform: scaleY(0.68) scaleX(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1) scaleX(1);
+  }
+}
+@keyframes db-rule-sweep {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+@keyframes db-foil-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(130%);
+  }
+}
+@keyframes db-spark-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.2);
+  }
+}
+@keyframes db-media-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) rotate(-5deg) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(-1.5deg) scale(1);
+  }
+}
+@keyframes db-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .db-stage-banner-text {
+  .db-stage-banner-text,
+  .db-stage-banner[data-variant="ribbon"],
+  .db-stage-ribbon,
+  .db-stage-ribbon-rule,
+  .db-stage-ribbon-glint,
+  .db-stage-ribbon-sparks i,
+  .db-stage-ribbon-media {
     animation: none;
+  }
+  .db-stage-ribbon-glint,
+  .db-stage-ribbon-sparks {
+    display: none;
   }
   .db-stage-buttons > button:active:not(:disabled),
   .db-opponent-strip button:active:not(:disabled) {

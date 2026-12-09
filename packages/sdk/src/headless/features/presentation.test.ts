@@ -31,3 +31,21 @@ it("retires old timers on replacement, skip, reduced motion and disposal", () =>
   queue.dispose();
   expect(vi.getTimerCount()).toBe(0);
 });
+it("locks dismiss until minDurationMs has elapsed, then allows dismissal before durationMs", () => {
+  vi.useFakeTimers();
+  const queue = presentationFeature<number>();
+  queue.present([{ id: "win", view: 1, minDurationMs: 800, durationMs: 2500 }]);
+  expect(queue.dismissible.get()).toBe(false);
+  expect(queue.dismiss()).toBe(false);
+  expect(queue.state.get()?.id).toBe("win");
+
+  vi.advanceTimersByTime(799);
+  expect(queue.dismissible.get()).toBe(false);
+  expect(queue.dismiss()).toBe(false);
+
+  vi.advanceTimersByTime(1);
+  expect(queue.dismissible.get()).toBe(true);
+  expect(queue.dismiss()).toBe(true);
+  expect(queue.state.get()).toBeNull();
+  expect(vi.getTimerCount()).toBe(0);
+});

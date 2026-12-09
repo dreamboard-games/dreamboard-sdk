@@ -400,10 +400,10 @@ importers:
   templates/game:
     dependencies:
       '@dreamboard-games/sdk':
-        specifier: 0.5.0-alpha.48
+        specifier: 0.5.0-alpha.49
         version: link:../../packages/sdk
       '@dreamboard-games/table':
-        specifier: 0.5.0-alpha.48
+        specifier: 0.5.0-alpha.49
         version: link:../../packages/table
       '@tanstack/react-store':
         specifier: 0.11.1
@@ -2234,6 +2234,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}

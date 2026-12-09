@@ -179,10 +179,10 @@ export function CardControl({
       data-card={card.id}
       data-action="select"
       data-hovered={(gesture.isActive && !dragging) || undefined}
-      data-disabled={String(!card.getCanSelect())}
-      aria-haspopup={mode === "menu" ? "menu" : undefined}
+      data-disabled={mode === "inspect" ? undefined : String(!card.getCanSelect())}
+      aria-haspopup={mode === "menu" ? "menu" : mode === "inspect" ? "dialog" : undefined}
       aria-expanded={mode === "menu" ? open : undefined}
-      aria-pressed={selected}
+      aria-pressed={mode === "inspect" ? undefined : selected}
       aria-label={
         (presentation.hidden ? text.faceDownCard : getCardLabel?.(card)) ??
         (card.hidden ? text.faceDownCard : String(card.id))
@@ -191,6 +191,11 @@ export function CardControl({
       data-card-state={state}
       data-shake={shake ? (shake % 2 ? "a" : "b") : undefined}
       onClick={(event) => {
+        if (mode === "inspect") {
+          feedback.play("button.tap", "tick");
+          setInspecting(true);
+          return;
+        }
         if (selection && (event.shiftKey || selection.active)) {
           selection.toggle();
           return;
