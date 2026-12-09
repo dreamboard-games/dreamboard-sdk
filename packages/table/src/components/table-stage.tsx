@@ -21,7 +21,7 @@ import {
 } from "./card-actions";
 import type { SourceSnapshot } from "@dreamboard-games/sdk";
 
-export type CardTapMode = "select" | "instant" | "menu";
+export type CardTapMode = "select" | "instant" | "menu" | "inspect";
 interface StagedCard {
   id: string;
   bindings: React.ContextType<typeof ZoneCardActions>;

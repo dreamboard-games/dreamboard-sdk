@@ -11,8 +11,23 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
 } from "react";
 import { useGame } from "../runtime";
+
+const ribbonSparks: readonly [number, number][] = [
+  [-110, -44],
+  [-72, -62],
+  [-28, -68],
+  [30, -64],
+  [78, -54],
+  [116, -34],
+  [-96, 38],
+  [-44, 56],
+  [48, 52],
+  [102, 36],
+];
 
 export function usePresentation<View>(
   view: View | null,
@@ -32,6 +47,14 @@ export function usePresentation<View>(
     },
     () => queue.state.get(),
     () => null,
+  );
+  const dismissible = useSyncExternalStore(
+    (listener) => {
+      const sub = queue.dismissible.subscribe(listener);
+      return () => sub.unsubscribe();
+    },
+    () => queue.dismissible.get(),
+    () => true,
   );
   const reduced = useReducedMotion();
   const game = useGame();
@@ -77,11 +100,17 @@ export function usePresentation<View>(
       queue.present(transition.beats, Boolean(reduced));
   }, [transition, queue, reduced]);
   useEffect(() => () => queue.dispose(), [queue]);
-  const current = reduced
-    ? null
-    : applied.current === transition || transition.continues
-      ? beat
-      : (transition.beats.find((item) => item.durationMs > 0) ?? null);
+  const pendingFirst =
+    applied.current !== transition && !transition.continues
+      ? (transition.beats.find((item) => item.durationMs > 0) ?? null)
+      : null;
+  const current = reduced ? null : (pendingFirst ?? beat);
+  const canSkip =
+    reduced || !current
+      ? true
+      : pendingFirst
+        ? !(pendingFirst.minDurationMs && pendingFirst.minDurationMs > 0)
+        : dismissible;
   useEffect(() => {
     if (current) game.feedback.play(current.cue, current.haptic);
   }, [game, current]);
@@ -92,19 +121,114 @@ export function usePresentation<View>(
     // A moment carried over from an earlier frame keeps its banner, not its board.
     view: current && transition.beats.includes(current) ? current.view : view,
     beat: current,
+    canSkip,
     announcement,
+    dismiss: queue.dismiss,
     skip: queue.skip,
   };
 }
+
+export type StageBannerVariant = "pill" | "ribbon" | "toast";
+
 export function StageBanner({
+  eyebrow,
   title,
   subtitle,
   tone = "neutral",
+  variant = "pill",
+  media,
+  canSkip = true,
+  dismissLabel,
   onSkip,
   skipLabel,
-}: PresentationBanner & { onSkip?(): void; skipLabel?: string }) {
+}: PresentationBanner & {
+  variant?: StageBannerVariant;
+  media?: ReactNode;
+  canSkip?: boolean;
+  dismissLabel?: string;
+  onSkip?(): void;
+  skipLabel?: string;
+}) {
+  if (variant === "ribbon") {
+    const interactive = Boolean(onSkip);
+    const body = (
+      <>
+        <div className="db-stage-ribbon" data-has-media={media ? "true" : undefined}>
+          <span className="db-stage-ribbon-rule" data-edge="top" aria-hidden="true" />
+          <span className="db-stage-ribbon-rule" data-edge="bottom" aria-hidden="true" />
+          <span className="db-stage-ribbon-glint" aria-hidden="true" />
+          {tone === "win" && (
+            <span className="db-stage-ribbon-sparks" aria-hidden="true">
+              {ribbonSparks.map(([tx, ty], i) => (
+                <i
+                  key={i}
+                  style={
+                    {
+                      "--tx": `${tx}px`,
+                      "--ty": `${ty}px`,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </span>
+          )}
+          <div className="db-stage-ribbon-body">
+            {media && <div className="db-stage-ribbon-media">{media}</div>}
+            <span role="status" className="db-stage-banner-text">
+              {eyebrow && <em className="db-stage-banner-eyebrow">{eyebrow}</em>}
+              <strong>{title}</strong>
+              {subtitle && <small>{subtitle}</small>}
+            </span>
+          </div>
+        </div>
+        {dismissLabel && (
+          <span
+            className="db-stage-banner-hint"
+            data-ready={canSkip || undefined}
+            aria-hidden={!canSkip}
+          >
+            {dismissLabel}
+          </span>
+        )}
+      </>
+    );
+    return interactive ? (
+      <button
+        className="db-stage-banner"
+        data-variant="ribbon"
+        data-tone={tone}
+        data-can-skip={canSkip || undefined}
+        type="button"
+        onClick={() => {
+          if (canSkip) onSkip?.();
+        }}
+        aria-label={skipLabel ?? title}
+      >
+        {body}
+      </button>
+    ) : (
+      <div className="db-stage-banner" data-variant="ribbon" data-tone={tone}>
+        {body}
+      </div>
+    );
+  }
+
+  if (variant === "toast") {
+    return (
+      <div className="db-stage-banner" data-variant="toast" data-tone={tone}>
+        <span role="status" className="db-stage-banner-text">
+          {media && <span className="db-stage-toast-media">{media}</span>}
+          {eyebrow && <em className="db-stage-banner-eyebrow">{eyebrow}</em>}
+          <strong>{title}</strong>
+          {subtitle && <small>{subtitle}</small>}
+        </span>
+      </div>
+    );
+  }
+
   const contents = (
     <span role="status" className="db-stage-banner-text">
+      {eyebrow && <em className="db-stage-banner-eyebrow">{eyebrow}</em>}
       <strong>{title}</strong>
       {subtitle && <small>{subtitle}</small>}
     </span>
@@ -113,8 +237,11 @@ export function StageBanner({
     <button
       className="db-stage-banner"
       data-tone={tone}
+      data-can-skip={canSkip || undefined}
       type="button"
-      onClick={onSkip}
+      onClick={() => {
+        if (canSkip) onSkip();
+      }}
       aria-label={skipLabel ?? title}
     >
       {contents}

@@ -621,7 +621,7 @@
   .db-card-preview-hold {
     position: fixed;
     inset: 0;
-    z-index: 60;
+    z-index: 80;
     display: grid;
     place-items: center;
     background: #1a0a0599;
@@ -859,13 +859,13 @@
   .db-inspect-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 70;
+    z-index: 80;
     background: #1a0a0599;
   }
   .db-inspect-dialog {
     pointer-events: auto;
     position: fixed;
-    z-index: 71;
+    z-index: 81;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
