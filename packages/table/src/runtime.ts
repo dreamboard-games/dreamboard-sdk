@@ -8,6 +8,7 @@ import {
   originsFeature,
   panZoomFeature,
   shortcutsFeature,
+  type AssetKeyOf,
   type Card,
   type CoreInstance,
   type FeatureContext,
@@ -28,6 +29,7 @@ import {
 import { createContext, useContext } from "react";
 
 export interface TableOptions<G> {
+  assets?: Readonly<Record<AssetKeyOf<G>, string>>;
   hand?: HandOptions<G>;
   feedback?: FeedbackOptions;
   viewport?: PanZoomOptions;
@@ -76,6 +78,7 @@ export type TableModel<G> = GameSnapshot<G, TableFeatures<G>>;
 export type TableCard<G> = Card<G, TableFeatures<G>>;
 export function createTableHooks<G>(options: TableOptions<G>) {
   return createGameHook<G>()<TableFeatures<G>>({
+    ...(options.assets === undefined ? {} : { assets: options.assets }),
     features: (core, context) => tableFeatures(core, context, options),
   });
 }

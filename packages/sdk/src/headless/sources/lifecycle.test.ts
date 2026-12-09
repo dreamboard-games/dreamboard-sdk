@@ -1,5 +1,6 @@
 import type { SourceCommand } from "./types.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createGameInstance } from "../instance.js";
 import { createSourceLifecycle } from "./lifecycle.js";
 import { playerSeatColor } from "../../shared/protocol/players.js";
 import { staticSource } from "./static.js";
@@ -307,6 +308,55 @@ describe("source request lifecycle", () => {
     x.source.dispose();
     expect(revoke).toHaveBeenCalledExactlyOnceWith(view.frontImage);
     revoke.mockRestore();
+  });
+  it("hydrates delivered asset paths in custom view data and exposes game.assets + resolveAsset", () => {
+    const x = createSourceLifecycle({
+      send: vi.fn(),
+      recover: vi.fn(),
+      close: vi.fn(),
+    });
+    const token = new Blob(["token"], { type: "image/png" });
+    const card = new Blob(["card"], { type: "image/webp" });
+    x.session({
+      ...session,
+      assets: {
+        "assets/critters/fox.png": token,
+        "assets/studio/fox-front.webp": card,
+      },
+    });
+    x.frame({
+      ...frame(),
+      view: {
+        market: [{ id: "fox", frontImage: "assets/studio/fox-front.webp" }],
+        label: "Workbench Trail",
+      },
+    });
+    const hydratedView = x.source.store.get().snapshot!.frame.view as {
+      market: Array<{ id: string; frontImage: string }>;
+      label: string;
+    };
+    expect(hydratedView.market[0].frontImage).toMatch(/^blob:/);
+    expect(hydratedView.label).toBe("Workbench Trail");
+
+    const assetsConfig = {
+      foxToken: "assets/critters/fox.png",
+      missing: "assets/critters/missing.png",
+    } as const;
+    const instance = createGameInstance()({
+      source: x.source,
+      assets: assetsConfig,
+    });
+    const snap = instance.getSnapshot();
+    const resolvedAssets: Readonly<Record<string, string>> = snap.assets;
+    expect(resolvedAssets.foxToken).toMatch(/^blob:/);
+    expect(resolvedAssets.missing).toBe("assets/critters/missing.png");
+    expect(snap.resolveAsset("assets/critters/fox.png")).toBe(
+      resolvedAssets.foxToken,
+    );
+    expect(snap.resolveAsset("assets/critters/missing.png")).toBe(
+      "assets/critters/missing.png",
+    );
+    instance.dispose();
   });
   it("static source is immutable and connection updates reuse frame", () => {
     const original = frame();

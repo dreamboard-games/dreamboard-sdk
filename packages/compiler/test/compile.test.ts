@@ -98,9 +98,7 @@ test.each([false, true])(
           code: "binary_asset_import",
           file: "ui/index.tsx",
           line: 1,
-          message: expect.stringContaining(
-            'source.resolveAsset("assets/logo.png")',
-          ),
+          message: expect.stringContaining("manifest.assets"),
         },
       ],
     });
@@ -334,6 +332,77 @@ test("attributes exceeded evaluation budgets to the authored entrypoint", async 
     details: { path: "manifest.ts" },
   });
 });
+
+test("validates manifest.assets and pieceTypes[].frontImage files and compiles UI with NODE_ENV=production", async () => {
+  const manifestWithMissingAsset = text(
+    "manifest.ts",
+    `export default {
+      players: { minPlayers: 1, maxPlayers: 2 },
+      cardSets: [],
+      pieceTypes: [{ id: "token", name: "Token", frontImage: "assets/token.svg" }],
+      assets: { logo: "assets/missing.png" },
+    };`,
+  );
+  const missingResult = await compile([
+    ...sources.filter((f) => f.path !== "manifest.ts"),
+    manifestWithMissingAsset,
+    text(
+      "assets/token.svg",
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+    ),
+  ]);
+  expect(missingResult).toMatchObject({
+    kind: "rejected",
+    diagnostics: [
+      {
+        code: "MISSING_CARD_IMAGE",
+        context: { file: "assets/missing.png" },
+      },
+    ],
+  });
+
+  const validManifest = text(
+    "manifest.ts",
+    `export default {
+      players: { minPlayers: 1, maxPlayers: 2 },
+      cardSets: [],
+      pieceTypes: [{ id: "token", name: "Token", frontImage: "assets/token.svg" }],
+      assets: { logo: "assets/logo.svg" },
+    };`,
+  );
+  const previewResult = await compileGameProject({
+    sourceTree: partitionSourceTree([
+      ...sources.filter(
+        (f) => f.path !== "manifest.ts" && f.path !== "ui/index.tsx",
+      ),
+      validManifest,
+      text(
+        "ui/index.tsx",
+        'import { createElement } from "react"; document.body.dataset.tag = String(createElement("div").type);',
+      ),
+      text(
+        "assets/token.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+      ),
+      text(
+        "assets/logo.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+      ),
+    ]),
+    profile: "preview",
+    nodeModulesDir: path.join(template, "node_modules"),
+  });
+  expect(
+    previewResult.kind,
+    JSON.stringify(
+      previewResult.kind === "rejected" ? previewResult.diagnostics : [],
+    ),
+  ).toBe("compiled");
+  if (previewResult.kind !== "compiled") return;
+  const html = Buffer.from(previewResult.artifacts[1]!.bytes).toString();
+  expect(html).toContain("react.production.js");
+  expect(html).not.toContain("react.development.js");
+}, 30_000);
 
 test("preserves captured source while rejecting compilation without rules", async () => {
   const files = [text("manifest.ts", "export default {};")];

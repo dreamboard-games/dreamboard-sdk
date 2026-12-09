@@ -145,20 +145,21 @@ export function createSourceLifecycle(options: {
     }
     return promise;
   };
+  const resolveAsset = (path: string) =>
+    closed ? undefined : assetUrls?.[path];
   const source: CommandSource = {
     store: {
       get: () => store.get(),
       subscribe: (listener) => store.subscribe(listener),
     },
+    resolveAsset,
     submit: (interactionId, params) => start("submit", interactionId, params),
     cancel: (interactionId) => start("cancel", interactionId),
     dispose: () => close(null),
   };
   return {
     source,
-    resolveAsset(path: string) {
-      return closed ? undefined : assetUrls?.[path];
-    },
+    resolveAsset,
     retry() {
       if (closed || !pending) return;
       try {
@@ -242,7 +243,7 @@ export function createSourceLifecycle(options: {
         return;
       }
       const { basis: nextBasis, ...frame } = immutableCopy(
-        withCardImageUrls(parsed, assetUrls),
+        withDeliveredAssetUrls(parsed, assetUrls),
       );
       basis = nextBasis;
       publish({
@@ -303,14 +304,15 @@ function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-/** Replaces card image paths in card views and hidden card backs with delivered URLs. */
-function withCardImageUrls(
+/** Replaces delivered repository asset paths in card views, backs, tiles and view data with runtime URLs. */
+function withDeliveredAssetUrls(
   frame: PluginGameplayFrame,
   urls: Readonly<Record<string, string>> | null,
 ): PluginGameplayFrame {
   if (urls === null || Object.keys(urls).length === 0) return frame;
   return {
     ...frame,
+    view: hydrateAssetPaths(frame.view, urls),
     zones: Object.fromEntries(
       Object.entries(frame.zones).map(([zoneId, hosts]) => [
         zoneId,
@@ -319,6 +321,14 @@ function withCardImageUrls(
             hostId,
             {
               ...zone,
+              tiles: zone.tiles.map((tile) =>
+                tile.disclosure === "visible" && tile.frontImage !== undefined
+                  ? {
+                      ...tile,
+                      frontImage: urls[tile.frontImage] ?? tile.frontImage,
+                    }
+                  : tile,
+              ),
               cardViewsById: Object.fromEntries(
                 Object.entries(zone.cardViewsById).map(([cardId, card]) => [
                   cardId,
@@ -347,4 +357,34 @@ function withCardImageUrls(
       ]),
     ),
   };
+}
+
+function hydrateAssetPaths(
+  value: unknown,
+  urls: Readonly<Record<string, string>>,
+): unknown {
+  if (typeof value === "string") {
+    return urls[value] ?? value;
+  }
+  if (Array.isArray(value)) {
+    let changed = false;
+    const mapped = value.map((item) => {
+      const next = hydrateAssetPaths(item, urls);
+      if (next !== item) changed = true;
+      return next;
+    });
+    return changed ? mapped : value;
+  }
+  if (value !== null && typeof value === "object") {
+    let changed = false;
+    const entries = Object.entries(value as Record<string, unknown>);
+    const next: Record<string, unknown> = {};
+    for (const [key, item] of entries) {
+      const hydrated = hydrateAssetPaths(item, urls);
+      if (hydrated !== item) changed = true;
+      next[key] = hydrated;
+    }
+    return changed ? next : value;
+  }
+  return value;
 }

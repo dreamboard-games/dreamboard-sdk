@@ -159,6 +159,9 @@ export class UiBundleCompiler implements UiProjectCompiler {
             platform: "browser",
             target,
             minify,
+            define: {
+              "process.env.NODE_ENV": '"production"',
+            },
 
             jsx: "automatic",
             jsxImportSource: "react",
@@ -567,6 +570,6 @@ function explainBinaryImport(
   return {
     ...diagnostic,
     code: "binary_asset_import",
-    message: `Binary asset "${asset}" is delivered at runtime. Resolve it via source.resolveAsset("${asset}") or card.frontImage for Studio cards.`,
+    message: `Binary asset "${asset}" is delivered at runtime. Declare it in manifest.assets and read useGame().assets (or game.resolveAsset("${asset}") / card.view.frontImage for Studio cards).`,
   };
 }

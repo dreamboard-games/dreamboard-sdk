@@ -15,6 +15,7 @@ import type {
   ViewOfDefinition,
   InputCollectorOfDefinition,
 } from "../reducer/model/definition.js";
+import type { AuthoredManifestOf } from "../reducer/manifest/types.js";
 import type {
   InputDomain,
   InteractionDescriptor,
@@ -147,6 +148,15 @@ export type IdOf<G, K extends string> = G extends {
 export type ViewOf<G> = [ViewOfDefinition<G>] extends [never]
   ? unknown
   : ViewOfDefinition<G>;
+export type AssetKeyOf<G> = unknown extends G
+  ? never
+  : G extends { contract: { manifest: infer M } }
+    ? AuthoredManifestOf<M> extends {
+        readonly assets: infer A extends Readonly<Record<string, string>>;
+      }
+      ? keyof A & string
+      : never
+    : never;
 export type Drafts<G> = Readonly<
   Partial<{
     [K in InteractionKey<G>]: Readonly<Partial<InteractionParams<G, K>>>;
@@ -681,10 +691,15 @@ export interface ReadModel<G, F extends Features = Record<never, never>> {
     get<K extends SeatCardId<G>>(id: K): Card<G, F, K>;
     find<K extends SeatCardId<G>>(id: K): Card<G, F, K> | undefined;
   };
+  /** Manifest-declared custom assets resolved to runtime URLs when `assets` is configured. */
+  readonly assets: Readonly<Record<AssetKeyOf<G>, string>>;
+  /** Resolve a repository asset path under `assets/` to its delivered runtime URL. */
+  resolveAsset(path: string): string;
   readonly events: { readonly recent: readonly GameEvent[] };
 }
 export interface InstanceOptions<G, S extends GameSource = GameSource> {
   readonly source: S;
+  readonly assets?: Readonly<Record<AssetKeyOf<G>, string>>;
   readonly initialState?: Partial<LocalState<G>>;
   readonly state?: Partial<LocalState<G>>;
   readonly onDraftsChange?: (drafts: Drafts<G>) => void;
