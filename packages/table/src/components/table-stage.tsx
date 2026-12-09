@@ -1,5 +1,5 @@
 import { CardFlightLayer } from "./card-flight";
-import { Dialog } from "@base-ui/react/dialog";
+import { Drawer } from "@base-ui/react/drawer";
 import {
   createContext,
   useContext,
@@ -307,20 +307,25 @@ export function TableSheet({
   children: ReactNode;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger && <Dialog.Trigger render={trigger} />}
-      <Dialog.Portal>
-        <Dialog.Backdrop className="db-hand-sheet-backdrop" />
-        <Dialog.Popup className="db-stage-sheet">
-          <header>
-            <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Close render={<Button variant="outline" />}>
-              {closeLabel}
-            </Dialog.Close>
-          </header>
-          {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="down">
+      {trigger && <Drawer.Trigger render={trigger} />}
+      <Drawer.Portal>
+        <Drawer.Backdrop className="db-stage-sheet-backdrop" />
+        <Drawer.Viewport className="db-stage-sheet-viewport">
+          <Drawer.Popup className="db-stage-sheet">
+            <div className="db-stage-sheet-handle" aria-hidden="true" />
+            <header>
+              <Drawer.Title>{title}</Drawer.Title>
+              <Drawer.Close render={<Button variant="outline" />}>
+                {closeLabel}
+              </Drawer.Close>
+            </header>
+            <Drawer.Content className="db-stage-sheet-body">
+              {children}
+            </Drawer.Content>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }
