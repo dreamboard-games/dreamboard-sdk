@@ -13,10 +13,11 @@
 .db-table-stage > .db-flight-boundary {
   flex: 1 1 0;
 }
-.db-table-stage .db-tutorial-coach {
+.db-table-stage > .db-tutorial-coach {
+  order: -1;
   box-sizing: border-box;
   flex: none;
-  height: clamp(4.25rem, 14dvh, 7rem);
+  max-height: clamp(4.5rem, 18dvh, 8.5rem);
   overflow: auto;
 }
 .db-flight-boundary {

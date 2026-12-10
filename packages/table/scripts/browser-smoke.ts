@@ -129,9 +129,12 @@ try {
         ).toBeVisible();
         await coach.getByRole("button", { name: "Continue" }).click();
         await expect(banner).toHaveCount(0);
-        await coach.getByRole("button", { name: "Replay" }).click();
+        await coach.getByRole("button", { name: "Back", exact: true }).click();
         await expect(banner).toBeVisible();
-        await coach.getByRole("button", { name: "Skip tutorial" }).click();
+        await coach.getByRole("button", { name: "Continue" }).click();
+        await coach.getByRole("button", { name: "Replay tutorial" }).click();
+        await expect(banner).toBeVisible();
+        await coach.getByRole("button", { name: "Skip" }).click();
         await expect(coach).toHaveCount(0);
       }
       if (story.id === "table-tablestage--committed-choice") {

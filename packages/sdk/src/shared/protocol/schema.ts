@@ -252,6 +252,7 @@ export const HostToPluginPayloadSchema = z.discriminatedUnion("type", [
 export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("runtime.ready") }).strict(),
   z.object({ type: z.literal("runtime.tutorialNext") }).strict(),
+  z.object({ type: z.literal("runtime.tutorialPrev") }).strict(),
   z.object({ type: z.literal("runtime.tutorialReplay") }).strict(),
   z.object({ type: z.literal("runtime.exitMode") }).strict(),
   z.strictObject({

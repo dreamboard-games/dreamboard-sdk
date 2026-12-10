@@ -196,6 +196,10 @@ export function iframeSource(
       if (isOpen() && presentation.get().mode === "tutorial")
         send({ type: "runtime.tutorialNext" });
     },
+    prevTutorialStep() {
+      if (isOpen() && presentation.get().mode === "tutorial")
+        send({ type: "runtime.tutorialPrev" });
+    },
     replayTutorial() {
       if (isOpen() && presentation.get().mode === "tutorial")
         send({ type: "runtime.tutorialReplay" });
@@ -209,6 +213,7 @@ export function iframeSource(
     resolveAsset(path: string): string | undefined;
     exitMode(): void;
     nextTutorialStep(): void;
+    prevTutorialStep(): void;
     replayTutorial(): void;
   };
 }

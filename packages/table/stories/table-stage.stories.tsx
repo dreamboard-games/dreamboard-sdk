@@ -104,8 +104,15 @@ function StageStory({
           showCoach && (
             <TutorialOverlay
               lesson={lesson}
-              progress={{ stepIndex: 0, complete }}
+              progress={{
+                chapterIndex: 0,
+                stepIndex: 0,
+                complete,
+                canGoBack: complete,
+              }}
+              typewriter={false}
               onNext={() => setComplete(true)}
+              onPrev={() => setComplete(false)}
               onReplay={() => setComplete(false)}
               onExit={() => setShowCoach(false)}
             />
@@ -132,12 +139,22 @@ export const CommittedChoice: StoryObj<typeof StageStory> = {
 
 const lesson = defineTutorial({
   title: "Learn the table",
-  setup: { players: 2, learnerSeat: 1, seed: 3 },
-  steps: [
+  chapters: [
     {
-      kind: "explain",
-      message: "Play a card from your hand.",
-      banner: { title: "Round one", subtitle: "You lead", tone: "win" },
+      id: "first-move",
+      title: "First move",
+      setup: { players: 2, learnerSeat: 1, seed: 3 },
+      steps: [
+        {
+          kind: "explain",
+          prompts: [
+            {
+              text: "Play a card from your hand.",
+              banner: { title: "Round one", subtitle: "You lead", tone: "win" },
+            },
+          ],
+        },
+      ],
     },
   ],
 });

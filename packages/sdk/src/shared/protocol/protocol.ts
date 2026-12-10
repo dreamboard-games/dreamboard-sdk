@@ -78,6 +78,7 @@ export type PluginToHostPayload =
       readonly hasTutorial?: boolean;
     }
   | { readonly type: "runtime.tutorialNext" }
+  | { readonly type: "runtime.tutorialPrev" }
   | { readonly type: "runtime.tutorialReplay" }
   | { readonly type: "runtime.exitMode" }
   | { readonly type: "runtime.haptic"; readonly style: HapticStyle }
