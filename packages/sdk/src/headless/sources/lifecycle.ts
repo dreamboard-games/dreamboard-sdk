@@ -45,7 +45,7 @@ export function createSourceLifecycle(options: {
     }),
   );
   let session: Omit<PluginSessionDescriptor, "assets"> | null = null;
-  let assetUrls: Readonly<Record<string, string>> | null = null;
+  let assetUrls: ReadonlyMap<string, string> | null = null;
   const playerSummaries = new Map<string, PluginPlayerSummary>();
   let basis: GameplayBasis | null = null;
   let pending: Pending | null = null;
@@ -68,7 +68,7 @@ export function createSourceLifecycle(options: {
     if (closed) return;
     closed = true;
     clearTimer();
-    for (const url of Object.values(assetUrls ?? {})) URL.revokeObjectURL(url);
+    for (const url of assetUrls?.values() ?? []) URL.revokeObjectURL(url);
     pending?.reject(failure ?? new Error("Gameplay source disposed."));
     pending = null;
     options.close();
@@ -146,7 +146,7 @@ export function createSourceLifecycle(options: {
     return promise;
   };
   const resolveAsset = (path: string) =>
-    closed ? undefined : assetUrls?.[path];
+    closed ? undefined : assetUrls?.get(path);
   const source: CommandSource = {
     store: {
       get: () => store.get(),
@@ -182,7 +182,7 @@ export function createSourceLifecycle(options: {
       }
       session ??= immutableCopy(parsed);
       // Hosts repeat initialization until ready; the first delivery wins.
-      assetUrls ??= Object.fromEntries(
+      assetUrls ??= new Map(
         Object.entries(assets ?? {}).map(([path, blob]) => [
           path,
           URL.createObjectURL(blob),
@@ -307,9 +307,9 @@ function asError(error: unknown): Error {
 /** Replaces delivered repository asset paths in card views, backs, tiles and view data with runtime URLs. */
 function withDeliveredAssetUrls(
   frame: PluginGameplayFrame,
-  urls: Readonly<Record<string, string>> | null,
+  urls: ReadonlyMap<string, string> | null,
 ): PluginGameplayFrame {
-  if (urls === null || Object.keys(urls).length === 0) return frame;
+  if (urls === null || urls.size === 0) return frame;
   return {
     ...frame,
     view: hydrateAssetPaths(frame.view, urls),
@@ -325,7 +325,7 @@ function withDeliveredAssetUrls(
                 tile.disclosure === "visible" && tile.frontImage !== undefined
                   ? {
                       ...tile,
-                      frontImage: urls[tile.frontImage] ?? tile.frontImage,
+                      frontImage: urls.get(tile.frontImage) ?? tile.frontImage,
                     }
                   : tile,
               ),
@@ -337,18 +337,18 @@ function withDeliveredAssetUrls(
                     frontImage:
                       card.frontImage === undefined
                         ? undefined
-                        : (urls[card.frontImage] ?? card.frontImage),
+                        : (urls.get(card.frontImage) ?? card.frontImage),
                     backImage:
                       card.backImage === undefined
                         ? undefined
-                        : (urls[card.backImage] ?? card.backImage),
+                        : (urls.get(card.backImage) ?? card.backImage),
                   },
                 ]),
               ),
               cardBacksById: Object.fromEntries(
                 Object.entries(zone.cardBacksById).map(([cardId, path]) => [
                   cardId,
-                  urls[path] ?? path,
+                  urls.get(path) ?? path,
                 ]),
               ),
             },
@@ -361,10 +361,10 @@ function withDeliveredAssetUrls(
 
 function hydrateAssetPaths(
   value: unknown,
-  urls: Readonly<Record<string, string>>,
+  urls: ReadonlyMap<string, string>,
 ): unknown {
   if (typeof value === "string") {
-    return urls[value] ?? value;
+    return urls.get(value) ?? value;
   }
   if (Array.isArray(value)) {
     let changed = false;

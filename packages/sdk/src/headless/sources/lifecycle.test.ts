@@ -327,8 +327,10 @@ describe("source request lifecycle", () => {
     x.frame({
       ...frame(),
       view: {
-        market: [{ id: "fox", frontImage: "assets/studio/fox-front.webp" }],
-        label: "Workbench Trail",
+        market: [
+          { id: "constructor", frontImage: "assets/studio/fox-front.webp" },
+        ],
+        label: "toString",
       },
     });
     const hydratedView = x.source.store.get().snapshot!.frame.view as {
@@ -336,7 +338,9 @@ describe("source request lifecycle", () => {
       label: string;
     };
     expect(hydratedView.market[0].frontImage).toMatch(/^blob:/);
-    expect(hydratedView.label).toBe("Workbench Trail");
+    expect(hydratedView.market[0].id).toBe("constructor");
+    expect(hydratedView.label).toBe("toString");
+    expect(x.resolveAsset("constructor")).toBeUndefined();
 
     const assetsConfig = {
       foxToken: "assets/critters/fox.png",
