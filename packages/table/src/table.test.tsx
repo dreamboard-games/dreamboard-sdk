@@ -1,7 +1,14 @@
 import { zoneDropRoutes } from "./components/zone";
 import { renderToStaticMarkup } from "react-dom/server";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { expect, test } from "vitest";
-import { TableSlot, TileTableSurface } from "./components/table-surface";
+import {
+  TableSlot,
+  TableSurface,
+  TileTableSurface,
+} from "./components/table-surface";
 import type { TableZoneDefinition } from "./types";
 
 const zones: TableZoneDefinition[] = [
@@ -96,14 +103,187 @@ test("the table dock separates seat utility controls from turn controls", () => 
 });
 test("zone slots expose stable selectors independent of their display label", () => {
   const html = renderToStaticMarkup(
-    <TableSlot zoneId="draw" hostId="table" display="pile">
+    <TableSlot
+      zoneId="draw"
+      hostId="table"
+      display="row"
+      slots={4}
+      prominence="secondary"
+      empty
+    >
       Library
     </TableSlot>,
   );
   expect(html).toContain('data-zone-id="draw"');
   expect(html).toContain('data-host-id="table"');
-  expect(html).toContain('data-display="pile"');
+  expect(html).toContain('data-display="row"');
   expect(html).toContain('data-size="standard"');
+  expect(html).toContain('data-slots="4"');
+  expect(html).toContain('data-prominence="secondary"');
+  expect(html).toContain('data-empty="true"');
+  expect(html).toContain("--zone-slots:4");
+});
+
+test("TableSurface tabs multiple private hands with counts and switches on click or drag hover", async () => {
+  GlobalRegistrator.register();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const multiHandZones: TableZoneDefinition[] = [
+    {
+      id: "trick",
+      name: "Current trick",
+      scope: "shared",
+      visibility: "public",
+      layout: { display: "row", size: "wide", prominence: "primary" },
+    },
+    {
+      id: "hand",
+      name: "Hand",
+      scope: "perPlayer",
+      visibility: "ownerOnly",
+      layout: { display: "hand", size: "wide" },
+    },
+    {
+      id: "build",
+      name: "Your build deck",
+      scope: "perPlayer",
+      visibility: "ownerOnly",
+      layout: { display: "hand", size: "standard" },
+    },
+    {
+      id: "charms",
+      name: "Owned charms",
+      scope: "perPlayer",
+      visibility: "public",
+      layout: { display: "row", size: "standard" },
+    },
+  ];
+  const counts: Record<string, number> = {
+    "hand:A": 0,
+    "build:A": 4,
+    "charms:B": 0,
+    "charms:A": 0,
+    "trick:table": 0,
+  };
+  try {
+    await act(async () =>
+      root.render(
+        <TableSurface
+          zones={multiHandZones}
+          players={[
+            { id: "A", name: "Alice" },
+            { id: "B", name: "Bob" },
+          ]}
+          viewerId="A"
+          controls={null}
+          renderPlayer={(player) => <b>{player.name}</b>}
+          renderZone={(zone, hostId) => (
+            <span data-rendered={`${zone.id}:${hostId}`}>{zone.name}</span>
+          )}
+          zoneCount={(zone, hostId) => counts[`${zone.id}:${hostId}`]}
+        />,
+      ),
+    );
+    const tabs = host.querySelectorAll<HTMLButtonElement>(
+      '.db-table-hand-tabs [role="tab"]',
+    );
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0].textContent).toBe("Hand0");
+    expect(tabs[1].textContent).toBe("Your build deck4");
+    // Opens on the first non-empty private hand instead of an empty one.
+    expect(tabs[1].getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector('[data-rendered="build:A"]')).not.toBeNull();
+    expect(host.querySelector('[data-rendered="hand:A"]')).toBeNull();
+    expect(
+      host
+        .querySelector('[data-zone-id="charms"][data-host-id="A"]')
+        ?.getAttribute("data-empty"),
+    ).toBe("true");
+
+    await act(async () => tabs[0].click());
+    expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector('[data-rendered="hand:A"]')).not.toBeNull();
+    expect(host.querySelector('[data-rendered="build:A"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    await GlobalRegistrator.unregister();
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  }
+});
+
+test("TableSurface groups shared zones into local section tabs when section is set", async () => {
+  GlobalRegistrator.register();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const sectionedZones: TableZoneDefinition[] = [
+    {
+      id: "trick",
+      name: "Current trick",
+      scope: "shared",
+      visibility: "public",
+      layout: { display: "row", size: "wide" },
+    },
+    {
+      id: "build_market",
+      name: "Build row",
+      scope: "shared",
+      visibility: "public",
+      layout: { display: "row", slots: 4, section: "Market" },
+    },
+    {
+      id: "curse_market",
+      name: "Curse row",
+      scope: "shared",
+      visibility: "public",
+      layout: { display: "row", slots: 2, section: "Market" },
+    },
+  ];
+  const counts: Record<string, number> = {
+    trick: 0,
+    build_market: 4,
+    curse_market: 2,
+  };
+  try {
+    await act(async () =>
+      root.render(
+        <TableSurface
+          zones={sectionedZones}
+          players={[{ id: "A", name: "Alice" }]}
+          viewerId="A"
+          controls={null}
+          renderPlayer={(player) => <b>{player.name}</b>}
+          renderZone={(zone) => (
+            <span data-rendered={zone.id}>{zone.name}</span>
+          )}
+          zoneCount={(zone) => counts[zone.id]}
+        />,
+      ),
+    );
+    const tabs = host.querySelectorAll<HTMLButtonElement>(
+      '.db-table-section-tabs [role="tab"]',
+    );
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0].textContent).toBe("Table0");
+    expect(tabs[1].textContent).toBe("Market6");
+    expect(host.querySelector('[data-rendered="trick"]')).not.toBeNull();
+    expect(host.querySelector('[data-rendered="build_market"]')).toBeNull();
+
+    await act(async () => tabs[1].click());
+    expect(tabs[1].getAttribute("aria-selected")).toBe("true");
+    expect(host.querySelector('[data-rendered="trick"]')).toBeNull();
+    expect(host.querySelector('[data-rendered="build_market"]')).not.toBeNull();
+    expect(host.querySelector('[data-rendered="curse_market"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    await GlobalRegistrator.unregister();
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  }
 });
 
 test("a zone reorders its own cards and routes incoming cards to its move fallback", () => {

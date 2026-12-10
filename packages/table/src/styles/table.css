@@ -48,6 +48,7 @@
 
 /* The middle of the table is the only vertical scroll owner. */
 .db-table-game .db-table-table-middle {
+  gap: 0.625rem;
   scrollbar-color: var(--table-line) transparent;
 }
 
@@ -65,6 +66,49 @@
   border-radius: var(--row-radius);
   background: linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.08));
   box-shadow: var(--recess);
+}
+
+/* Compact empty opponent, secondary, and viewer table mats stay thin and stationary. */
+.db-table-game
+  .db-table-opponent-cards
+  .db-table-zone-slot[data-display="row"][data-empty="true"]:not(
+    [data-prominence="primary"]
+  )
+  .db-table-zone[data-display="row"],
+.db-table-game
+  .db-table-zone-slot[data-display="row"][data-prominence="secondary"][data-empty="true"]
+  .db-table-zone[data-display="row"],
+.db-table-game
+  .db-table-player-area
+  .db-table-zone-slot[data-display="row"][data-empty="true"]:not(
+    [data-prominence="primary"]
+  )
+  .db-table-zone[data-display="row"] {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.625rem;
+  justify-content: center;
+}
+
+.db-table-game
+  .db-table-opponent-cards
+  .db-table-zone-slot[data-display="row"][data-empty="true"]:not(
+    [data-prominence="primary"]
+  )
+  .db-table-zone[data-display="row"]
+  > .db-table-zone-label,
+.db-table-game
+  .db-table-zone-slot[data-display="row"][data-prominence="secondary"][data-empty="true"]
+  .db-table-zone[data-display="row"]
+  > .db-table-zone-label,
+.db-table-game
+  .db-table-player-area
+  .db-table-zone-slot[data-display="row"][data-empty="true"]:not(
+    [data-prominence="primary"]
+  )
+  .db-table-zone[data-display="row"]
+  > .db-table-zone-label {
+  position: static;
+  margin: 0;
 }
 
 /* The dock (the hand, the piles at its ends and the seat) runs edge to edge
@@ -819,6 +863,36 @@ button.db-table-zone-label::after {
   background: none;
 }
 .db-table-seat-piles .db-table-zone > .db-table-zone-caption {
+  display: none;
+}
+
+/* Viewer seat piles keep a compact caption so empty piles remain identifiable. */
+.db-table-dock .db-table-seat-piles .db-table-zone > .db-table-zone-caption {
+  display: block;
+  max-width: calc(var(--card-w) + 1rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.625rem;
+  line-height: 1.15;
+}
+
+/* Anchor pile captions tightly to their own pile so they don't read as the band below. */
+.db-table-game
+  .db-table-band
+  > .db-table-zone-slot[data-display="pile"]
+  .db-table-zone-caption {
+  margin-top: 0.1875rem;
+  padding: 0.0625rem 0.4rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.24);
+  opacity: 0.8;
+}
+
+/* Tabbed hands already carry their title and count on the active tab. */
+.db-table-game
+  .db-table-dock[data-tabbed-hand="true"]
+  .db-table-hand-zone
+  > .db-table-zone-caption {
   display: none;
 }
 

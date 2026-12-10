@@ -20,6 +20,12 @@ export interface ZoneLayout {
   readonly display: "pile" | "row" | "hand" | "reference";
   readonly size?: "compact" | "standard" | "wide";
   readonly newRow?: boolean;
+  /** Expected visible card count for a row (proportions shared bands). */
+  readonly slots?: number;
+  /** Secondary rows collapse compactly when empty; primary rows stay generous. */
+  readonly prominence?: "primary" | "secondary";
+  /** Optional named shared table section (e.g. "Market") shown as a local tab. */
+  readonly section?: string;
 }
 export interface TableZoneDefinition<G = unknown> extends ZoneMetadata {
   readonly id: IdOf<G, "zoneId">;
