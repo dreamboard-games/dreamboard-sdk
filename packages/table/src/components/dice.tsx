@@ -101,7 +101,7 @@ const D6_PIPS: Readonly<
   ],
 };
 
-const ROLL_FRAME_OFFSETS_MS = [0, 65, 140, 230, 340] as const;
+const ROLL_FRAME_OFFSETS_MS = [65, 140, 230, 340] as const;
 const ROLL_SETTLE_MS = 460;
 
 function hashRollSeed(rollKey: string | number, sides: number): number {
@@ -276,54 +276,40 @@ function DieInner({
   submitProps?: ActionProps;
 }) {
   const reduced = useReducedMotion();
-  const [rolling, setRolling] = useState(false);
-  const [displayValue, setDisplayValue] = useState<string | number | null>(
-    value,
-  );
+  const [tumbleFace, setTumbleFace] = useState<number | null>(null);
   const lastRollKey = useRef<string | number | undefined>(rollKey);
   const playCueRef = useRef(playCue);
   playCueRef.current = playCue;
 
   useEffect(() => {
-    if (!rolling) setDisplayValue(value);
-  }, [value, rolling]);
+    const shouldRoll =
+      rollKey !== undefined &&
+      rollKey !== lastRollKey.current &&
+      value !== null &&
+      !locked;
+    if (rollKey !== undefined) lastRollKey.current = rollKey;
+    if (shouldRoll && !silent) playCueRef.current?.();
+    if (!shouldRoll || reduced) {
+      setTumbleFace(null);
+      return;
+    }
 
-  useEffect(() => {
-    if (rollKey === undefined || rollKey === lastRollKey.current) return;
-    lastRollKey.current = rollKey;
-    if (value === null || locked) {
-      setDisplayValue(value);
-      return;
-    }
-    if (!silent) playCueRef.current?.();
-    if (reduced) {
-      setRolling(false);
-      setDisplayValue(value);
-      return;
-    }
-    setRolling(true);
     const seed = hashRollSeed(rollKey, sides);
-    const timers: ReturnType<typeof setTimeout>[] = [];
     const numericSides = Math.max(2, Math.floor(sides));
-    ROLL_FRAME_OFFSETS_MS.forEach((offset, index) => {
-      timers.push(
-        setTimeout(() => {
-          const nextFace = ((seed + index * 7 + 1) % numericSides) + 1;
-          setDisplayValue(nextFace);
-        }, offset),
-      );
-    });
-    timers.push(
-      setTimeout(() => {
-        setDisplayValue(value);
-        setRolling(false);
-      }, ROLL_SETTLE_MS),
+    const faceAt = (index: number) =>
+      ((seed + index * 7 + 1) % numericSides) + 1;
+    setTumbleFace(faceAt(0));
+    const timers = ROLL_FRAME_OFFSETS_MS.map((offset, index) =>
+      setTimeout(() => setTumbleFace(faceAt(index + 1)), offset),
     );
+    timers.push(setTimeout(() => setTumbleFace(null), ROLL_SETTLE_MS));
     return () => {
       for (const timer of timers) clearTimeout(timer);
     };
   }, [rollKey, value, locked, sides, silent, reduced]);
 
+  const rolling = tumbleFace !== null;
+  const displayValue = tumbleFace ?? value;
   const ariaLabel =
     value === null ? `${label}: ready (d${sides})` : `${label}: ${value}`;
   const isInteractive = Boolean(submitProps || onRoll);
