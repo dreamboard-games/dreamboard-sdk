@@ -242,6 +242,9 @@ describe("feedbackFeature", () => {
       "turn.start",
       "moment.settle",
       "moment.win",
+      "dice.roll",
+      "piece.hop",
+      "piece.slide",
     ];
     for (const cue of cues) {
       game.feedback.play(cue, undefined, 2);

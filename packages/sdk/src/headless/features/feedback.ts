@@ -14,7 +14,10 @@ type SynthCue =
   | "turn.start"
   | "moment.settle"
   | "moment.callout"
-  | "moment.win";
+  | "moment.win"
+  | "dice.roll"
+  | "piece.hop"
+  | "piece.slide";
 
 export type FeedbackCue = SampleCue | SynthCue;
 
@@ -44,6 +47,9 @@ const coalesceMs: Partial<Record<FeedbackCue, number>> = {
   "card.slide": 45,
   "card.place": 90,
   "card.sweep": 140,
+  "dice.roll": 120,
+  "piece.hop": 50,
+  "piece.slide": 90,
 };
 
 const noiseBuffers = new WeakMap<AudioContext, AudioBuffer>();
@@ -320,6 +326,66 @@ function playSynthCue(
           filterHz: 2600,
           harmonic: 0.22,
         });
+      });
+      return;
+    case "dice.roll":
+      [
+        { offset: 0, freq: 1850, toneHz: 320, gain: 0.095 },
+        { offset: 0.055, freq: 2150, toneHz: 370, gain: 0.085 },
+        { offset: 0.125, freq: 1650, toneHz: 290, gain: 0.08 },
+        { offset: 0.21, freq: 1200, toneHz: 215, gain: 0.11 },
+      ].forEach(({ offset, freq, toneHz, gain }) => {
+        playNoiseBurst(context, output, now + offset, {
+          duration: 0.022,
+          frequency: freq,
+          q: 2.1,
+          gain,
+        });
+        playTone(context, output, now + offset, {
+          frequency: toneHz,
+          endFrequency: toneHz * 0.58,
+          duration: 0.032,
+          gain: gain * 0.85,
+          type: "triangle",
+          filterHz: 1400,
+        });
+      });
+      return;
+    case "piece.hop": {
+      const hopHz = (460 + clampedStep * 45) * (1 + (pitchScale - 1) * 0.15);
+      playNoiseBurst(context, output, now, {
+        duration: 0.015,
+        frequency: 1900,
+        q: 2.0,
+        gain: 0.06,
+      });
+      playTone(context, output, now, {
+        frequency: hopHz,
+        endFrequency: hopHz * 0.65,
+        duration: 0.052,
+        gain: 0.095,
+        type: "triangle",
+        filterHz: 1800,
+        harmonic: 0.18,
+      });
+      return;
+    }
+    case "piece.slide":
+      playNoiseBurst(context, output, now, {
+        duration: 0.18,
+        frequency: 380,
+        endFrequency: 880,
+        q: 1.4,
+        gain: 0.13,
+        attack: 0.025,
+      });
+      playTone(context, output, now, {
+        frequency: 260,
+        endFrequency: 420,
+        duration: 0.16,
+        gain: 0.055,
+        type: "triangle",
+        filterHz: 1100,
       });
       return;
   }
