@@ -2,44 +2,98 @@
 
 Keep illustrated rules in `ui/rules.tsx`. Render a `RuleSheet` with a title and one `RuleSection` per idea. Use `RuleCardGallery` for card faces from the game's own assets, `RuleExample` for a captioned legal or illegal move, and `RuleCallout` for scoring. The host can open the rules before a game has started.
 
-Place a guided lesson in `ui/tutorial.json`. The host runs setup and scripted actions in a fresh local game using the lesson's player count, seed, and options. Seats are numbered from one in turn order. Choose a short path that the ordinary reducer actually accepts. Use the client interaction ID and literal parameters for each action. For a concealed card, tile, or board space whose identity changes per session, set `"params": {}, "targetIndices": { "tile": 0 }` to choose the first eligible target for that input in the acting seat’s current projection. A list of indices selects multiple targets.
+## Designing an Inside-Out interactive tutorial
+
+Place a guided lesson in `ui/tutorial.json`. Never front-load setup, lore, scoring tables, or edge cases on step 1. Use an **Inside-Out (goal-first)** structure:
+
+1. **Start with a hook on an almost-finished board**: drop the learner directly into a decisive late-round moment where one tactile play wins a trick, scores a combo, or triggers a signature card. Let them feel the payoff in the first 10 seconds.
+2. **Layer one mechanic per chapter**: use independent `chapters` with their own deterministic `setup` so each concept (core loop, trump/exceptions, economy/market, powers/charms) starts on a clean, purpose-built board state without tedious filler turns.
+3. **Alternate clean animated vignettes with live interactive prompts**:
+   - Put explanations on a dedicated **vignette stage** (`vignette: "id"`) with short, punchy 1-line `prompts` (`cue` drives looping/keyframed animations built from real card art using `TutorialVignetteStage`, `TutorialVignetteCard`, and `TutorialScorePop`). Hide live-table clutter while explaining.
+   - Show the **live table only when the learner acts** (`prompt` steps) or watches the immediate payoff (`scripted` steps), keeping the dialogue bar docked cleanly at the top.
+   - Use `focusCard` on an `explain` step to pop a centered card zoom over the dimmed table right before the learner plays a signature card.
+4. **Make the target choice unmistakable**:
+   - `TutorialOverlay` automatically lifts and floats the exact `[data-card]` (or `[data-target]`) resolved from the prompt's `action` while softly dimming sibling cards in the same zone.
+   - For non-card controls (buttons, keypads, confirm actions), place `data-spotlight="exact-choice"` on the specific target button rather than an entire container tray.
+
+## Authoring `ui/tutorial.json`
+
+Each lesson declares `title`, optional `estimatedSeconds`, and one or more `chapters`. The first chapter must declare a `setup` (`players`, `learnerSeat`, `seed`, optional `options`, and `actions` fast-forwarded silently through the real reducer). Later chapters may either supply a new `setup` to jump straight to a curated scenario or omit `setup` to continue from the previous chapter's state.
 
 ```json
 {
-  "title": "Your first turn",
-  "estimatedSeconds": 45,
-  "setup": { "players": 2, "learnerSeat": 1, "seed": 7 },
-  "steps": [
+  "title": "Learn the game",
+  "estimatedSeconds": 90,
+  "chapters": [
     {
-      "kind": "explain",
-      "message": "Score by adding tokens.",
-      "banner": { "title": "Round one", "tone": "accent" }
+      "id": "hook",
+      "title": "Win the final trick",
+      "setup": {
+        "players": 4,
+        "learnerSeat": 2,
+        "seed": 17,
+        "actions": []
+      },
+      "steps": [
+        {
+          "kind": "explain",
+          "focusCard": "blade",
+          "prompts": [
+            { "text": "One trick left to hit your bid!" },
+            {
+              "text": "Blade counts as trump any time — play it to steal this trick."
+            }
+          ]
+        },
+        {
+          "kind": "prompt",
+          "message": "Play Blade to win the trick and score the +10 bid bonus.",
+          "action": {
+            "seat": 2,
+            "interactionId": "play",
+            "params": {},
+            "targetIndices": { "cardId": 0 }
+          },
+          "wrongHint": "Play Blade so you take the final trick.",
+          "onWrong": "rewind"
+        }
+      ]
     },
     {
-      "kind": "prompt",
-      "message": "Add two tokens.",
-      "spotlight": "add-tokens",
-      "action": {
-        "seat": 1,
-        "interactionId": "add",
-        "params": { "amount": 2 }
-      },
-      "wrongHint": "Choose two for this example.",
-      "onWrong": "rewind"
+      "id": "trick-loop",
+      "title": "Follow suit & trump",
+      "setup": { "players": 4, "learnerSeat": 2, "seed": 23, "actions": [] },
+      "steps": [
+        {
+          "kind": "explain",
+          "vignette": "follow-and-trump",
+          "prompts": [
+            {
+              "text": "The first card sets the suit everyone must follow.",
+              "cue": "follow"
+            },
+            {
+              "text": "Out of that suit? Cut with trump to beat even a 14.",
+              "cue": "trump"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
 ```
 
-Set `estimatedSeconds` to a positive whole number for the length of the lesson. An explain step can add a `banner` with the same title, optional subtitle, tone, and seat ID as a presentation beat. The coach shows it alongside the narration.
+### Prompt inputs & wrong-move handling
 
-On a prompt, `onWrong` defaults to `"block"`. A different legal move shows `wrongHint` and leaves the game at the prompt. Choose `"rewind"` to let the learner see that move play out briefly. The host then restores the game to the start of the prompt and shows the hint so the learner can try again.
+- Prefer `targetIndices` over brittle card instance IDs whenever target order is stable in the acting seat's projection. Literal `params` remain supported for fixed choices or known IDs.
+- On a `prompt`, `onWrong` defaults to `"block"` (shows `wrongHint` immediately without mutating state). Use `"rewind"` to let a legal-but-off-script move play out briefly before the host restores the checkpoint and displays `wrongHint`.
 
-Pass the JSON through `defineTutorial` from `@dreamboard-games/sdk` in the UI. Supply that lesson and the host's current progress to `TutorialOverlay`. Mount it in a reserved part of the table, label the target control with `data-spotlight="add-tokens"`, and supply localized button labels. Its Next, Replay, and Exit callbacks request the corresponding host actions.
+## Wiring `TutorialOverlay` and vignettes in the UI
 
-In a reducer test, call `await verifyTutorial(game, lesson)` from `@dreamboard-games/sdk/testing`. It submits each setup action, learner prompt, and scripted move in sequence and reports the first rejection. Closing or replaying the lesson leaves the player's live game and saved moves intact.
+Pass `ui/tutorial.json` through `defineTutorial` from `@dreamboard-games/sdk`. Wire `onNext`, `onPrev`, `onReplay`, and `onExit` from `iframeSource`, and pass a `vignettes` map for animated explanation stages plus `renderCardFocus` for zoomed card callouts.
 
-In the iframe entry, advertise the surfaces the game renders and route the negotiated mode while the provider stays mounted. This example passes the coach into the game's `TableStage` overlay slot. The authored `Rules` component reads illustrations through the source's asset resolver. It can render as soon as the host initializes the iframe, before the first gameplay frame.
+`TutorialOverlay` includes controllable typewriter playback (tap to finish the current line, tap again to advance; `typewriter={false}` or `{ charsPerSecond }` to customize; instant under `prefers-reduced-motion`), a Back button (`onPrev`) that steps back through prompts and restores host checkpoints across steps/chapters, keyboard navigation (`Space`/`Enter`/`ArrowRight` and `ArrowLeft`), and responsive mobile + desktop layouts.
 
 ```tsx
 import { useState } from "react";
@@ -49,13 +103,30 @@ import {
   type PluginLaunchMode,
   type TutorialProgress,
 } from "@dreamboard-games/sdk";
-import { TutorialOverlay } from "@dreamboard-games/table";
+import {
+  TutorialOverlay,
+  TutorialVignetteCard,
+  TutorialVignetteStage,
+  type TutorialVignetteProps,
+} from "@dreamboard-games/table";
 import { GameProvider } from "./game";
 import { Table } from "./table";
 import Rules from "./rules";
 import definition from "./tutorial.json";
 
 const lesson = defineTutorial(definition);
+
+function FollowAndTrumpVignette({ cue }: TutorialVignetteProps) {
+  return (
+    <TutorialVignetteStage
+      label={
+        cue === "trump" ? "Out of suit — Trump wins" : "Must follow led suit"
+      }
+    >
+      {/* Render looping card motion with TutorialVignetteCard + TutorialScorePop */}
+    </TutorialVignetteStage>
+  );
+}
 
 export function App() {
   const [mode, setMode] = useState<PluginLaunchMode>("play");
@@ -80,7 +151,9 @@ export function App() {
               <TutorialOverlay
                 lesson={lesson}
                 progress={progress}
+                vignettes={{ "follow-and-trump": FollowAndTrumpVignette }}
                 onNext={source.nextTutorialStep}
+                onPrev={source.prevTutorialStep}
                 onReplay={source.replayTutorial}
                 onExit={source.exitMode}
               />
@@ -92,3 +165,5 @@ export function App() {
   );
 }
 ```
+
+In a reducer test, call `await verifyTutorial(game, lesson)` from `@dreamboard-games/sdk/testing`. It replays every chapter's setup, learner prompt, and scripted move against the real reducer and fails on the first rejection.

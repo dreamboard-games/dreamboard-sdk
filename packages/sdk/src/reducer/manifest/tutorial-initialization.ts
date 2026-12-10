@@ -1,5 +1,5 @@
 import type { ReducerManifestContractLike } from "../model.js";
-import type { TutorialDefinition } from "../../shared/tutorial.js";
+import type { TutorialSetup } from "../../shared/tutorial.js";
 import type { InitializeRequest } from "../../shared/runtime-types.js";
 import { RuntimeJsonSchema } from "../../shared/runtime-json.js";
 
@@ -20,7 +20,7 @@ export function tutorialRoster(
 /** A lesson starts with the manifest's declared inventory order; scripted actions and reducer RNG use its seed. */
 export function materializeTutorialInitialization(
   normalSetup: NormalSetup,
-  setup: Pick<TutorialDefinition["setup"], "players" | "seed" | "options">,
+  setup: Pick<TutorialSetup, "players" | "seed" | "options">,
 ): InitializeRequest {
   const playerIds = tutorialRoster(normalSetup, setup.players);
   return {

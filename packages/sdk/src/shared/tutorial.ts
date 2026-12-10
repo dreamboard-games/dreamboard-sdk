@@ -2,14 +2,13 @@ import * as z from "zod";
 import type { InteractionDescriptor } from "./interaction-schema.js";
 import { encodeCanonicalPluginRuntimeJson } from "./protocol/json.js";
 import { RuntimeJsonSchema, type RuntimeJson } from "./runtime-json.js";
-
 import { PresentationBannerSchema } from "./presentation-banner.js";
 
 const seat = z.int().positive();
 const text = z.string().trim().min(1);
 const params = z.record(z.string(), RuntimeJsonSchema);
-
 const index = z.int().nonnegative();
+
 const action = z
   .strictObject({
     seat,
@@ -29,13 +28,30 @@ const action = z
         "A tutorial input must use either a literal value or a projected target.",
     },
   );
+
+export const TutorialSetupSchema = z.strictObject({
+  players: seat,
+  learnerSeat: seat,
+  seed: z.int(),
+  options: params.optional(),
+  actions: z.array(action).optional(),
+});
+
+export const TutorialPromptLineSchema = z.strictObject({
+  text,
+  cue: text.optional(),
+  banner: PresentationBannerSchema.optional(),
+});
+
 const spotlight = text.optional();
-const step = z.discriminatedUnion("kind", [
+
+export const TutorialStepSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("explain"),
-    message: text,
+    prompts: z.array(TutorialPromptLineSchema).min(1),
+    vignette: text.optional(),
     spotlight,
-    banner: PresentationBannerSchema.optional(),
+    focusCard: text.optional(),
   }),
   z.strictObject({
     kind: z.literal("prompt"),
@@ -52,47 +68,113 @@ const step = z.discriminatedUnion("kind", [
   }),
 ]);
 
+export const TutorialChapterSchema = z.strictObject({
+  id: text,
+  title: text,
+  setup: TutorialSetupSchema.optional(),
+  steps: z.array(TutorialStepSchema).min(1),
+});
+
 /** Data shared by the compiled lesson and its isolated host. Seat numbers start at one. */
 export const TutorialDefinitionSchema = z
   .strictObject({
     title: text,
     estimatedSeconds: z.int().positive().optional(),
-    setup: z.strictObject({
-      players: seat,
-      learnerSeat: seat,
-      seed: z.int(),
-      options: params.optional(),
-      actions: z.array(action).optional(),
-    }),
-    steps: z.array(step).min(1),
+    chapters: z.array(TutorialChapterSchema).min(1),
   })
-  .superRefine(({ setup, steps }, context) => {
-    function checkSeat(value: number, path: (string | number)[]) {
-      if (value > setup.players)
+  .superRefine(({ chapters }, context) => {
+    const seenIds = new Set<string>();
+    let activeSetup: z.infer<typeof TutorialSetupSchema> | undefined;
+
+    chapters.forEach((chapter, chapterIndex) => {
+      if (seenIds.has(chapter.id)) {
         context.addIssue({
           code: "custom",
-          message: "Seat exceeds the tutorial roster.",
-          path,
+          message: `Duplicate tutorial chapter id "${chapter.id}".`,
+          path: ["chapters", chapterIndex, "id"],
         });
-    }
-    checkSeat(setup.learnerSeat, ["setup", "learnerSeat"]);
-    setup.actions?.forEach((move, i) =>
-      checkSeat(move.seat, ["setup", "actions", i, "seat"]),
-    );
-    steps.forEach((step, i) => {
-      if (step.kind === "prompt" && step.action.seat !== setup.learnerSeat)
+      }
+      seenIds.add(chapter.id);
+
+      if (chapter.setup) {
+        activeSetup = chapter.setup;
+      } else if (chapterIndex === 0) {
         context.addIssue({
           code: "custom",
-          message: "Prompt actions belong to the learner.",
-          path: ["steps", i, "action", "seat"],
+          message: "The first tutorial chapter must declare a setup.",
+          path: ["chapters", 0, "setup"],
         });
-      if (step.kind === "scripted")
-        step.actions.forEach((move, j) =>
-          checkSeat(move.seat, ["steps", i, "actions", j, "seat"]),
+        return;
+      }
+
+      if (!activeSetup) return;
+      const setup = activeSetup;
+
+      function checkSeat(value: number, path: (string | number)[]) {
+        if (value > setup.players) {
+          context.addIssue({
+            code: "custom",
+            message: "Seat exceeds the tutorial roster.",
+            path,
+          });
+        }
+      }
+
+      if (chapter.setup) {
+        checkSeat(setup.learnerSeat, [
+          "chapters",
+          chapterIndex,
+          "setup",
+          "learnerSeat",
+        ]);
+        setup.actions?.forEach((move, actionIndex) =>
+          checkSeat(move.seat, [
+            "chapters",
+            chapterIndex,
+            "setup",
+            "actions",
+            actionIndex,
+            "seat",
+          ]),
         );
+      }
+
+      chapter.steps.forEach((step, stepIndex) => {
+        if (step.kind === "prompt" && step.action.seat !== setup.learnerSeat) {
+          context.addIssue({
+            code: "custom",
+            message: "Prompt actions belong to the learner.",
+            path: [
+              "chapters",
+              chapterIndex,
+              "steps",
+              stepIndex,
+              "action",
+              "seat",
+            ],
+          });
+        }
+        if (step.kind === "scripted") {
+          step.actions.forEach((move, actionIndex) =>
+            checkSeat(move.seat, [
+              "chapters",
+              chapterIndex,
+              "steps",
+              stepIndex,
+              "actions",
+              actionIndex,
+              "seat",
+            ]),
+          );
+        }
+      });
     });
   });
 
+export type TutorialSetup = z.infer<typeof TutorialSetupSchema>;
+export type TutorialPromptLine = z.infer<typeof TutorialPromptLineSchema>;
+export type TutorialStep = z.infer<typeof TutorialStepSchema>;
+export type TutorialChapter = z.infer<typeof TutorialChapterSchema>;
 export type TutorialDefinition = z.infer<typeof TutorialDefinitionSchema>;
 export type TutorialAction = z.infer<typeof action>;
 
@@ -135,6 +217,31 @@ export function resolveTutorialParams(
   return result;
 }
 
+/** Extract resolved entity/card target IDs from a tutorial action for automatic UI highlighting. */
+export function resolveTutorialTargetIds(
+  action: TutorialAction,
+  interactions: readonly InteractionDescriptor[],
+): string[] {
+  const resolved = resolveTutorialParams(action, interactions);
+  const descriptor = interactions.find(
+    (entry) => entry.interactionId === action.interactionId,
+  );
+  if (!descriptor) return [];
+  const ids: string[] = [];
+  for (const input of descriptor.inputs) {
+    if (!("eligibleTargets" in input.domain)) continue;
+    const value = resolved[input.key];
+    if (typeof value === "string") {
+      ids.push(value);
+    } else if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === "string") ids.push(item);
+      }
+    }
+  }
+  return ids;
+}
+
 export function matchesTutorialAction(
   action: TutorialAction,
   interactionId: string,
@@ -149,9 +256,22 @@ export function matchesTutorialAction(
   );
 }
 
+export function getTutorialStep(
+  lesson: TutorialDefinition,
+  chapterIndex: number,
+  stepIndex: number,
+): { chapter: TutorialChapter; step: TutorialStep } | undefined {
+  const chapter = lesson.chapters[chapterIndex];
+  const step = chapter?.steps[stepIndex];
+  return chapter && step ? { chapter, step } : undefined;
+}
+
 export const TutorialProgressSchema = z.strictObject({
+  chapterIndex: z.int().nonnegative(),
   stepIndex: z.int().nonnegative(),
   complete: z.boolean(),
+  canGoBack: z.boolean(),
   hint: z.string().optional(),
+  targetIds: z.array(z.string()).optional(),
 });
 export type TutorialProgress = z.infer<typeof TutorialProgressSchema>;

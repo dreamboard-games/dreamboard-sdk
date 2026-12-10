@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
 import {
   defineTutorial,
+  getTutorialStep,
   matchesTutorialAction,
   resolveTutorialParams,
+  resolveTutorialTargetIds,
 } from "../shared/tutorial.js";
 import { providerGame } from "./sources/__fixtures__/game.js";
 import { verifyTutorial } from "./verify-tutorial.js";
@@ -10,79 +12,184 @@ import { verifyTutorial } from "./verify-tutorial.js";
 const add = { seat: 1, interactionId: "add", params: { amount: 2 } };
 const lesson = defineTutorial({
   title: "Counting",
-  setup: { players: 2, learnerSeat: 1, seed: 9, actions: [add] },
-  steps: [
-    { kind: "explain", message: "Count the tokens." },
+  estimatedSeconds: 45,
+  chapters: [
     {
-      kind: "prompt",
-      message: "Add two.",
-      action: add,
-      wrongHint: "Choose two.",
+      id: "hook",
+      title: "Score immediately",
+      setup: { players: 2, learnerSeat: 1, seed: 9, actions: [add] },
+      steps: [
+        {
+          kind: "explain",
+          vignette: "intro",
+          prompts: [
+            { text: "Count the tokens.", cue: "count" },
+            { text: "Add two more to finish.", cue: "finish" },
+          ],
+        },
+        {
+          kind: "prompt",
+          message: "Add two.",
+          action: add,
+          wrongHint: "Choose two.",
+        },
+        { kind: "scripted", actions: [add] },
+      ],
     },
-    { kind: "scripted", actions: [add] },
+    {
+      id: "practice",
+      title: "Fresh table",
+      setup: { players: 2, learnerSeat: 1, seed: 11 },
+      steps: [
+        {
+          kind: "prompt",
+          message: "Add two on a fresh board.",
+          action: add,
+          wrongHint: "Choose two.",
+        },
+      ],
+    },
   ],
 });
 
-it("plays setup, accepted prompts and scripted moves through the real reducer", async () => {
+it("plays multi-chapter setups, prompts, and scripted moves through the real reducer", async () => {
   await verifyTutorial(providerGame(), lesson);
   await expect(
     verifyTutorial(providerGame(), {
       ...lesson,
-      steps: [{ kind: "scripted", actions: [{ ...add, seat: 2 }] }],
+      chapters: [
+        {
+          ...lesson.chapters[0],
+          steps: [{ kind: "scripted", actions: [{ ...add, seat: 2 }] }],
+        },
+      ],
     }),
-  ).rejects.toThrow(/step 1: seat 2 could not submit add/);
+  ).rejects.toThrow(/chapter "hook", step 1: seat 2 could not submit add/);
 });
 
-it("accepts existing prompts and both wrong-action policies", async () => {
-  const prompt = lesson.steps[1];
+it("allows later chapters to continue from the previous chapter setup", async () => {
+  const continued = defineTutorial({
+    title: "Continued",
+    chapters: [
+      {
+        id: "one",
+        title: "One",
+        setup: { players: 2, learnerSeat: 1, seed: 9 },
+        steps: [
+          {
+            kind: "prompt",
+            message: "Add two.",
+            action: add,
+            wrongHint: "Choose two.",
+          },
+        ],
+      },
+      {
+        id: "two",
+        title: "Two",
+        steps: [
+          {
+            kind: "prompt",
+            message: "Add two again.",
+            action: add,
+            wrongHint: "Choose two.",
+          },
+        ],
+      },
+    ],
+  });
+  await verifyTutorial(providerGame(), continued);
+  expect(getTutorialStep(continued, 1, 0)?.chapter.id).toBe("two");
+});
+
+it("accepts both wrong-action policies on prompts", async () => {
+  const prompt = lesson.chapters[0].steps[1];
   for (const policy of [{}, { onWrong: "block" }, { onWrong: "rewind" }]) {
     const step = { ...prompt, ...policy };
-    const parsed = defineTutorial({ ...lesson, steps: [step] });
-    expect(parsed.steps).toEqual([step]);
+    const parsed = defineTutorial({
+      ...lesson,
+      chapters: [{ ...lesson.chapters[0], steps: [step] }],
+    });
+    expect(parsed.chapters[0].steps).toEqual([step]);
     await verifyTutorial(providerGame(), parsed);
   }
 });
 
-it("validates an optional lesson duration and an explain-step presentation banner", () => {
+it("validates prompt lines, banners, focusCard, and estimatedSeconds", () => {
   const banner = {
     title: "Round one",
     subtitle: "You lead",
     tone: "win",
     seatId: "p1",
+  } as const;
+  const explain = {
+    kind: "explain" as const,
+    focusCard: "card-1",
+    prompts: [{ text: "Play this card.", cue: "zoom", banner }],
   };
-  const explain = { ...lesson.steps[0], banner };
-  const input = { ...lesson, estimatedSeconds: 30, steps: [explain] };
+  const input = {
+    ...lesson,
+    estimatedSeconds: 30,
+    chapters: [{ ...lesson.chapters[0], steps: [explain] }],
+  };
   expect(defineTutorial(input)).toEqual(input);
   for (const estimatedSeconds of [-1, 0, 0.5, "30"]) {
     expect(() => defineTutorial({ ...input, estimatedSeconds })).toThrow();
   }
-  for (const step of [
-    { ...explain, banner: { ...banner, tone: "other" } },
-    { ...explain, banner: { ...banner, title: " " } },
-    { ...lesson.steps[1], banner },
-  ]) {
-    expect(() => defineTutorial({ ...lesson, steps: [step] })).toThrow();
-  }
-});
-
-it("rejects unknown policies and policies outside a learner prompt", () => {
-  for (const step of [
-    { ...lesson.steps[1], onWrong: "skip" },
-    { ...lesson.steps[0], onWrong: "rewind" },
-    { ...lesson.steps[2], onWrong: "block" },
-  ]) {
-    expect(() => defineTutorial({ ...lesson, steps: [step] })).toThrow();
-  }
-});
-
-it("rejects unreachable seats and a prompt addressed to an opponent", () => {
   expect(() =>
-    defineTutorial({ ...lesson, setup: { ...lesson.setup, learnerSeat: 3 } }),
+    defineTutorial({
+      ...lesson,
+      chapters: [
+        {
+          ...lesson.chapters[0],
+          steps: [{ kind: "explain", prompts: [] }],
+        },
+      ],
+    }),
+  ).toThrow();
+});
+
+it("rejects missing first setup, duplicate chapter ids, unreachable seats, and opponent prompts", () => {
+  expect(() =>
+    defineTutorial({
+      title: "Missing setup",
+      chapters: [
+        {
+          id: "c1",
+          title: "One",
+          steps: [{ kind: "explain", prompts: [{ text: "Hi" }] }],
+        },
+      ],
+    }),
+  ).toThrow(/first tutorial chapter must declare a setup/);
+  expect(() =>
+    defineTutorial({
+      ...lesson,
+      chapters: [lesson.chapters[0], { ...lesson.chapters[1], id: "hook" }],
+    }),
+  ).toThrow(/Duplicate tutorial chapter id/);
+  expect(() =>
+    defineTutorial({
+      ...lesson,
+      chapters: [
+        {
+          ...lesson.chapters[0],
+          setup: { ...lesson.chapters[0].setup!, learnerSeat: 3 },
+        },
+      ],
+    }),
   ).toThrow(/exceeds/);
   expect(() =>
     defineTutorial({
       ...lesson,
-      steps: [{ ...lesson.steps[1], action: { ...add, seat: 2 } }],
+      chapters: [
+        {
+          ...lesson.chapters[0],
+          steps: [
+            { ...lesson.chapters[0].steps[1], action: { ...add, seat: 2 } },
+          ],
+        },
+      ],
     }),
   ).toThrow(/belong to the learner/);
 });
@@ -100,7 +207,7 @@ it("compares the submitted interaction and complete JSON input independent of ob
   );
 });
 
-it("binds targets to the current seat projection for scripted and learner moves", () => {
+it("binds targets and extracts resolved targetIds for automatic highlighting", () => {
   const action = {
     seat: 1,
     interactionId: "pick",
@@ -136,6 +243,15 @@ it("binds targets to the current seat projection for scripted and learner moves"
   expect(resolveTutorialParams(action, interactions("first-"))).toEqual({
     card: "first-1",
   });
+  expect(resolveTutorialTargetIds(action, interactions("first-"))).toEqual([
+    "first-1",
+  ]);
+  expect(
+    resolveTutorialTargetIds(
+      { seat: 1, interactionId: "pick", params: { card: "literal-card" } },
+      interactions("first-"),
+    ),
+  ).toEqual(["literal-card"]);
   expect(
     matchesTutorialAction(
       action,

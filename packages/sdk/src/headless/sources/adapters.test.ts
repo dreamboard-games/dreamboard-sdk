@@ -259,21 +259,31 @@ describe("iframe source", () => {
     });
     receive({
       type: "runtime.tutorialProgress",
+      chapterIndex: 0,
       stepIndex: 1,
       complete: false,
+      canGoBack: true,
+      targetIds: ["card-1"],
     });
     expect(onTutorialProgress).toHaveBeenCalledWith(
-      expect.objectContaining({ stepIndex: 1 }),
+      expect.objectContaining({
+        chapterIndex: 0,
+        stepIndex: 1,
+        canGoBack: true,
+        targetIds: ["card-1"],
+      }),
     );
     source.nextTutorialStep();
+    source.prevTutorialStep();
     source.replayTutorial();
     source.exitMode();
     expect(
       parent.postMessage.mock.calls
-        .slice(-3)
+        .slice(-4)
         .map(([item]) => item.payload.type),
     ).toEqual([
       "runtime.tutorialNext",
+      "runtime.tutorialPrev",
       "runtime.tutorialReplay",
       "runtime.exitMode",
     ]);
