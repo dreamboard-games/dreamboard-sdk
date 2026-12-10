@@ -76,6 +76,25 @@ describe("source request lifecycle", () => {
     expect(x.source.store.get().request).toBeNull();
     x.source.dispose();
   });
+  it("acknowledges the committing move during a supported seat handoff", async () => {
+    const send = vi.fn<(command: SourceCommand) => void>();
+    const x = createSourceLifecycle({
+      send,
+      recover: vi.fn(),
+      close: vi.fn(),
+      followHostSeat: true,
+    });
+    x.session(session);
+    x.frame(frame());
+    const promise = x.source.submit("move", {});
+    x.frame(frame(2, "bob"), send.mock.calls[0][0].clientActionId);
+    await expect(promise).resolves.toEqual({ accepted: true });
+    expect(x.source.store.get()).toMatchObject({
+      snapshot: { me: "bob", version: 2 },
+      request: null,
+    });
+    x.source.dispose();
+  });
   it("rejects pending work when the host changes perspective even at the same version", async () => {
     const x = createSourceLifecycle({
       send: vi.fn(),

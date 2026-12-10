@@ -158,6 +158,12 @@ export function iframeSource(
         } as const;
         send(capabilities);
         send({ ...capabilities, supportsFeedbackPreferences: true });
+        if (options.followHostSeat)
+          send({
+            ...capabilities,
+            supportsFeedbackPreferences: true,
+            supportsAtomicSeatFollow: true,
+          });
         if (payload.session.preferences || payload.session.mode)
           update(payload.session.preferences, payload.session.mode);
         send({ type: "runtime.ready" });

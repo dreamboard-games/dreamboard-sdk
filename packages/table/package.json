@@ -1,6 +1,6 @@
 {
   "name": "@dreamboard-games/table",
-  "version": "0.5.0-alpha.56",
+  "version": "0.5.0-alpha.57",
   "description": "Typed tabletop layouts, card interactions and manual play tools for Dreamboard games.",
   "type": "module",
   "sideEffects": [

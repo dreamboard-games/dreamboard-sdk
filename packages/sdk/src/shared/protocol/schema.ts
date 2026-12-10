@@ -265,6 +265,7 @@ export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
       compactGameplayFrames: z.literal(true),
       supportsPresentation: z.literal(true).optional(),
       supportsFeedbackPreferences: z.literal(true).optional(),
+      supportsAtomicSeatFollow: z.literal(true).optional(),
       ownsTurnFeedback: z.boolean().optional(),
       hasVisualRules: z.boolean().optional(),
       hasTutorial: z.boolean().optional(),
