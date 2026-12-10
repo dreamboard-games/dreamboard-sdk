@@ -1,7 +1,9 @@
 import { useTableMessages } from "../table-locale";
 import {
   Fragment,
+  useEffect,
   useId,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -377,6 +379,32 @@ export function TableSurface({
     ? (sections.find((section) => section.key === activeSectionKey)?.zones ??
       shared)
     : shared;
+  const handTabList = useRef<HTMLDivElement>(null);
+  const sectionTabList = useRef<HTMLElement>(null);
+  const hasHandTabs = !!viewer && handZones.length > 1;
+  const hasSectionTabs = sections.length > 1;
+  useEffect(() => {
+    if (!dragging || (!hasHandTabs && !hasSectionTabs)) return;
+    const doc = (handTabList.current ?? sectionTabList.current)!.ownerDocument;
+    // Pointer capture routes movement to the pressed card or body.
+    function switchTab(event: PointerEvent) {
+      if (!event.isPrimary) return;
+      const tab = doc
+        .elementFromPoint(event.clientX, event.clientY)
+        ?.closest<HTMLButtonElement>(
+          'button[role="tab"][aria-selected="false"]',
+        );
+      if (!tab) return;
+      if (handTabList.current?.contains(tab)) setChosenHand(tab.dataset.zoneId);
+      if (sectionTabList.current?.contains(tab))
+        setChosenSection(tab.dataset.sectionKey);
+    }
+    doc.addEventListener("pointermove", switchTab, {
+      capture: true,
+      passive: true,
+    });
+    return () => doc.removeEventListener("pointermove", switchTab, true);
+  }, [dragging, hasHandTabs, hasSectionTabs]);
   const id = useId();
   const top =
     opponents.length > 0 || references.length > 0 ? (
@@ -497,38 +525,35 @@ export function TableSurface({
         zoneCount={zoneCount}
       />
     ) : null;
-  const handTabs =
-    viewer && handZones.length > 1 ? (
-      <div
-        role="tablist"
-        aria-label={text.handZones}
-        className="db-table-hand-tabs"
-      >
-        {handZones.map((zone) => {
-          const selected = zone.id === activeHandId;
-          const count = zoneCount?.(zone, viewer.id);
-          return (
-            <button
-              key={zone.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              className="db-table-tab"
-              data-zone-id={zone.id}
-              onClick={() => setChosenHand(zone.id)}
-              onPointerEnter={() => {
-                if (dragging && !selected) setChosenHand(zone.id);
-              }}
-            >
-              <span>{zone.name}</span>
-              {count !== undefined ? (
-                <span className="db-table-tab-count">{count}</span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-    ) : null;
+  const handTabs = hasHandTabs ? (
+    <div
+      ref={handTabList}
+      role="tablist"
+      aria-label={text.handZones}
+      className="db-table-hand-tabs"
+    >
+      {handZones.map((zone) => {
+        const selected = zone.id === activeHandId;
+        const count = zoneCount?.(zone, viewer.id);
+        return (
+          <button
+            key={zone.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            className="db-table-tab"
+            data-zone-id={zone.id}
+            onClick={() => setChosenHand(zone.id)}
+          >
+            <span>{zone.name}</span>
+            {count !== undefined ? (
+              <span className="db-table-tab-count">{count}</span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
   return (
     <TableLayout
       top={top}
@@ -558,8 +583,9 @@ export function TableSurface({
           />
         </section>
       ) : null}
-      {sections.length > 1 ? (
+      {hasSectionTabs ? (
         <nav
+          ref={sectionTabList}
           role="tablist"
           aria-label={text.tableSections}
           className="db-table-section-tabs"
@@ -579,10 +605,8 @@ export function TableSurface({
                 role="tab"
                 aria-selected={selected}
                 className="db-table-tab"
+                data-section-key={section.key}
                 onClick={() => setChosenSection(section.key)}
-                onPointerEnter={() => {
-                  if (dragging && !selected) setChosenSection(section.key);
-                }}
               >
                 <span>{section.label}</span>
                 {total !== undefined ? (

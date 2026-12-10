@@ -1,4 +1,31 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+async function moveThroughTab(
+  page: Page,
+  card: Locator,
+  tab: Locator,
+  destination: Locator,
+) {
+  const center = async (element: Locator) => {
+    const box = (await element.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const start = await center(card);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y - 16);
+  await expect(page.locator("main[data-dragging]")).toBeVisible();
+  const overTab = await center(tab);
+  await page.mouse.move(overTab.x, overTab.y);
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  const drop = await center(destination);
+  await page.mouse.move(drop.x, drop.y);
+  await expect(destination).toHaveAttribute("data-drop-over", "true");
+  await page.mouse.up();
+  await expect(
+    destination.getByRole("button", { name: "Silver Station" }),
+  ).toHaveCount(1);
+}
 
 export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
   const ja = locale === "ja";
@@ -128,4 +155,25 @@ export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
   await expect(page.locator("main > [role=status]")).toHaveText(
     ja ? "player-1さんがカードを移動しました。" : "player-1 moved cards",
   );
+
+  if (!ja) {
+    const reserve = page.locator(
+      '[data-zone-actions-root][data-zone-id="reserve"]',
+    );
+    const market = page.locator(
+      '[data-zone-actions-root][data-zone-id="market"]',
+    );
+    await moveThroughTab(
+      page,
+      cards.first(),
+      page.getByRole("tab", { name: /^Reserve/ }),
+      reserve,
+    );
+    await moveThroughTab(
+      page,
+      reserve.getByRole("button", { name: "Silver Station" }),
+      page.getByRole("tab", { name: /^Market/ }),
+      market,
+    );
+  }
 }

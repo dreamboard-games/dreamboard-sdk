@@ -32,7 +32,14 @@ const manifest = compileManifest({
       scope: "perPlayer",
       visibility: "ownerOnly",
     },
+    {
+      id: "reserve",
+      name: "Reserve",
+      scope: "perPlayer",
+      visibility: "ownerOnly",
+    },
     { id: "row", name: "Neon Dock", scope: "shared", visibility: "public" },
+    { id: "market", name: "Depot", scope: "shared", visibility: "public" },
   ],
   cardSets: [
     {
@@ -92,7 +99,9 @@ const table = createTable<typeof definition>();
 const layout = {
   deck: { display: "pile" },
   hand: { display: "hand" },
+  reserve: { display: "hand" },
   row: { display: "row" },
+  market: { display: "row", section: "Market" },
 } satisfies Record<string, ZoneLayout>;
 const freePlayActions = {
   "play.take": "draw",
