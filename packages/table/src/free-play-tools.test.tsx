@@ -959,7 +959,19 @@ it("moves selected cards when tapping a valid destination zone", async () => {
         .querySelector('[data-zone-id="hand"]')
         ?.getAttribute("data-tap-destination"),
     ).toBeNull();
-    await act(async () => dest.click());
+    const row = dest.querySelector<HTMLElement>("[data-selectable]")!;
+    for (const type of ["pointerdown", "pointerup"]) {
+      await act(async () =>
+        row.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            pointerId: 1,
+            pointerType: "mouse",
+          }),
+        ),
+      );
+    }
+    await act(async () => row.click());
     const tableSlot = (source.inspect().frame.view as FreePlayView).slots.find(
       (slot) => slot.zoneId === "table" && slot.hostId === "table",
     );

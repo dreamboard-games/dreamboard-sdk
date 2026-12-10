@@ -93,7 +93,35 @@ export function TableZone({
     (draw.destinationZoneId !== zoneId || draw.destinationHostId !== zoneHost);
   const handDisplay = zone.layout.display === "hand" && mine;
   const rowDisplay = zone.layout.display === "row";
+  // When cards are selected in Free Play, tapping a valid destination moves them directly.
+  const selectedIds = selectable ? [...game.cardSelection.cardIds] : [];
+  const selectedAllHere =
+    selectedIds.length > 0 &&
+    selectedIds.every((id) => {
+      const card = game.cards.find(id);
+      return card?.zone === zoneId && card.hostId === hostId;
+    });
+  const tapMoveAction =
+    selectedIds.length > 0 && !selectedAllHere && fallbackDrop
+      ? game.interactions.find(fallbackDrop.interaction)
+      : undefined;
+  const tapMoveInput = tapMoveAction?.getInputs().find(isMultiCardTargetInput);
+  const tapMoveParams = Object.fromEntries(
+    Object.entries(fallbackDrop?.params ?? {}).filter(
+      (entry): entry is [string, NonNullable<(typeof entry)[1]>] =>
+        entry[1] !== undefined,
+    ),
+  );
+  const tapMoveSubmit =
+    tapMoveAction && tapMoveInput
+      ? tapMoveAction.getSubmitProps({
+          ...tapMoveParams,
+          [tapMoveInput.key]: selectedIds,
+        })
+      : undefined;
+  const canTapMove = Boolean(tapMoveSubmit && !tapMoveSubmit.disabled);
   const marquee = useMarqueeSelection<CardId>({
+    clearOnClick: !canTapMove,
     enabled:
       selectable && !!game.me && game.turn.activePlayerIds.includes(game.me.id),
     getCards: () =>
@@ -163,33 +191,6 @@ export function TableZone({
   // A gathered pile opens its actions from the pile itself, so its name is
   // only a caption.
   const collapsed = pile;
-  // When cards are selected in Free Play, tapping a valid destination moves them directly.
-  const selectedIds = selectable ? [...game.cardSelection.cardIds] : [];
-  const selectedAllHere =
-    selectedIds.length > 0 &&
-    selectedIds.every((id) => {
-      const card = game.cards.find(id);
-      return card?.zone === zoneId && card.hostId === hostId;
-    });
-  const tapMoveAction =
-    selectedIds.length > 0 && !selectedAllHere && fallbackDrop
-      ? game.interactions.find(fallbackDrop.interaction)
-      : undefined;
-  const tapMoveInput = tapMoveAction?.getInputs().find(isMultiCardTargetInput);
-  const tapMoveParams = Object.fromEntries(
-    Object.entries(fallbackDrop?.params ?? {}).filter(
-      (entry): entry is [string, NonNullable<(typeof entry)[1]>] =>
-        entry[1] !== undefined,
-    ),
-  );
-  const tapMoveSubmit =
-    tapMoveAction && tapMoveInput
-      ? tapMoveAction.getSubmitProps({
-          ...tapMoveParams,
-          [tapMoveInput.key]: selectedIds,
-        })
-      : undefined;
-  const canTapMove = Boolean(tapMoveSubmit && !tapMoveSubmit.disabled);
   const content = (
     <DropArea
       ref={area}
@@ -202,6 +203,11 @@ export function TableZone({
         canTapMove
           ? (event) => {
               if (
+                event.defaultPrevented ||
+                event.shiftKey ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
                 (event.target as Element).closest(
                   'button, a, input, [role="button"], [data-card]',
                 )

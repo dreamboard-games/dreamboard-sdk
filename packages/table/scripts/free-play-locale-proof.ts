@@ -175,5 +175,14 @@ export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
       page.getByRole("tab", { name: /^Market/ }),
       market,
     );
+    await market
+      .getByRole("button", { name: "Silver Station" })
+      .click({ modifiers: ["Shift"] });
+    await page.getByRole("tab", { name: /^Table/ }).click();
+    await expect(dock).toHaveAttribute("data-tap-destination", "true");
+    await dock.locator("[data-selectable]").click();
+    await expect(
+      dock.getByRole("button", { name: "Silver Station" }),
+    ).toHaveCount(1);
   }
 }

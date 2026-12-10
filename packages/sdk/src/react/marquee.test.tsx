@@ -69,6 +69,11 @@ test("marquee selects intersecting cards, supports additive selection, and cance
   expect(host.querySelector("output")!.textContent).toContain('"width":30');
   await pointer("pointerup", 30, 30);
   expect(onSelect).toHaveBeenLastCalledWith(["red"], true);
+  const clickAfterGesture = () =>
+    surface.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
+    );
+  expect(clickAfterGesture()).toBe(false);
   await pointer("pointerdown", 0, 0, surface);
   await pointer("pointermove", 50, 50);
   await act(async () => {
@@ -86,6 +91,7 @@ test("marquee selects intersecting cards, supports additive selection, and cance
   await pointer("pointerdown", 0, 0, surface);
   await pointer("pointerup", 2, 2);
   expect(onSelect).toHaveBeenLastCalledWith([], false);
+  expect(clickAfterGesture()).toBe(true);
   await pointer("pointerdown", 0, 0, surface);
   await pointer("pointermove", 50, 50);
   await act(async () => root.render(<Surface enabled={false} />));
