@@ -1,5 +1,13 @@
 import { useTableMessages } from "../table-locale";
-import { Fragment, useId, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { TableZoneDefinition as TableZone } from "../types";
 import type { ZoneHostId } from "@dreamboard-games/sdk";
 
@@ -16,6 +24,10 @@ export interface TableSurfaceProps<G = unknown> {
   /** Adapters supply already-projected cards and their controls. */
   renderZone(zone: TableZone<G>, hostId: ZoneHostId<G>): ReactNode;
   renderPlayer(player: TablePlayer): ReactNode;
+  /** Optional card count per slot, powering hand-tab badges and compact empty rows. */
+  zoneCount?(zone: TableZone<G>, hostId: ZoneHostId<G>): number | undefined;
+  /** Whether a card drag is currently active. */
+  readonly dragging?: boolean;
   /** The viewer's turn controls, opposite their seat above the hand. */
   readonly controls: ReactNode;
   /** Quiet utility controls (such as Controls help) paired with the viewer's seat. */
@@ -27,26 +39,33 @@ function ZoneArea({
   zones,
   hostId,
   renderZone,
-}: Pick<TableSurfaceProps, "zones" | "renderZone"> & {
+  zoneCount,
+}: Pick<TableSurfaceProps, "zones" | "renderZone" | "zoneCount"> & {
   readonly hostId: string;
 }) {
   return (
     <div className="db-table-zone-area">
-      {zones.map((zone, index) => (
-        <Fragment key={zone.id}>
-          {zone.layout.newRow && index > 0 ? (
-            <div className="db-table-row-break" />
-          ) : null}
-          <TableSlot
-            zoneId={zone.id}
-            hostId={hostId}
-            display={zone.layout.display}
-            size={zone.layout.size}
-          >
-            {renderZone(zone, hostId)}
-          </TableSlot>
-        </Fragment>
-      ))}
+      {zones.map((zone, index) => {
+        const count = zoneCount?.(zone, hostId);
+        return (
+          <Fragment key={zone.id}>
+            {zone.layout.newRow && index > 0 ? (
+              <div className="db-table-row-break" />
+            ) : null}
+            <TableSlot
+              zoneId={zone.id}
+              hostId={hostId}
+              display={zone.layout.display}
+              size={zone.layout.size}
+              slots={zone.layout.slots}
+              prominence={zone.layout.prominence}
+              empty={count === 0}
+            >
+              {renderZone(zone, hostId)}
+            </TableSlot>
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
@@ -106,6 +125,9 @@ export function TableBand({
 export function TableSlot({
   display,
   size,
+  slots,
+  prominence,
+  empty,
   zoneId,
   hostId,
   children,
@@ -114,8 +136,15 @@ export function TableSlot({
   readonly zoneId?: string;
   readonly hostId?: string;
   readonly size?: TableZone["layout"]["size"];
+  readonly slots?: number;
+  readonly prominence?: TableZone["layout"]["prominence"];
+  readonly empty?: boolean;
   readonly children: ReactNode;
 }) {
+  const positiveSlots =
+    typeof slots === "number" && Number.isFinite(slots) && slots > 0
+      ? Math.round(slots)
+      : undefined;
   return (
     <div
       className="db-table-zone-slot"
@@ -123,6 +152,14 @@ export function TableSlot({
       data-zone-id={zoneId}
       data-host-id={hostId}
       data-size={size ?? "standard"}
+      data-slots={positiveSlots}
+      data-prominence={prominence}
+      data-empty={empty || undefined}
+      style={
+        positiveSlots
+          ? ({ "--zone-slots": positiveSlots } as CSSProperties)
+          : undefined
+      }
     >
       {children}
     </div>
@@ -135,6 +172,7 @@ export function TableDock({
   utility,
   controls,
   start,
+  handTabs,
   hand,
   end,
 }: {
@@ -143,13 +181,18 @@ export function TableDock({
   readonly controls?: ReactNode;
   /** `TableSlot`s for piles at the hand's left end. */
   readonly start?: ReactNode;
+  /** Optional tab strip when the viewer has multiple private hand zones. */
+  readonly handTabs?: ReactNode;
   /** The hand's `TableSlot`. */
   readonly hand?: ReactNode;
   /** `TableSlot`s for piles at the hand's right end. */
   readonly end?: ReactNode;
 }) {
   return (
-    <footer className="db-table-dock">
+    <footer
+      className="db-table-dock"
+      data-tabbed-hand={handTabs ? "true" : undefined}
+    >
       <div className="db-table-player-bar">
         <div className="db-table-player-seat">
           {seat}
@@ -161,7 +204,10 @@ export function TableDock({
         <div className="db-table-seat-piles">
           <div className="db-table-zone-area">{start}</div>
         </div>
-        <div className="db-table-zone-area">{hand}</div>
+        <div className="db-table-hand-stack">
+          {handTabs}
+          <div className="db-table-zone-area">{hand}</div>
+        </div>
         <div className="db-table-seat-piles">
           <div className="db-table-zone-area">{end}</div>
         </div>
@@ -174,20 +220,27 @@ function Slots({
   zones,
   hostId,
   renderZone,
-}: Pick<TableSurfaceProps, "zones" | "renderZone"> & {
+  zoneCount,
+}: Pick<TableSurfaceProps, "zones" | "renderZone" | "zoneCount"> & {
   readonly hostId: string;
 }) {
-  return zones.map((zone) => (
-    <TableSlot
-      key={zone.id}
-      zoneId={zone.id}
-      hostId={hostId}
-      display={zone.layout.display}
-      size={zone.layout.size}
-    >
-      {renderZone(zone, hostId)}
-    </TableSlot>
-  ));
+  return zones.map((zone) => {
+    const count = zoneCount?.(zone, hostId);
+    return (
+      <TableSlot
+        key={zone.id}
+        zoneId={zone.id}
+        hostId={hostId}
+        display={zone.layout.display}
+        size={zone.layout.size}
+        slots={zone.layout.slots}
+        prominence={zone.layout.prominence}
+        empty={count === 0}
+      >
+        {renderZone(zone, hostId)}
+      </TableSlot>
+    );
+  });
 }
 
 /** A band for each row of zones, split where a zone starts a new row. */
@@ -195,8 +248,9 @@ function Bands({
   zones,
   hostId,
   renderZone,
+  zoneCount,
   facing = false,
-}: Pick<TableSurfaceProps, "zones" | "renderZone"> & {
+}: Pick<TableSurfaceProps, "zones" | "renderZone" | "zoneCount"> & {
   readonly hostId: string;
   /** Across the table, the first row is the one nearest the middle. */
   readonly facing?: boolean;
@@ -208,7 +262,12 @@ function Bands({
   if (facing) rows.reverse();
   return rows.map((row) => (
     <TableBand key={row[0].id}>
-      <Slots zones={row} hostId={hostId} renderZone={renderZone} />
+      <Slots
+        zones={row}
+        hostId={hostId}
+        renderZone={renderZone}
+        zoneCount={zoneCount}
+      />
     </TableBand>
   ));
 }
@@ -222,6 +281,8 @@ export function TableSurface({
   viewerId,
   renderZone,
   renderPlayer,
+  zoneCount,
+  dragging = false,
   controls,
   utility,
 }: TableSurfaceProps) {
@@ -270,6 +331,80 @@ export function TableSurface({
   const shownOpponent = opponents.some((player) => player.id === chosenOpponent)
     ? chosenOpponent
     : opponents[0]?.id;
+  // Multiple private hand zones share one docked fan via named tabs with counts.
+  const [chosenHand, setChosenHand] = useState<string>();
+  const defaultHandId =
+    (viewer &&
+      handZones.find((zone) => (zoneCount?.(zone, viewer.id) ?? 0) > 0)?.id) ??
+    handZones[0]?.id;
+  const activeHandId = handZones.some((zone) => zone.id === chosenHand)
+    ? chosenHand
+    : defaultHandId;
+  const activeHandZones =
+    handZones.length > 1
+      ? handZones.filter((zone) => zone.id === activeHandId)
+      : handZones;
+
+  // Optional shared sections render as local viewer tabs (e.g. Table / Market).
+  const hasNamedSections = shared.some((zone) => Boolean(zone.layout.section));
+  const sections: {
+    readonly key: string;
+    readonly label: string;
+    readonly zones: TableZone[];
+  }[] = [];
+  if (hasNamedSections) {
+    const byKey = new Map<string, TableZone[]>();
+    for (const zone of shared) {
+      const key = zone.layout.section?.trim() || "";
+      let list = byKey.get(key);
+      if (!list) {
+        list = [];
+        byKey.set(key, list);
+        sections.push({
+          key,
+          label: key || text.tableSection,
+          zones: list,
+        });
+      }
+      list.push(zone);
+    }
+  }
+  const [chosenSection, setChosenSection] = useState<string>();
+  const activeSectionKey = sections.some(
+    (section) => section.key === chosenSection,
+  )
+    ? chosenSection
+    : sections[0]?.key;
+  const visibleShared = hasNamedSections
+    ? (sections.find((section) => section.key === activeSectionKey)?.zones ??
+      shared)
+    : shared;
+  const handTabList = useRef<HTMLDivElement>(null);
+  const sectionTabList = useRef<HTMLElement>(null);
+  const hasHandTabs = !!viewer && handZones.length > 1;
+  const hasSectionTabs = sections.length > 1;
+  useEffect(() => {
+    if (!dragging || (!hasHandTabs && !hasSectionTabs)) return;
+    const doc = (handTabList.current ?? sectionTabList.current)!.ownerDocument;
+    // Pointer capture routes movement to the pressed card or body.
+    function switchTab(event: PointerEvent) {
+      if (!event.isPrimary) return;
+      const tab = doc
+        .elementFromPoint(event.clientX, event.clientY)
+        ?.closest<HTMLButtonElement>(
+          'button[role="tab"][aria-selected="false"]',
+        );
+      if (!tab) return;
+      if (handTabList.current?.contains(tab)) setChosenHand(tab.dataset.zoneId);
+      if (sectionTabList.current?.contains(tab))
+        setChosenSection(tab.dataset.sectionKey);
+    }
+    doc.addEventListener("pointermove", switchTab, {
+      capture: true,
+      passive: true,
+    });
+    return () => doc.removeEventListener("pointermove", switchTab, true);
+  }, [dragging, hasHandTabs, hasSectionTabs]);
   const id = useId();
   const top =
     opponents.length > 0 || references.length > 0 ? (
@@ -316,6 +451,7 @@ export function TableSurface({
                       zones={opponentPiles}
                       hostId={player.id}
                       renderZone={renderZone}
+                      zoneCount={zoneCount}
                     />
                   </div>
                   {opponents.length > 1 && opponentCards.length > 0 ? (
@@ -344,6 +480,7 @@ export function TableSurface({
                       zones={opponentCards}
                       hostId={player.id}
                       renderZone={renderZone}
+                      zoneCount={zoneCount}
                     />
                   </div>
                 )}
@@ -360,6 +497,7 @@ export function TableSurface({
               zones={references.filter((zone) => zone.scope === "shared")}
               hostId="table"
               renderZone={renderZone}
+              zoneCount={zoneCount}
             />
             {players.map((player) => (
               <ZoneArea
@@ -371,6 +509,7 @@ export function TableSurface({
                 )}
                 hostId={player.id}
                 renderZone={renderZone}
+                zoneCount={zoneCount}
               />
             ))}
           </aside>
@@ -379,8 +518,42 @@ export function TableSurface({
     ) : null;
   const own = (owned: readonly TableZone[]) =>
     viewer ? (
-      <Slots zones={owned} hostId={viewer.id} renderZone={renderZone} />
+      <Slots
+        zones={owned}
+        hostId={viewer.id}
+        renderZone={renderZone}
+        zoneCount={zoneCount}
+      />
     ) : null;
+  const handTabs = hasHandTabs ? (
+    <div
+      ref={handTabList}
+      role="tablist"
+      aria-label={text.handZones}
+      className="db-table-hand-tabs"
+    >
+      {handZones.map((zone) => {
+        const selected = zone.id === activeHandId;
+        const count = zoneCount?.(zone, viewer.id);
+        return (
+          <button
+            key={zone.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            className="db-table-tab"
+            data-zone-id={zone.id}
+            onClick={() => setChosenHand(zone.id)}
+          >
+            <span>{zone.name}</span>
+            {count !== undefined ? (
+              <span className="db-table-tab-count">{count}</span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
   return (
     <TableLayout
       top={top}
@@ -390,7 +563,8 @@ export function TableSurface({
           utility={utility}
           controls={controls}
           start={own(leftPiles)}
-          hand={own(handZones)}
+          handTabs={handTabs}
+          hand={own(activeHandZones)}
           end={own(rightPiles)}
         />
       }
@@ -404,13 +578,53 @@ export function TableSurface({
             zones={opponentCards}
             hostId={facing.id}
             renderZone={renderZone}
+            zoneCount={zoneCount}
             facing
           />
         </section>
       ) : null}
-      {shared.length > 0 ? (
+      {hasSectionTabs ? (
+        <nav
+          ref={sectionTabList}
+          role="tablist"
+          aria-label={text.tableSections}
+          className="db-table-section-tabs"
+        >
+          {sections.map((section) => {
+            const selected = section.key === activeSectionKey;
+            const total = zoneCount
+              ? section.zones.reduce(
+                  (sum, zone) => sum + (zoneCount(zone, "table") ?? 0),
+                  0,
+                )
+              : undefined;
+            return (
+              <button
+                key={section.key || "__default__"}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className="db-table-tab"
+                data-section-key={section.key}
+                onClick={() => setChosenSection(section.key)}
+              >
+                <span>{section.label}</span>
+                {total !== undefined ? (
+                  <span className="db-table-tab-count">{total}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+      {visibleShared.length > 0 ? (
         <section className="db-table-shared" aria-label={text.sharedTable}>
-          <Bands zones={shared} hostId="table" renderZone={renderZone} />
+          <Bands
+            zones={visibleShared}
+            hostId="table"
+            renderZone={renderZone}
+            zoneCount={zoneCount}
+          />
         </section>
       ) : null}
       {viewer ? (
@@ -419,6 +633,7 @@ export function TableSurface({
             zones={tableZones}
             hostId={viewer.id}
             renderZone={renderZone}
+            zoneCount={zoneCount}
           />
         </section>
       ) : null}

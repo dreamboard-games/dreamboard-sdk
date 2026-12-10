@@ -70,18 +70,22 @@ export function GameTable({
       <TableZone zone={zone} hostId={hostId} renderCard={renderCard} />
     ) : null;
   }
+  const dragging = Boolean(game.drag.active);
   return (
     <DealShuffleCue value={shuffle}>
       <main
         className={`db-table-game db-table ${className}`}
         data-phase={game.phase.current ?? undefined}
         data-dealing={dealing || undefined}
+        data-dragging={dragging || undefined}
       >
         <Surface
           zones={[...definitions.values()]}
           players={players}
           viewerId={game.me.id}
           renderZone={zoneSlot}
+          zoneCount={(zone, hostId) => game.zones.find(zone.id, hostId)?.count}
+          dragging={dragging}
           renderPlayer={(player) => {
             const full = game.players.get(player.id);
             return renderPlayer ? (
