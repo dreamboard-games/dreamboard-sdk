@@ -403,22 +403,25 @@ button.db-table-zone-label::after {
   font-size: 0.6875rem;
 }
 
-/* The viewer's own seat has no held-card count, so the name takes its row. */
+/* The viewer's own seat has no held-card count, so its counters span full width beneath the header. */
 .db-table-player-bar .db-seat {
-  grid-template-areas: "avatar name name" "avatar score score";
+  grid-template-areas: "avatar name" "score score";
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 0.5rem 0.625rem;
 }
 
-/* Name and score stack around the avatar's middle; a name alone centres. */
+/* Auto rows keep the name row tight even when counters stack vertically. */
 .db-table-game .db-seat {
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: auto auto;
 }
 
 .db-table-game .db-seat-name {
-  align-self: end;
+  align-self: center;
 }
 
 .db-table-game .db-seat-score {
   align-self: start;
+  width: 100%;
 }
 
 .db-table-game .db-seat:not(:has(> .db-seat-score)) {
