@@ -117,6 +117,14 @@ describe("iframe source", () => {
         players: [...session.players, { playerId: "bob", displayName: "Bob" }],
       },
     });
+    expect(
+      parent.postMessage.mock.calls.map(([item]) => item.payload),
+    ).toContainEqual(
+      expect.objectContaining({
+        type: "runtime.capabilities",
+        supportsAtomicSeatFollow: true,
+      }),
+    );
     receive({ type: "gameplay.frame", frame: frame() });
     const firstSnapshot = source.store.get().snapshot;
     receive({ type: "gameplay.frame", frame: frame() });

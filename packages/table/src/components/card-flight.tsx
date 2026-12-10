@@ -44,6 +44,7 @@ type Props = {
   cue(cue: FeedbackCue, step: number): void;
 };
 type Snapshot = {
+  seatChanged: boolean;
   cards: ReturnType<typeof readCards>;
   anchors: Map<string, DOMRect>;
   drag: Map<string, DOMRect>;
@@ -85,10 +86,12 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
       !snapshot ||
       !previous.snapshot ||
       previous.source !== source ||
-      previous.snapshot.me !== snapshot.me ||
       snapshot.version < previous.snapshot.version ||
       snapshot.version > previous.snapshot.version + 1
     )
+      return null;
+    const seatChanged = previous.snapshot.me !== snapshot.me;
+    if (seatChanged && snapshot.version !== previous.snapshot.version + 1)
       return null;
     if (
       previous.snapshot === snapshot &&
@@ -97,9 +100,17 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
       return false as const;
     const root = this.root.current!;
     const drag = new Map<string, DOMRect>();
-    for (const el of document.querySelectorAll<HTMLElement>("[data-drag-card]"))
-      drag.set(el.dataset.dragCard!, el.getBoundingClientRect());
-    return { cards: readCards(root), anchors: readAnchors(root), drag };
+    if (!seatChanged)
+      for (const el of document.querySelectorAll<HTMLElement>(
+        "[data-drag-card]",
+      ))
+        drag.set(el.dataset.dragCard!, el.getBoundingClientRect());
+    return {
+      seatChanged,
+      cards: seatChanged ? new Map() : readCards(root),
+      anchors: readAnchors(root),
+      drag,
+    };
   }
   componentDidUpdate(
     previous: Props,
@@ -112,6 +123,9 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
       this.clear();
       return;
     }
+    // A new seat may start an explicitly marked deal from a shared anchor.
+    // Clear old ghosts before drawing anything for the incoming perspective.
+    if (before.seatChanged) this.clear();
     const current = readCards(root);
     const anchor = (key: string, value: string) =>
       root.querySelector<HTMLElement>(`[data-${key}="${CSS.escape(value)}"]`);
@@ -124,9 +138,14 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
       if (from?.zone === to.zone && from?.element === to.element) continue;
       // The hand owns its draw overlay, fan rotation, reveal and settling.
       if (to.element.closest(".db-hand")) continue;
-      const origin = advanced
-        ? (this.props.origin(id) ?? (!from ? dealOrigin(to.element) : null))
-        : null;
+      const markedDeal = !from ? dealOrigin(to.element) : null;
+      const origin = before.seatChanged
+        ? markedDeal && "hostId" in markedDeal && markedDeal.hostId === "table"
+          ? markedDeal
+          : null
+        : advanced
+          ? (this.props.origin(id) ?? markedDeal)
+          : null;
       if (!from && !origin) continue;
       const dragged = before.drag.has(id);
       const start =
@@ -136,7 +155,9 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
           ("player" in origin
             ? before.anchors.get(origin.player)
             : (before.anchors.get(zoneKey(origin.zone, origin.hostId)) ??
-              before.anchors.get(origin.hostId))));
+              (before.seatChanged
+                ? undefined
+                : before.anchors.get(origin.hostId)))));
       if (!start) continue;
       this.fly(
         to.element,

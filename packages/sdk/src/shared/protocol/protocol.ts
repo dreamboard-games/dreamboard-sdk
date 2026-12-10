@@ -73,6 +73,7 @@ export type PluginToHostPayload =
       readonly compactGameplayFrames: true;
       readonly supportsPresentation?: true;
       readonly supportsFeedbackPreferences?: true;
+      readonly supportsAtomicSeatFollow?: true;
       readonly ownsTurnFeedback?: boolean;
       readonly hasVisualRules?: boolean;
       readonly hasTutorial?: boolean;

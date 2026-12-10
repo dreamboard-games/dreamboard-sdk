@@ -213,22 +213,19 @@ export function createSourceLifecycle(options: {
         fail(new Error("Gameplay seat is absent from session."));
         return;
       }
-      if (changedSeat) {
-        clearTimer();
-        pending?.reject(new Error("Gameplay perspective changed."));
-        pending = null;
-        recovered = false;
-        context = { ...context, playerId: parsed.basis.perspectivePlayerId };
-      }
       const confirmed =
         pending && pending.command.clientActionId === acknowledgedClientActionId
           ? pending
           : null;
-      if (confirmed) {
+      if (changedSeat || confirmed) {
         clearTimer();
+        if (changedSeat && !confirmed)
+          pending?.reject(new Error("Gameplay perspective changed."));
         pending = null;
         recovered = false;
       }
+      if (changedSeat)
+        context = { ...context, playerId: parsed.basis.perspectivePlayerId };
       if (!changedSeat && basis && parsed.basis.version <= basis.version) {
         if (confirmed || store.get().connection === "recovering") {
           publish({
