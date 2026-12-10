@@ -46,10 +46,17 @@ such as `records.pieceTypeIds(0)`, do not. Player IDs must be nonempty and uniqu
 `__proto__` is reserved because record parsers do not preserve that key.
 Names such as `constructor`, `toString` and `table` remain valid player IDs.
 
-Card `frontImage` and `backImage` are repository paths under `assets/`, such as
-`assets/cards/queen-of-fire.webp`. Hosts publish those files with the game and
-deliver them with the session; card views then carry loadable URLs in the same
-fields, so UI code renders `card.frontImage` directly.
+Card `frontImage` and `backImage`, `pieceTypes[].frontImage`, and named entries
+in `manifest.assets` are repository paths under `assets/`, such as
+`assets/cards/queen-of-fire.webp`. The compiler verifies that every declared
+path exists and decodes as an image. Hosts publish those files with the game and
+deliver them with the session; card views, tile views, and matching `assets/...`
+paths in `frame.view` carry loadable URLs in the same fields, so UI code renders
+`card.frontImage` directly. For custom art declared in `manifest.assets`, pass
+`assets: manifest.assets` to `createTable` or `createGameHook` and read typed
+URLs from `useGame().assets` (or resolve any delivered path with
+`game.resolveAsset("assets/...")`). Never statically `import` binary files under
+`assets/`.
 
 Zones have one ordered membership array per host: `table.zones[zoneId][hostId]`.
 Shared zones use the `"table"` host; per-player zones use an active player ID.

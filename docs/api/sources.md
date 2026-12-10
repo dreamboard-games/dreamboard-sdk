@@ -23,7 +23,9 @@
 
 Hosts may add `assets` to the `runtime.init` session: image `Blob`s keyed by
 manifest path. Sources turn them into object URLs once, replace matching card
-`frontImage`/`backImage` paths in every frame, and revoke the URLs on close.
+`frontImage`/`backImage`, tile `frontImage`, and `frame.view` `assets/...` paths
+in every frame, expose them through `resolveAsset` / `useGame().assets`, and
+revoke the URLs on close.
 
 `SourceState` is a union tagged by `connection`: `connecting`, `ready`,
 `recovering`, `failed`, or `closed`. Ready requires a snapshot; recovery and

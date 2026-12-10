@@ -290,8 +290,13 @@ Clone the clean URL with repository-scoped lookup:
 Read that repository's `AGENTS.md`, `rule.md`, scripts and current source. Follow
 its ownership boundaries and checks. Edit game-owned source; use MCP tools for
 Studio-owned cards and rules. Never modify `studio/`, `assets/studio/`, `rule.md`
-or generated `studio/cards.ts` in Git to work around a rejection. Do not edit
-GitHub workflows, force-push or bypass branch protection.
+or generated `studio/cards.ts` in Git to work around a rejection. For custom
+non-Studio images under `assets/` (outside `assets/studio/`), declare them in
+`manifest.assets` (or `pieceTypes[].frontImage`), pass `assets: manifest.assets`
+to `createTable` or `createGameHook` in `ui/game.ts`, and read resolved URLs
+from `useGame().assets` (or `game.resolveAsset("assets/...")`). Never
+statically `import` binary files under `assets/`. Do not edit GitHub workflows,
+force-push or bypass branch protection.
 
 Implement the change in the game's rules, boards and interface as needed. Build
 the agreed design, not just the inherited template. Use the SDK guides and
