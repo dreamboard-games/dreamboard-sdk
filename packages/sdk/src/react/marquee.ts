@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 
 export interface MarqueeBounds {
   readonly left: number;
@@ -10,6 +16,8 @@ export interface MarqueeBounds {
 /** An opt-in background gesture. Bounds use viewport coordinates for an authored fixed overlay. */
 export function useMarqueeSelection<Id extends string>(options: {
   readonly enabled: boolean;
+  /** Leave the selection intact on a background press that never draws a rectangle. */
+  readonly clearOnClick?: boolean;
   readonly getCards: () => readonly {
     readonly id: Id;
     readonly element: Element;
@@ -20,6 +28,7 @@ export function useMarqueeSelection<Id extends string>(options: {
   latest.current = options;
   const [bounds, setBounds] = useState<MarqueeBounds | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
+  const drewMarquee = useRef(false);
   useEffect(() => () => cleanup.current?.(), []);
   useEffect(() => {
     if (!options.enabled) {
@@ -30,7 +39,11 @@ export function useMarqueeSelection<Id extends string>(options: {
   return {
     bounds,
     props: {
+      onClick(event: MouseEvent<HTMLElement>) {
+        if (event.detail > 0 && drewMarquee.current) event.preventDefault();
+      },
       onPointerDown(event: PointerEvent<HTMLElement>) {
+        drewMarquee.current = false;
         if (
           !latest.current.enabled ||
           !event.currentTarget.contains(event.target as Node) ||
@@ -57,6 +70,7 @@ export function useMarqueeSelection<Id extends string>(options: {
           if (next.pointerId !== pointerId) return;
           if (!rectangle && Math.hypot(next.clientX - x, next.clientY - y) < 8)
             return;
+          drewMarquee.current = true;
           const box = area.getBoundingClientRect();
           const right = Math.min(box.right, Math.max(x, next.clientX));
           const bottom = Math.min(box.bottom, Math.max(y, next.clientY));
@@ -103,6 +117,7 @@ export function useMarqueeSelection<Id extends string>(options: {
             : [];
           stop();
           setBounds(null);
+          if (!rectangle && latest.current.clearOnClick === false) return;
           latest.current.onSelect(ids, additive);
         }
         cleanup.current = stop;

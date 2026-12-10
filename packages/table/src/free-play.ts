@@ -8,7 +8,11 @@ export {
   type FreePlayMove,
   type FreePlayMarker,
 } from "./free-play-state";
-export { applyFreePlaySetup, type FreePlaySetup } from "./free-play-setup";
+export {
+  applyFreePlaySetup,
+  type FreePlayDeal,
+  type FreePlaySetup,
+} from "./free-play-setup";
 export {
   describeFreePlayMove,
   FreePlaySeat,

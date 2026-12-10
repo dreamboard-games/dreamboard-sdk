@@ -25,6 +25,7 @@ import {
   freePlayStateSchema,
   initialFreePlayState,
   freePlayView,
+  type FreePlayView,
 } from "./free-play-state";
 import { applyFreePlaySetup } from "./free-play-setup";
 
@@ -837,6 +838,144 @@ it("shows opponent counters as compact chips and edits them in a popover", async
       ["balances", "player-2", "score"],
       3,
     );
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
+  }
+});
+
+it("applies opening shared and per-player deals in applyFreePlaySetup", async () => {
+  const dealModel = createGame({
+    manifest: contract,
+    state: {
+      public: z.object({}),
+      private: z.object({}),
+      hidden: freePlayStateSchema(contract),
+    },
+    phases: { setup: z.object({}) },
+  });
+  const setupPhase = dealModel.phase("setup");
+  const dealGame = dealModel.assemble({
+    initial: {
+      public: () => ({}),
+      private: () => ({}),
+      hidden: () => initialFreePlayState(),
+    },
+    initialPhase: "setup",
+    phases: {
+      setup: setupPhase.define({
+        kind: "player",
+        initialState: () => ({}),
+        enter({ tx }) {
+          applyFreePlaySetup(tx, {
+            shuffle: ["deck"],
+            deals: [
+              { from: "deck", to: "table", count: 2 },
+              { from: "deck", to: "hand", count: 2 },
+            ],
+          });
+          tx.setActivePlayers([tx.state.table.playerOrder[0]]);
+        },
+        interactions: {},
+      }),
+    },
+    view: dealModel.view((ctx) => freePlayView(ctx)),
+  });
+  const source = await localSource(dealGame, { players: 2, seed: 4 });
+  const slots = (source.inspect().frame.view as FreePlayView).slots;
+  const countOf = (zoneId: string, hostId: string) =>
+    slots.find((slot) => slot.zoneId === zoneId && slot.hostId === hostId)
+      ?.count;
+  expect(countOf("table", "table")).toBe(2);
+  expect(countOf("hand", "player-1")).toBe(2);
+  expect(countOf("hand", "player-2")).toBe(2);
+  expect(countOf("deck", "table")).toBe(3);
+  source.dispose();
+});
+
+it("moves selected cards when tapping a valid destination zone", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, TableZone, useGame } = createTable<typeof game>();
+  const handZone = {
+    id: "hand",
+    name: "Hand",
+    scope: "perPlayer",
+    visibility: "public",
+    layout: { display: "row" },
+  } as const;
+  const tableZone = {
+    id: "table",
+    name: "Trick",
+    scope: "shared",
+    visibility: "public",
+    layout: { display: "row" },
+  } as const;
+  function App() {
+    const table = useGame();
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => table.cardSelection.set(["heart"])}
+        >
+          Select heart
+        </button>
+        <TableZone
+          zone={handZone}
+          hostId={asPlayerId("player-1")}
+          {...freePlayZoneProps(handZone, "player-1", {
+            move: "playing.relocate",
+          })}
+        />
+        <TableZone
+          zone={tableZone}
+          hostId="table"
+          {...freePlayZoneProps(tableZone, "table", {
+            move: "playing.relocate",
+          })}
+        />
+      </>
+    );
+  }
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <App />
+        </GameProvider>,
+      ),
+    );
+    const dest = host.querySelector<HTMLElement>('[data-zone-id="table"]')!;
+    expect(dest.getAttribute("data-tap-destination")).toBeNull();
+    const selectBtn = host.querySelector<HTMLButtonElement>("button")!;
+    await act(async () => selectBtn.click());
+    expect(dest.getAttribute("data-tap-destination")).toBe("true");
+    expect(
+      host
+        .querySelector('[data-zone-id="hand"]')
+        ?.getAttribute("data-tap-destination"),
+    ).toBeNull();
+    const row = dest.querySelector<HTMLElement>("[data-selectable]")!;
+    for (const type of ["pointerdown", "pointerup"]) {
+      await act(async () =>
+        row.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            pointerId: 1,
+            pointerType: "mouse",
+          }),
+        ),
+      );
+    }
+    await act(async () => row.click());
+    const tableSlot = (source.inspect().frame.view as FreePlayView).slots.find(
+      (slot) => slot.zoneId === "table" && slot.hostId === "table",
+    );
+    expect(tableSlot?.count).toBe(2);
   } finally {
     await act(async () => root.unmount());
     source.dispose();

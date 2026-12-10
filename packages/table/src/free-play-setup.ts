@@ -12,6 +12,14 @@ type SetupTx = Pick<
 >;
 type PhaseOf<Tx extends SetupTx> = { types: { State: Tx["state"] } };
 
+export interface FreePlayDeal<Zone extends string> {
+  readonly from: Zone;
+  readonly to: Zone;
+  readonly count: number;
+  /** Defaults to "every-player" when the destination is per-player, otherwise "shared". */
+  readonly target?: "shared" | "every-player";
+}
+
 export interface FreePlaySetup<
   Zone extends string,
   Card extends string,
@@ -24,6 +32,8 @@ export interface FreePlaySetup<
     host: "table" | { playerSlot: number };
   }[];
   shuffle?: readonly Zone[];
+  /** Opening deals run after placements and shuffles (e.g. market flops or opening hands). */
+  deals?: readonly FreePlayDeal<Zone>[];
   counters?: Partial<Record<Resource, number>>;
 }
 
@@ -52,6 +62,57 @@ export function applyFreePlaySetup<Tx extends SetupTx>(
   for (const zoneId of setup.shuffle ?? []) {
     for (const hostId of Object.keys(zones[zoneId]))
       tx.shuffle({ zone: { zoneId, hostId } });
+  }
+  const moveTop = (
+    fromZone: string,
+    fromHost: string,
+    toZone: string,
+    toHost: string,
+    count: number,
+  ) => {
+    const sourceCards = tx.state.table.zones[fromZone]?.[fromHost];
+    if (!sourceCards?.length) return;
+    const picked = sourceCards.slice(0, count);
+    for (const componentId of picked) {
+      tx.moveComponentToZone({
+        componentId,
+        to: { zoneId: toZone, hostId: toHost },
+      });
+    }
+  };
+  for (const deal of setup.deals ?? []) {
+    const count = Math.floor(deal.count);
+    if (count <= 0) continue;
+    const fromZone: string = deal.from;
+    const toZone: string = deal.to;
+    const sourceHosts = tx.state.table.zones[fromZone];
+    const destHosts = tx.state.table.zones[toZone];
+    if (!sourceHosts || !destHosts) continue;
+    const destIsShared = Object.hasOwn(destHosts, "table");
+    const target = deal.target ?? (destIsShared ? "shared" : "every-player");
+    if (target === "shared") {
+      if (Object.hasOwn(sourceHosts, "table") && destIsShared)
+        moveTop(fromZone, "table", toZone, "table", count);
+      continue;
+    }
+    const sourceIsShared = Object.hasOwn(sourceHosts, "table");
+    if (sourceIsShared) {
+      // Deal round-robin from a shared deck to each player.
+      for (let round = 0; round < count; round++) {
+        for (const playerId of playerOrder) {
+          if (Object.hasOwn(destHosts, playerId))
+            moveTop(fromZone, "table", toZone, playerId, 1);
+        }
+      }
+    } else {
+      for (const playerId of playerOrder) {
+        if (
+          Object.hasOwn(sourceHosts, playerId) &&
+          Object.hasOwn(destHosts, playerId)
+        )
+          moveTop(fromZone, playerId, toZone, playerId, count);
+      }
+    }
   }
   const balances: Partial<Record<string, number>> = setup.counters ?? {};
   for (const [resourceId, amount] of Object.entries(balances)) {
