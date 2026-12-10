@@ -70,6 +70,52 @@ test("Die animates on rollKey change and settles on the authoritative value", as
   }
 });
 
+test.each([
+  { name: "it is locked", rollKey: 1, value: 4, locked: true },
+  { name: "its value changes", rollKey: 1, value: 5 },
+  { name: "the roll key is cleared", rollKey: undefined, value: 4 },
+  { name: "the next roll keeps it locked", rollKey: 2, value: 4, locked: true },
+])("Die settles when $name during a tumble", async (update) => {
+  vi.useFakeTimers();
+  const { Die } = await import("./dice");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(<Die value={2} rollKey={0} label="Roll" />);
+    });
+    await act(async () => {
+      root.render(<Die value={4} rollKey={1} label="Roll" />);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(100);
+    });
+    const die = host.querySelector(".db-die");
+    expect(die?.getAttribute("data-rolling")).toBe("true");
+
+    await act(async () => {
+      root.render(
+        <Die
+          value={update.value}
+          rollKey={update.rollKey}
+          locked={update.locked}
+          label="Roll"
+        />,
+      );
+    });
+    expect(die?.getAttribute("data-rolling")).toBeNull();
+    expect(die?.querySelectorAll(".db-die-pip")).toHaveLength(update.value);
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(die?.querySelectorAll(".db-die-pip")).toHaveLength(update.value);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
 test("Dice supports legacy display props, per-die toggling, and bound interaction clicks", async () => {
   const { createTable } = await import("../index");
   const { GameProvider, Dice } = createTable<unknown>();
