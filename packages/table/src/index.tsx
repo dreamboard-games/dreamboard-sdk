@@ -29,6 +29,7 @@ import { TurnBanner } from "./components/turn-banner";
 import { Inspector } from "./components/inspector";
 import { CardPreview } from "./components/card-preview";
 import { Seat } from "./components/seat";
+import { Die, Dice, type DieProps, type DiceProps } from "./components/dice";
 
 export { TableLocaleProvider } from "./table-locale";
 export type { TableLocale } from "./table-messages";
@@ -67,6 +68,8 @@ export type TableBinding<G> = TableHooks<G> & {
   Inspector: typeof Inspector;
   Seat: typeof Seat;
   CardPreview: typeof CardPreview;
+  Die: ComponentType<DieProps<G>>;
+  Dice: ComponentType<DiceProps<G>>;
 };
 /** Binds public controls to the game's literal ids, card data and interaction descriptors.
  * Each returned provider owns its SDK instance, gesture session and table motion. */
@@ -104,6 +107,8 @@ export function createTable(options: TableOptions<unknown> = {}): object {
     Inspector,
     Seat,
     CardPreview,
+    Die,
+    Dice,
   } satisfies TableBinding<unknown>;
 }
 
@@ -117,6 +122,7 @@ export {
 export * from "./components/seat";
 export * from "./components/card-preview";
 export * from "./components/dice";
+export * from "./components/board-token";
 export * from "./components/event-log";
 export * from "./components/image-card";
 export * from "./components/move-notice";

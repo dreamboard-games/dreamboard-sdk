@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { presentationFeature } from "./presentation.js";
+import { planPathBeats, presentationFeature } from "./presentation.js";
 afterEach(() => vi.useRealTimers());
 it("holds each projected beat and releases the live view", () => {
   vi.useFakeTimers();
@@ -48,4 +48,61 @@ it("locks dismiss until minDurationMs has elapsed, then allows dismissal before 
   expect(queue.dismiss()).toBe(true);
   expect(queue.state.get()).toBeNull();
   expect(vi.getTimerCount()).toBe(0);
+});
+it("expands movement paths into step-indexed presentation beats with planPathBeats", () => {
+  expect(planPathBeats({ path: [], viewAt: (space: string) => space })).toEqual(
+    [],
+  );
+
+  const beats = planPathBeats({
+    path: ["space-1", "space-2", "space-3"],
+    idPrefix: "fox-move",
+    stepMs: 160,
+    viewAt: (space, index) => ({ space, index }),
+  });
+  expect(beats).toEqual([
+    {
+      id: "fox-move-0",
+      durationMs: 160,
+      blocking: true,
+      view: { space: "space-1", index: 0 },
+      cue: "piece.hop",
+      haptic: "tick",
+      step: 0,
+    },
+    {
+      id: "fox-move-1",
+      durationMs: 160,
+      blocking: true,
+      view: { space: "space-2", index: 1 },
+      cue: "piece.hop",
+      haptic: "tick",
+      step: 1,
+    },
+    {
+      id: "fox-move-2",
+      durationMs: 160,
+      blocking: true,
+      view: { space: "space-3", index: 2 },
+      cue: "piece.hop",
+      haptic: "tick",
+      step: 2,
+    },
+  ]);
+
+  const silent = planPathBeats({
+    path: ["a"],
+    cue: false,
+    haptic: false,
+    blocking: false,
+    viewAt: (space) => space,
+  });
+  expect(silent[0]).toMatchObject({
+    id: "path-0",
+    durationMs: 180,
+    blocking: false,
+    cue: undefined,
+    haptic: undefined,
+    step: 0,
+  });
 });

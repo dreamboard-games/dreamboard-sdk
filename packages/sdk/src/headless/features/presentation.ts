@@ -15,6 +15,46 @@ export interface PresentationBeat<View> {
   banner?: PresentationBanner;
   cue?: FeedbackCue;
   haptic?: HapticStyle;
+  /** Optional zero-based sequence index forwarded to feedback.playFrame for pitch-stepped cues. */
+  step?: number;
+}
+
+export interface PathBeatsOptions<View, Step = string> {
+  /** Ordered destinations visited during the move (excluding the starting space). */
+  path: readonly Step[];
+  /** Builds the intermediate display view with the piece positioned at `step`. */
+  viewAt(step: Step, index: number): View;
+  /** Prefix for generated beat IDs (defaults to `"path"`). */
+  idPrefix?: string;
+  /** Duration of each step in ms (defaults to `180`). */
+  stepMs?: number;
+  /** Audio cue played on each hop (defaults to `"piece.hop"`). Pass `false` to silence. */
+  cue?: FeedbackCue | false;
+  /** Haptic style played on each hop (defaults to `"tick"`). Pass `false` to disable. */
+  haptic?: HapticStyle | false;
+  /** Whether hops block user input until complete (defaults to `true`). */
+  blocking?: boolean;
+}
+
+/** Expands a board movement path into step-by-step presentation beats for usePresentation. */
+export function planPathBeats<View, Step = string>({
+  path,
+  viewAt,
+  idPrefix = "path",
+  stepMs = 180,
+  cue = "piece.hop",
+  haptic = "tick",
+  blocking = true,
+}: PathBeatsOptions<View, Step>): PresentationBeat<View>[] {
+  return path.map((space, index) => ({
+    id: `${idPrefix}-${index}`,
+    durationMs: stepMs,
+    blocking,
+    view: viewAt(space, index),
+    cue: cue === false ? undefined : cue,
+    haptic: haptic === false ? undefined : haptic,
+    step: index,
+  }));
 }
 /** Holds projected display values only. New frames, seat changes, skips and disposal retire the old timer. */
 export function presentationFeature<View>() {

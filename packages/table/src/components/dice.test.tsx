@@ -1,0 +1,146 @@
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { createTestSource } from "@dreamboard-games/sdk/testing";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
+
+beforeAll(() => {
+  GlobalRegistrator.register();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+afterAll(() => GlobalRegistrator.unregister());
+afterEach(() => vi.useRealTimers());
+
+test("Die renders custom polyhedral SVG silhouettes for d4, d6 pips, d8, d10, d12, and d20", async () => {
+  const { Die } = await import("./dice");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <>
+          <Die value={3} sides={4} label="D4" />
+          <Die value={5} sides={6} label="D6" />
+          <Die value={7} sides={8} label="D8" />
+          <Die value={9} sides={10} label="D10" />
+          <Die value={11} sides={12} label="D12" />
+          <Die value={20} sides={20} label="D20" />
+          <Die value={null} sides={6} label="Idle" />
+        </>,
+      );
+    });
+    for (const shape of ["d4", "d6", "d8", "d10", "d12", "d20"]) {
+      expect(host.querySelector(`[data-die-shape="${shape}"]`)).not.toBeNull();
+    }
+    const d6 = host.querySelector('[aria-label="D6: 5"]');
+    expect(d6?.querySelectorAll(".db-die-pip").length).toBe(5);
+    const idle = host.querySelector('[aria-label="Idle: ready (d6)"]');
+    expect(idle?.textContent).toBe("d6");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+test("Die animates on rollKey change and settles on the authoritative value", async () => {
+  vi.useFakeTimers();
+  const { Die } = await import("./dice");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(<Die value={null} sides={6} rollKey={0} label="Roll" />);
+    });
+    await act(async () => {
+      root.render(<Die value={4} sides={6} rollKey={1} label="Roll" />);
+    });
+    const die = host.querySelector(".db-die");
+    expect(die?.getAttribute("data-rolling")).toBe("true");
+
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(die?.getAttribute("data-rolling")).toBeNull();
+    expect(die?.querySelectorAll(".db-die-pip").length).toBe(4);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+test("Dice supports legacy display props, per-die toggling, and bound interaction clicks", async () => {
+  const { createTable } = await import("../index");
+  const { GameProvider, Dice } = createTable<unknown>();
+  const onToggle = vi.fn();
+  const source = createTestSource({
+    me: "alice",
+    players: [{ playerId: "alice", displayName: "Alice" }],
+    version: 1,
+    frame: {
+      players: ["alice"],
+      events: [],
+      view: {},
+      flow: {
+        currentPhase: "turn",
+        activePlayers: ["alice"],
+        simultaneousPhase: null,
+      },
+      availableInteractions: [
+        {
+          kind: "action",
+          phaseName: "turn",
+          interactionKey: "turn.rollDie",
+          interactionId: "turn.rollDie",
+          label: "Roll",
+          inputs: [],
+          commit: { mode: "manual" },
+          availability: { status: "available" },
+        },
+      ],
+      zones: {},
+    },
+  });
+
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <GameProvider source={source}>
+          <Dice
+            dice={[
+              { id: "a", value: 2, label: "Die A", locked: true },
+              { id: "b", value: 6, label: "Die B" },
+            ]}
+            onToggleDie={onToggle}
+          />
+          <Dice
+            dice={[{ id: "r", value: null, label: "Action Die", sides: 20 }]}
+            interaction="turn.rollDie"
+          />
+        </GameProvider>,
+      );
+    });
+
+    const toggleBtn = host.querySelector(
+      'button[aria-label="Die A: 2"]',
+    ) as HTMLButtonElement;
+    expect(toggleBtn.getAttribute("data-locked")).toBe("true");
+    await act(async () => toggleBtn.click());
+    expect(onToggle).toHaveBeenCalledWith("a");
+
+    const rollBtn = host.querySelector(
+      'button[aria-label="Action Die: ready (d20)"]',
+    ) as HTMLButtonElement;
+    expect(rollBtn.disabled).toBe(false);
+    await act(async () => rollBtn.click());
+    expect(source.submissions).toHaveLength(1);
+    expect(source.submissions[0]?.interactionId).toBe("turn.rollDie");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

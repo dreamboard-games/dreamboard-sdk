@@ -3,7 +3,7 @@ import { createTable, TileTableSurface } from "./index";
 import type { TableZoneDefinition, TableZoneProps } from "./types";
 type Hearts = typeof game;
 declare const seat: import("@dreamboard-games/sdk").IdOf<Hearts, "playerId">;
-const { GameTable, TableZone, Hand } = createTable<Hearts>();
+const { GameTable, TableZone, Hand, Die, Dice } = createTable<Hearts>();
 declare const zone: TableZoneDefinition<Hearts>;
 declare const hostId: TableZoneProps<Hearts>["hostId"];
 export const narrowGame = (
@@ -50,6 +50,13 @@ export const narrowGame = (
     <GameTable layout={{ cemetery: { display: "pile" } }} />
     {/* @ts-expect-error Hand host is a player. */}
     <Hand zoneId="hand" hostId="table" renderCard={() => null} />
+    <Die value={4} sides={20} label="D20" interaction="playing.playCard" />
+    {/* @ts-expect-error Unknown interaction key on bound Die. */}
+    <Die value={4} label="Bad" interaction="playing.unknownRoll" />
+    <Dice
+      dice={[{ id: "d1", value: 6, label: "D6" }]}
+      interaction="playing.playCard"
+    />
   </>
 );
 const wide = createTable<unknown>();
