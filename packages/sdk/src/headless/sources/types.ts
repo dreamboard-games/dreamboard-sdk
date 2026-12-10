@@ -68,6 +68,8 @@ export type SourceState =
 export interface GameSource {
   /** Notify the presentation host that the game UI cannot render. */
   reportRenderError?(error: Error): void;
+  /** Resolve a repository image path under `assets/` to its delivered runtime URL. */
+  resolveAsset?(path: string): string | undefined;
   playHaptic?(style: import("../../shared/haptics.js").HapticStyle): boolean;
   readonly presentation?: Pick<
     Store<import("./iframe.js").PluginPresentation>,

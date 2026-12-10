@@ -91,34 +91,51 @@ export async function assertCardImagesInSource(
 ) {
   const text = new Map(tree.files.map((file) => [file.path, file.content]));
   const validated = new Set<string>();
+  const declared: Array<{ owner: string; image: string }> = [];
   for (const card of manifest.cardSets.flatMap((set) => set.cards)) {
     for (const image of [card.frontImage, card.backImage]) {
-      if (image === undefined || validated.has(image)) continue;
-      const content = text.get(image);
-      const bytes =
-        content === undefined ? tree.assets.get(image) : Buffer.from(content);
-      if (!bytes)
-        throw new SourceValidationError(
-          "MISSING_CARD_IMAGE",
-          `Card ${card.id} uses ${image}, which is not in this commit.`,
-          { path: image },
-        );
-      try {
-        const decoder = sharp(bytes, { animated: true });
-        const { format } = await decoder.metadata();
-        if (!["png", "jpeg", "webp", "gif", "svg"].includes(format ?? ""))
-          throw new Error("Unsupported image format");
-        await decoder.stats();
-      } catch (cause) {
-        throw new SourceValidationError(
-          "INVALID_CARD_IMAGE",
-          `Card ${card.id} uses ${image}, which is not a valid supported image.`,
-          { path: image },
-          cause,
-        );
+      if (image !== undefined) {
+        declared.push({ owner: `Card ${card.id}`, image });
       }
-      validated.add(image);
     }
+  }
+  for (const pieceType of manifest.pieceTypes ?? []) {
+    if (pieceType.frontImage !== undefined) {
+      declared.push({
+        owner: `Piece type ${pieceType.id}`,
+        image: pieceType.frontImage,
+      });
+    }
+  }
+  for (const [key, image] of Object.entries(manifest.assets ?? {})) {
+    declared.push({ owner: `Asset ${key}`, image });
+  }
+  for (const { owner, image } of declared) {
+    if (validated.has(image)) continue;
+    const content = text.get(image);
+    const bytes =
+      content === undefined ? tree.assets.get(image) : Buffer.from(content);
+    if (!bytes)
+      throw new SourceValidationError(
+        "MISSING_CARD_IMAGE",
+        `${owner} uses ${image}, which is not in this commit.`,
+        { path: image },
+      );
+    try {
+      const decoder = sharp(bytes, { animated: true });
+      const { format } = await decoder.metadata();
+      if (!["png", "jpeg", "webp", "gif", "svg"].includes(format ?? ""))
+        throw new Error("Unsupported image format");
+      await decoder.stats();
+    } catch (cause) {
+      throw new SourceValidationError(
+        "INVALID_CARD_IMAGE",
+        `${owner} uses ${image}, which is not a valid supported image.`,
+        { path: image },
+        cause,
+      );
+    }
+    validated.add(image);
   }
 }
 

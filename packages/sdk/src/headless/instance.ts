@@ -58,6 +58,7 @@ type RuntimeLocalState = { drafts: DraftMap; activeInteraction: string | null };
 /** Concrete controller options; game-specific keys are bound by createGameInstance. */
 type RuntimeOptions = {
   readonly source: GameSource;
+  readonly assets?: Readonly<Record<string, string>>;
   readonly initialState?: Partial<RuntimeLocalState>;
   readonly state?: Partial<RuntimeLocalState>;
   readonly onDraftsChange?: (drafts: DraftMap) => void;
@@ -66,6 +67,7 @@ type RuntimeOptions = {
   readonly debug?: boolean;
 };
 const EMPTY: Values = Object.freeze({});
+const EMPTY_ASSETS: Readonly<Record<string, string>> = Object.freeze({});
 const EMPTY_DRAFTS: DraftMap = Object.freeze({});
 const equalValue = (a: unknown, b: unknown) =>
   Object.is(a, b) ||
@@ -789,6 +791,8 @@ interface RuntimeModel {
     getAll(): readonly ZoneObject[];
   };
   readonly cards: Pick<RuntimeCollection<CardObject>, "get" | "find">;
+  readonly assets: Readonly<Record<string, string>>;
+  resolveAsset(path: string): string;
   readonly events: { readonly recent: SourceSnapshot["frame"]["events"] };
 }
 interface RuntimeCore extends RuntimeModel {
@@ -925,6 +929,12 @@ class Controller {
       },
       get cards() {
         return current().cards;
+      },
+      get assets() {
+        return current().assets;
+      },
+      get resolveAsset() {
+        return current().resolveAsset;
       },
       get events() {
         return current().events;
@@ -1902,6 +1912,19 @@ class Controller {
     this.lastSnapshotDrafts = drafts;
     for (const value of [players, me, interactions, inputs, zones, cards])
       if (value) Object.freeze(value);
+    const resolveAsset = (path: string) =>
+      this.options.source.resolveAsset?.(path) ?? path;
+    const declaredAssets = this.options.assets;
+    const assets: Readonly<Record<string, string>> = declaredAssets
+      ? Object.freeze(
+          Object.fromEntries(
+            Object.entries(declaredAssets).map(([key, path]) => [
+              key,
+              resolveAsset(path),
+            ]),
+          ),
+        )
+      : EMPTY_ASSETS;
     const model: RuntimeModel = {
       snapshot,
       view: snapshot?.frame.view ?? null,
@@ -1931,6 +1954,8 @@ class Controller {
       inputs,
       zones,
       cards,
+      assets,
+      resolveAsset,
       events:
         sameSnapshot && previous
           ? previous.events

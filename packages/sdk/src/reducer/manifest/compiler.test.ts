@@ -749,4 +749,44 @@ describe("active player records", () => {
       }).success,
     ).toBe(false);
   });
+
+  test("validates manifest.assets and pieceTypes[].frontImage paths under assets/", () => {
+    expect(() =>
+      compileManifest({
+        ...manifest,
+        pieceTypes: [
+          {
+            id: "racer",
+            name: "Racer",
+            frontImage: "assets/critters/fox.png",
+          },
+        ],
+        assets: {
+          mysteryBox: "assets/critters/mystery_box.png",
+        },
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      compileManifest({
+        ...manifest,
+        assets: {
+          bad: "https://evil.example/fox.png",
+        },
+      }),
+    ).toThrow(/manifest\.assets\.bad/);
+
+    expect(() =>
+      compileManifest({
+        ...manifest,
+        pieceTypes: [
+          {
+            id: "racer",
+            name: "Racer",
+            frontImage: "../escape.png",
+          },
+        ],
+      }),
+    ).toThrow(/manifest\.pieceTypes\[0\]\.frontImage/);
+  });
 });

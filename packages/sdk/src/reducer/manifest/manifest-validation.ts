@@ -205,9 +205,9 @@ function validateCardHomes(manifest: GameTopologyManifest): string[] {
 const ASSET_IMAGE_PATH =
   /^assets\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 
-/** Card images are repository files that hosts publish and deliver offline. */
+/** Card, piece and custom manifest images are repository files that hosts publish and deliver offline. */
 function validateCardImages(manifest: GameTopologyManifest): string[] {
-  return manifest.cardSets.flatMap((cardSet, cardSetIndex) =>
+  const issues = manifest.cardSets.flatMap((cardSet, cardSetIndex) =>
     cardSet.cards.flatMap((card, cardIndex) =>
       (["frontImage", "backImage"] as const).flatMap((key) => {
         const image = card[key];
@@ -219,6 +219,25 @@ function validateCardImages(manifest: GameTopologyManifest): string[] {
       }),
     ),
   );
+  for (const [index, pieceType] of (manifest.pieceTypes ?? []).entries()) {
+    if (
+      pieceType.frontImage !== undefined &&
+      !ASSET_IMAGE_PATH.test(pieceType.frontImage)
+    ) {
+      issues.push(
+        `manifest.pieceTypes[${index}].frontImage: '${pieceType.frontImage}' must be an image path under assets/, such as assets/pieces/token.png.`,
+      );
+    }
+  }
+  for (const [key, image] of Object.entries(manifest.assets ?? {})) {
+    issues.push(...validateRecordKey(key, `manifest.assets.${key}`));
+    if (!ASSET_IMAGE_PATH.test(image)) {
+      issues.push(
+        `manifest.assets.${key}: '${image}' must be an image path under assets/, such as assets/icons/token.png.`,
+      );
+    }
+  }
+  return issues;
 }
 
 function homeTargetsBoard(

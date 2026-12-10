@@ -159,6 +159,7 @@ export const BoardSpecSchema = z.discriminatedUnion("layout", [
 export const PieceTypeSpecSchema = z.strictObject({
   id,
   name: z.string(),
+  frontImage: z.string().optional(),
   fieldsSchema: fields.optional(),
 });
 export const PieceSeedSpecSchema = z.strictObject({
@@ -285,4 +286,5 @@ export const GameTopologyManifestSchema = z.strictObject({
   tileTypes: z.array(TileTypeSpecSchema).optional(),
   tileSeeds: z.array(TileSeedSpecSchema).optional(),
   resources: z.array(ResourceDefinitionSchema).optional(),
+  assets: z.record(z.string(), z.string()).optional(),
 });

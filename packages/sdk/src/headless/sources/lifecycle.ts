@@ -45,7 +45,7 @@ export function createSourceLifecycle(options: {
     }),
   );
   let session: Omit<PluginSessionDescriptor, "assets"> | null = null;
-  let assetUrls: Readonly<Record<string, string>> | null = null;
+  let assetUrls: ReadonlyMap<string, string> | null = null;
   const playerSummaries = new Map<string, PluginPlayerSummary>();
   let basis: GameplayBasis | null = null;
   let pending: Pending | null = null;
@@ -68,7 +68,7 @@ export function createSourceLifecycle(options: {
     if (closed) return;
     closed = true;
     clearTimer();
-    for (const url of Object.values(assetUrls ?? {})) URL.revokeObjectURL(url);
+    for (const url of assetUrls?.values() ?? []) URL.revokeObjectURL(url);
     pending?.reject(failure ?? new Error("Gameplay source disposed."));
     pending = null;
     options.close();
@@ -145,20 +145,21 @@ export function createSourceLifecycle(options: {
     }
     return promise;
   };
+  const resolveAsset = (path: string) =>
+    closed ? undefined : assetUrls?.get(path);
   const source: CommandSource = {
     store: {
       get: () => store.get(),
       subscribe: (listener) => store.subscribe(listener),
     },
+    resolveAsset,
     submit: (interactionId, params) => start("submit", interactionId, params),
     cancel: (interactionId) => start("cancel", interactionId),
     dispose: () => close(null),
   };
   return {
     source,
-    resolveAsset(path: string) {
-      return closed ? undefined : assetUrls?.[path];
-    },
+    resolveAsset,
     retry() {
       if (closed || !pending) return;
       try {
@@ -181,7 +182,7 @@ export function createSourceLifecycle(options: {
       }
       session ??= immutableCopy(parsed);
       // Hosts repeat initialization until ready; the first delivery wins.
-      assetUrls ??= Object.fromEntries(
+      assetUrls ??= new Map(
         Object.entries(assets ?? {}).map(([path, blob]) => [
           path,
           URL.createObjectURL(blob),
@@ -242,7 +243,7 @@ export function createSourceLifecycle(options: {
         return;
       }
       const { basis: nextBasis, ...frame } = immutableCopy(
-        withCardImageUrls(parsed, assetUrls),
+        withDeliveredAssetUrls(parsed, assetUrls),
       );
       basis = nextBasis;
       publish({
@@ -303,14 +304,15 @@ function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-/** Replaces card image paths in card views and hidden card backs with delivered URLs. */
-function withCardImageUrls(
+/** Replaces delivered repository asset paths in card views, backs, tiles and view data with runtime URLs. */
+function withDeliveredAssetUrls(
   frame: PluginGameplayFrame,
-  urls: Readonly<Record<string, string>> | null,
+  urls: ReadonlyMap<string, string> | null,
 ): PluginGameplayFrame {
-  if (urls === null || Object.keys(urls).length === 0) return frame;
+  if (urls === null || urls.size === 0) return frame;
   return {
     ...frame,
+    view: hydrateAssetPaths(frame.view, urls),
     zones: Object.fromEntries(
       Object.entries(frame.zones).map(([zoneId, hosts]) => [
         zoneId,
@@ -319,6 +321,14 @@ function withCardImageUrls(
             hostId,
             {
               ...zone,
+              tiles: zone.tiles.map((tile) =>
+                tile.disclosure === "visible" && tile.frontImage !== undefined
+                  ? {
+                      ...tile,
+                      frontImage: urls.get(tile.frontImage) ?? tile.frontImage,
+                    }
+                  : tile,
+              ),
               cardViewsById: Object.fromEntries(
                 Object.entries(zone.cardViewsById).map(([cardId, card]) => [
                   cardId,
@@ -327,18 +337,18 @@ function withCardImageUrls(
                     frontImage:
                       card.frontImage === undefined
                         ? undefined
-                        : (urls[card.frontImage] ?? card.frontImage),
+                        : (urls.get(card.frontImage) ?? card.frontImage),
                     backImage:
                       card.backImage === undefined
                         ? undefined
-                        : (urls[card.backImage] ?? card.backImage),
+                        : (urls.get(card.backImage) ?? card.backImage),
                   },
                 ]),
               ),
               cardBacksById: Object.fromEntries(
                 Object.entries(zone.cardBacksById).map(([cardId, path]) => [
                   cardId,
-                  urls[path] ?? path,
+                  urls.get(path) ?? path,
                 ]),
               ),
             },
@@ -347,4 +357,34 @@ function withCardImageUrls(
       ]),
     ),
   };
+}
+
+function hydrateAssetPaths(
+  value: unknown,
+  urls: ReadonlyMap<string, string>,
+): unknown {
+  if (typeof value === "string") {
+    return urls.get(value) ?? value;
+  }
+  if (Array.isArray(value)) {
+    let changed = false;
+    const mapped = value.map((item) => {
+      const next = hydrateAssetPaths(item, urls);
+      if (next !== item) changed = true;
+      return next;
+    });
+    return changed ? mapped : value;
+  }
+  if (value !== null && typeof value === "object") {
+    let changed = false;
+    const entries = Object.entries(value as Record<string, unknown>);
+    const next: Record<string, unknown> = {};
+    for (const [key, item] of entries) {
+      const hydrated = hydrateAssetPaths(item, urls);
+      if (hydrated !== item) changed = true;
+      next[key] = hydrated;
+    }
+    return changed ? next : value;
+  }
+  return value;
 }
