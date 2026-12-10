@@ -108,6 +108,8 @@ button.db-free-play-counter-chip:focus-visible {
   outline-offset: 1px;
 }
 .db-free-play-counter-popover {
+  --db-free-play-stepper-foreground: var(--foreground);
+  --db-free-play-stepper-line: var(--border);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -119,7 +121,7 @@ button.db-free-play-counter-chip:focus-visible {
   gap: 0.25rem;
   font-size: 0.75rem;
   font-weight: 600;
-  color: color-mix(in srgb, var(--table-foreground) 78%, transparent);
+  color: color-mix(in srgb, var(--foreground) 78%, transparent);
   white-space: nowrap;
 }
 
@@ -129,22 +131,22 @@ button.db-free-play-counter-chip:focus-visible {
   align-items: center;
   justify-self: end;
   border-radius: var(--radius-control);
+  color: var(--db-free-play-stepper-foreground, var(--table-foreground));
   font-variant-numeric: tabular-nums;
 }
 .db-free-play-stepper:has(button) {
-  border: 1px solid color-mix(in srgb, var(--table-foreground) 10%, transparent);
-  background: color-mix(in srgb, var(--table-foreground) 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  background: color-mix(in srgb, currentColor 5%, transparent);
 }
 .db-free-play-stepper:has(button):hover,
 .db-free-play-stepper:has(button):focus-within {
-  border-color: var(--table-line);
+  border-color: var(--db-free-play-stepper-line, var(--table-line));
 }
 .db-free-play-stepper-value {
   min-width: 1.5rem;
   padding-inline: 0.25rem;
   font-size: 0.875rem;
   font-weight: 750;
-  color: var(--table-foreground);
   text-align: center;
 }
 .db-free-play-stepper button {
@@ -241,7 +243,11 @@ button.db-free-play-counter-chip:focus-visible {
 .db-free-play-selection-menu:is(:hover, [data-popup-open]),
 .db-free-play-stepper button:hover:not(:disabled) {
   opacity: 1;
-  background: color-mix(in srgb, var(--table-foreground) 16%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--db-free-play-stepper-foreground, var(--table-foreground)) 16%,
+    transparent
+  );
 }
 .db-free-play-selection button:disabled,
 .db-free-play-stepper button:disabled {
