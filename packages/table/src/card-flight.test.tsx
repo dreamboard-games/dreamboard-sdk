@@ -47,7 +47,7 @@ test.each([false, true])(
         zones: {},
       },
     });
-    let state: SourceState = {
+    let state: Extract<SourceState, { connection: "ready" }> = {
       connection: "ready",
       snapshot: snapshot("alice", 1),
       request: null,
