@@ -581,6 +581,12 @@ it("uses manual UI slots with a phase that omits move and renames damage", async
         ?.textContent?.trim(),
     ).toBe("★");
     expect(
+      host.querySelector('.db-free-play-counters[data-layout="viewer"]'),
+    ).not.toBeNull();
+    expect(
+      host.querySelector('.db-free-play-counters[data-layout="opponent"]'),
+    ).not.toBeNull();
+    expect(
       host.querySelector('button[aria-label="Increase Score"]'),
     ).not.toBeNull();
     expect(host.querySelector('[role="status"]')?.textContent).toBe("");
@@ -785,4 +791,55 @@ it("distinguishes a shared host from a player whose id is table", () => {
     "club",
   );
   expect(place.cardId.eligibleTargets!(state, "table", q)).toContain("club");
+});
+
+it("shows opponent counters as compact chips and edits them in a popover", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, useGame } = createTable<typeof game>();
+  function App() {
+    const table = useGame();
+    return (
+      <FreePlaySeat
+        player={table.players.getAll()[1]}
+        view={table.view}
+        layout={{ hand: { display: "hand" } }}
+        increaseCounter="increase"
+      />
+    );
+  }
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <App />
+        </GameProvider>,
+      ),
+    );
+    expect(
+      document.querySelector('button[aria-label="Increase Score"]'),
+    ).toBeNull();
+    const chip = host.querySelector<HTMLButtonElement>(
+      'button.db-free-play-counter-chip[aria-label="Edit player-2\'s Score"]',
+    );
+    expect(chip).not.toBeNull();
+    expect(chip?.textContent).toContain("Score");
+    expect(chip?.textContent).toContain("2");
+    await act(async () => chip!.click());
+    const plus = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Increase Score"]',
+    );
+    expect(plus).not.toBeNull();
+    await act(async () => plus!.click());
+    expect(source.inspect().frame.view).toHaveProperty(
+      ["balances", "player-2", "score"],
+      3,
+    );
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
+  }
 });

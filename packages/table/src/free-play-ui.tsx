@@ -5,6 +5,7 @@ import { useTableMessages } from "./table-locale";
 import type { TableLocale } from "./table-messages";
 import type { AnyCard } from "@dreamboard-games/sdk";
 import { Menu } from "@base-ui/react/menu";
+import { Popover } from "@base-ui/react/popover";
 import { ChevronDown, Minus, Plus, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ActionContents, ActionMenuItem } from "./components/action-menu-item";
@@ -228,42 +229,127 @@ export function FreePlaySeat({
       }
     }
   }, [snapshot, player.id, balances, game.feedback]);
-  const score = view?.counters
-    .filter((counter) => Object.hasOwn(balances, counter.id))
-    .map((counter) => {
-      const params = { counterId: counter.id, playerId: player.id };
-      const minus = decrease?.getSubmitProps(params);
-      return (
-        <span key={counter.id} className="db-free-play-counter">
-          <span>
-            {counter.icon && <span aria-hidden="true">{counter.icon} </span>}
-            {counter.name}{" "}
-          </span>
+  const visibleCounters =
+    view?.counters.filter((counter) => Object.hasOwn(balances, counter.id)) ??
+    [];
+  const score = visibleCounters.length ? (
+    <span
+      className="db-free-play-counters"
+      data-layout={you ? "viewer" : "opponent"}
+    >
+      {visibleCounters.map((counter) => {
+        const params = { counterId: counter.id, playerId: player.id };
+        const value = balances[counter.id];
+        const minus = decrease?.getSubmitProps(params);
+        const plus = increase?.getSubmitProps(params);
+        const editable = Boolean(minus || plus);
+        const stepper = (
           <span className="db-free-play-stepper">
             {minus && (
               <button
                 {...minus}
-                disabled={balances[counter.id] === 0 || minus.disabled}
+                disabled={value === 0 || minus.disabled}
                 aria-label={text.decrease(counter.name)}
               >
                 <Minus aria-hidden="true" />
               </button>
             )}
-            <span className="db-free-play-stepper-value">
-              {balances[counter.id]}
-            </span>
-            {increase && (
-              <button
-                {...increase.getSubmitProps(params)}
-                aria-label={text.increase(counter.name)}
-              >
+            <span className="db-free-play-stepper-value">{value}</span>
+            {plus && (
+              <button {...plus} aria-label={text.increase(counter.name)}>
                 <Plus aria-hidden="true" />
               </button>
             )}
           </span>
-        </span>
-      );
-    });
+        );
+        if (you) {
+          return (
+            <span key={counter.id} className="db-free-play-counter">
+              <span className="db-free-play-counter-label">
+                {counter.icon && (
+                  <span
+                    className="db-free-play-counter-icon"
+                    aria-hidden="true"
+                  >
+                    {counter.icon}
+                  </span>
+                )}
+                <span className="db-free-play-counter-name">
+                  {counter.name}
+                </span>{" "}
+              </span>
+              {stepper}
+            </span>
+          );
+        }
+        const chipContent = (
+          <>
+            {counter.icon && (
+              <span className="db-free-play-counter-icon" aria-hidden="true">
+                {counter.icon}
+              </span>
+            )}
+            <span className="db-free-play-counter-name">{counter.name}</span>{" "}
+            <span className="db-free-play-counter-value">{value}</span>
+          </>
+        );
+        if (!editable) {
+          return (
+            <span
+              key={counter.id}
+              className="db-free-play-counter db-free-play-counter-chip"
+            >
+              {chipContent}
+            </span>
+          );
+        }
+        return (
+          <Popover.Root key={counter.id}>
+            <Popover.Trigger
+              render={
+                <button
+                  type="button"
+                  className="db-free-play-counter db-free-play-counter-chip"
+                  data-editable="true"
+                  aria-label={text.editCounter(counter.name, player.name)}
+                />
+              }
+            >
+              {chipContent}
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner
+                side="bottom"
+                align="center"
+                sideOffset={6}
+                collisionPadding={hostCollisionPadding()}
+                className="z-50"
+              >
+                <Popover.Popup
+                  className="db-card-actions db-free-play-counter-popover"
+                  aria-label={text.editCounter(counter.name, player.name)}
+                >
+                  <Popover.Arrow className="db-card-action-arrow" />
+                  <span className="db-free-play-counter-popover-label">
+                    {counter.icon && (
+                      <span
+                        className="db-free-play-counter-icon"
+                        aria-hidden="true"
+                      >
+                        {counter.icon}
+                      </span>
+                    )}
+                    {counter.name}
+                  </span>
+                  {stepper}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      })}
+    </span>
+  ) : undefined;
   const seats = [1, 2, 3, 4, 5, 6] as const;
   return (
     <Seat
@@ -273,7 +359,7 @@ export function FreePlaySeat({
       you={you}
       active={game.turn.activePlayerIds.includes(player.id)}
       cards={you || !slots.length ? undefined : cards}
-      score={score?.length ? score : undefined}
+      score={score}
     />
   );
 }
