@@ -1,6 +1,6 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { defineTutorial } from "@dreamboard-games/sdk";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TutorialVignetteProps } from "./learning";
@@ -203,6 +203,65 @@ describe("TutorialOverlay", () => {
       expect(style).toContain('[data-spotlight="dock"]');
     } finally {
       await mounted.unmount();
+    }
+  });
+
+  it("replays the first explanation from its first prompt after an interactive step", async () => {
+    const { TutorialOverlay } = await import("./learning");
+    const SampleVignette = ({ cue }: TutorialVignetteProps) => (
+      <div data-testid="vignette-cue">{cue}</div>
+    );
+
+    function ReplayLesson() {
+      const [stepIndex, setStepIndex] = useState(0);
+      const complete = stepIndex === 2;
+      return (
+        <>
+          {stepIndex === 1 && (
+            <button type="button" onClick={() => setStepIndex(2)}>
+              Play Blade
+            </button>
+          )}
+          <TutorialOverlay
+            lesson={lesson}
+            progress={{
+              chapterIndex: complete ? 1 : 0,
+              stepIndex: complete ? 0 : stepIndex,
+              complete,
+              canGoBack: stepIndex > 0,
+            }}
+            vignettes={{ "trick-loop": SampleVignette }}
+            typewriter={false}
+            onNext={() => setStepIndex(1)}
+            onExit={vi.fn()}
+            onReplay={() => setStepIndex(0)}
+          />
+        </>
+      );
+    }
+
+    const { host, unmount } = await mount(<ReplayLesson />);
+    const click = async (label: string | RegExp) => {
+      await act(async () => {
+        findButton(host, label)?.click();
+      });
+    };
+    const cue = () =>
+      host.querySelector('[data-testid="vignette-cue"]')?.textContent;
+
+    try {
+      await click(/Tap to continue/i);
+      expect(cue()).toBe("trump");
+      await click(/Tap to continue/i);
+      expect(host.textContent).toContain("Play the highlighted Blade card.");
+      await click("Play Blade");
+      expect(host.textContent).toContain("Ready to play!");
+
+      await click("Replay tutorial");
+      expect(host.textContent).toContain("First prompt text.");
+      expect(cue()).toBe("lead");
+    } finally {
+      await unmount();
     }
   });
 

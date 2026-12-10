@@ -281,6 +281,9 @@ export function TutorialOverlay({
 
   const stepKey = `${progress.chapterIndex}:${progress.stepIndex}:${progress.complete ? "done" : "run"}`;
   const [promptState, setPromptState] = useState({ key: stepKey, index: 0 });
+  if (promptState.key !== stepKey) {
+    setPromptState({ key: stepKey, index: 0 });
+  }
   const promptIndex =
     promptState.key === stepKey && step?.kind === "explain"
       ? Math.min(promptState.index, step.prompts.length - 1)
