@@ -77,9 +77,10 @@ export interface GameSource {
   playHaptic?(style: import("../../shared/haptics.js").HapticStyle): boolean;
   /**
    * `usePresentation` reports whether the UI is still animating the frame at
-   * `version`. Hosts hold bot turns until that frame is idle.
+   * `version`. Hosts hold bot turns until that frame is idle. Pass `null` when
+   * the presenter stops observing frames.
    */
-  reportPresentation?(status: PresentationStatus): void;
+  reportPresentation?(status: PresentationStatus | null): void;
   readonly presentation?: Pick<
     Store<import("./iframe.js").PluginPresentation>,
     "get" | "subscribe"

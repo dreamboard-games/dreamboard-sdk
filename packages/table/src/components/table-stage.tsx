@@ -104,6 +104,7 @@ export function TableStage({
   if (pending && !ownsRoute) setPending(null);
   const route =
     ownsRoute && (!pending.awaitAdvance || advanced) ? candidate : undefined;
+  const presentationLocked = Boolean(presentationKey && overlay);
 
   function commit(card: StagedCard, action: CardAction) {
     const input = getCardActionInput(action, card.id);
@@ -145,7 +146,7 @@ export function TableStage({
     >
       <main className="db-table-stage" data-layout={layout}>
         <CardFlightLayer
-          inert={Boolean(presentationKey && overlay)}
+          inert={presentationLocked}
           departurePlayer={departurePlayer}
           presentationKey={presentationKey}
         >
@@ -174,13 +175,21 @@ export function TableStage({
           )}
         </CardFlightLayer>
         {layout === "full-bleed" && (top || sideRail) && (
-          <div className="db-stage-hud" data-edge="top">
+          <div
+            className="db-stage-hud"
+            data-edge="top"
+            inert={presentationLocked}
+          >
             {top}
             {sideRail && details}
           </div>
         )}
         {layout === "full-bleed" && (hand || footer) && (
-          <div className="db-stage-hud" data-edge="bottom">
+          <div
+            className="db-stage-hud"
+            data-edge="bottom"
+            inert={presentationLocked}
+          >
             {hand && <div className="db-stage-hand">{hand}</div>}
             {footer}
           </div>

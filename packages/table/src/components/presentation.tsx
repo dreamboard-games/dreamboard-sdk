@@ -131,8 +131,11 @@ export function usePresentation<View, Phase extends string = string>(
     ? transition.beats.find((item) => item.banner)?.banner
     : undefined;
   const busy = current !== null;
+  useEffect(() => () => source.reportPresentation?.(null), [source]);
   useEffect(() => {
-    if (version !== undefined) source.reportPresentation?.({ version, busy });
+    source.reportPresentation?.(
+      version === undefined ? null : { version, busy },
+    );
   }, [source, version, busy]);
   // A moment carried over from an earlier frame keeps its banner, not its board.
   const holding = current !== null && transition.beats.includes(current);

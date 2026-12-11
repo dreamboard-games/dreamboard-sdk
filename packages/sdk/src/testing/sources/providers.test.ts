@@ -2,6 +2,7 @@ import { tileSpaceId } from "../../shared/domain/tile-space.js";
 import { projectedSpaceRef } from "../../shared/__fixtures__/reference-basis.js";
 import { describe, expect, it, vi } from "vitest";
 import hearts from "../../../../../examples/reference-games/hearts/app/game.ts";
+import heartsBundle from "../../../../../examples/reference-games/hearts/app/index.ts";
 import hex from "../../../../../examples/reference-games/hex-network-trading/app/game.ts";
 import completeHearts from "../../../../../examples/reference-games/hearts/test/scenarios/complete-game.scenario.ts";
 import bandits from "../../../../../examples/reference-games/hex-network-trading/test/scenarios/bandits.scenario.ts";
@@ -67,6 +68,35 @@ describe("controlled test source", () => {
   });
 });
 describe("production-backed local sources", () => {
+  it("releases waiting and future bot turns when presentation detaches", async () => {
+    const source = await localSource(hearts, {
+      bundle: heartsBundle,
+      players: 4,
+      seed: 7,
+    });
+    try {
+      const version = source.inspect().version;
+      source.reportPresentation?.({ version, busy: true });
+      const waiting = source.playBotTurn("penalty-dodger");
+      await Promise.resolve();
+      expect(source.store.get().request).toBeNull();
+
+      source.reportPresentation?.(null);
+      await expect(waiting).resolves.toMatchObject({
+        result: { accepted: true },
+      });
+      expect(source.inspect().version).toBeGreaterThan(version);
+      source.switchSeat("player-2");
+      await expect(source.playBotTurn("penalty-dodger")).resolves.toMatchObject(
+        {
+          result: { accepted: true },
+        },
+      );
+    } finally {
+      source.dispose();
+    }
+  });
+
   it("rejects a valid checkpoint from a different session roster without changing the source", async () => {
     const source = await localSource(hex, { players: 3, seed: 2 });
     const other = await localSource(hex, { players: 3, seed: 2 });
