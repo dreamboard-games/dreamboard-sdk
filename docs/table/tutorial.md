@@ -95,6 +95,22 @@ Pass `ui/tutorial.json` through `defineTutorial` from `@dreamboard-games/sdk`. W
 
 `TutorialOverlay` includes controllable typewriter playback (tap to finish the current line, tap again to advance; `typewriter={false}` or `{ charsPerSecond }` to customize; instant under `prefers-reduced-motion`), a fixed 2-line coach body that avoids vertical layout jumps, a dimmed cinematic chapter intro banner when entering vignette chapters (`chapterBanner` with configurable `minDurationMs` dismiss guard and `maxDurationMs` auto-close, skipping chapter 0's hook by default), click and `Alt`+hover card enlargement on every `TutorialVignetteCard` with image art (`inspectable` defaults to `true`), optional live-table tap-anywhere progression (`liveExplainTapToContinue`), optional Skip visibility (`showSkip`), a Back button (`onPrev`) that steps back through prompts and restores host checkpoints across steps/chapters, keyboard navigation (`Space`/`Enter`/`ArrowRight` and `ArrowLeft`), and responsive mobile + desktop layouts.
 
+### Token-styled vignette primitives
+
+Compose looping explanation vignettes from `@dreamboard-games/table`'s built-in primitives instead of writing custom CSS keyframes per game:
+
+- `TutorialVignetteStage`: centered responsive frame with optional `label` and `badge`.
+- `TutorialVignetteCard`: card art tile with `state` (`"default" | "glow" | "dim" | "winner" | "sideways"`), looping `motion` presets (`"play-in" | "play-win" | "play-lose" | "beaten" | "draft" | "flip" | "pulse"`), `size="large"` for focus callouts, floating `callout` pill, and automatic click/`Alt`+hover inspection.
+- `TutorialVignetteMat` & `TutorialVignetteSlot`: dashed mini play area with target slots and `hint` labels.
+- `TutorialVignetteFan`: natural left-to-right overlapping hand fan keeping every top-left card index readable (`role: "default" | "legal" | "locked" | "play"`).
+- `TutorialVignetteFlow`: animated vertical phase/round loop (`steps` + optional `loopLabel`, collapsing cleanly on landscape phone).
+- `TutorialVignetteRow`: horizontal card or comparison shelf with optional `stagger` highlight wave.
+- `TutorialVignetteMeter`: sequential animated pip/threshold meter (`count`, optional `overCount`, `tone`, `label`).
+- `TutorialVignetteOrder`: turn-order / priority pill strip with an `activeIndex` highlight.
+- `TutorialScorePop` & `TutorialInlineIcon`: callout pills (`animate="beat"` syncs with looping card plays) and baseline-aligned inline resource icons.
+
+All primitives inherit the game's theme tokens (`--background`, `--card`, `--card-foreground`, `--primary`, `--primary-foreground`, `--secondary`, `--border`, `--ring`) and honor optional overrides `--db-tutorial-accent`, `--db-tutorial-win`, `--db-tutorial-win-bg`, `--db-tutorial-warn`, `--db-tutorial-warn-bg`, `--db-tutorial-font-display`, `--db-vignette-card-w`, and `--db-vignette-loop-duration`. Every animation degrades cleanly under `prefers-reduced-motion: reduce`.
+
 ```tsx
 import { useState } from "react";
 import {

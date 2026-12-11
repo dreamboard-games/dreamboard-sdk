@@ -650,4 +650,163 @@ describe("TutorialOverlay", () => {
       await withDots.unmount();
     }
   });
+
+  it("renders token-styled vignette primitives (flow, mat/slot, fan, row, meter, order, inline icon, and card motion)", async () => {
+    const {
+      TutorialInlineIcon,
+      TutorialOverlay,
+      TutorialScorePop,
+      TutorialVignetteCard,
+      TutorialVignetteFan,
+      TutorialVignetteFlow,
+      TutorialVignetteMat,
+      TutorialVignetteMeter,
+      TutorialVignetteOrder,
+      TutorialVignetteRow,
+      TutorialVignetteSlot,
+      TutorialVignetteStage,
+    } = await import("./learning");
+
+    const RichVignette = () => (
+      <TutorialVignetteStage label="Round overview" badge="6 rounds">
+        <TutorialVignetteFlow
+          steps={[
+            { label: "Bid", detail: "Predict tricks" },
+            { label: "Play", detail: "8 tricks" },
+          ]}
+          loopLabel="↺ 6 rounds"
+        />
+        <TutorialVignetteMat>
+          <TutorialVignetteSlot>
+            <TutorialVignetteCard
+              src="/cards/14h.png"
+              alt="14 of Hearts"
+              motion="beaten"
+            />
+          </TutorialVignetteSlot>
+          <TutorialVignetteSlot target hint="Follow ♥">
+            <TutorialVignetteCard
+              src="/cards/10h.png"
+              alt="10 of Hearts"
+              motion="play-in"
+              callout="+3"
+            />
+          </TutorialVignetteSlot>
+        </TutorialVignetteMat>
+        <TutorialVignetteFan
+          cards={[
+            { src: "/cards/5c.png", alt: "5 of Clubs", role: "locked" },
+            { src: "/cards/10h.png", alt: "10 of Hearts", role: "play" },
+            { src: "/cards/12h.png", alt: "12 of Hearts", role: "legal" },
+          ]}
+        />
+        <TutorialVignetteRow stagger gap="lg">
+          <TutorialVignetteCard
+            src="/cards/blade.png"
+            alt="Blade"
+            motion="draft"
+            size="large"
+          />
+        </TutorialVignetteRow>
+        <TutorialVignetteMeter count={2} overCount={1} label="3 / 2 tricks" />
+        <TutorialVignetteOrder items={["1st · 0 VP", "2nd · 8 VP"]} />
+        <TutorialScorePop tone="win" animate="beat">
+          <TutorialInlineIcon src="/icons/vp.svg" /> +10 VP
+        </TutorialScorePop>
+      </TutorialVignetteStage>
+    );
+
+    const mounted = await mount(
+      <TutorialOverlay
+        lesson={lesson}
+        progress={{
+          chapterIndex: 0,
+          stepIndex: 0,
+          complete: false,
+          canGoBack: false,
+        }}
+        vignettes={{ "trick-loop": RichVignette }}
+        typewriter={false}
+        onNext={vi.fn()}
+        onExit={vi.fn()}
+        onReplay={vi.fn()}
+      />,
+    );
+
+    try {
+      // Flow diagram renders numbered items, connector, and loop pill.
+      expect(
+        mounted.host.querySelectorAll(".db-vignette-flow-item").length,
+      ).toBe(2);
+      expect(
+        mounted.host.querySelector(".db-vignette-flow-loop-tag")?.textContent,
+      ).toBe("↺ 6 rounds");
+
+      // Mat & target slot + card motion & callout attributes.
+      expect(
+        mounted.host.querySelector('.db-vignette-slot[data-target="true"]')
+          ?.textContent,
+      ).toContain("Follow ♥");
+      expect(
+        mounted.host.querySelector('.db-vignette-card[data-motion="play-in"]'),
+      ).not.toBeNull();
+      expect(
+        mounted.host.querySelector(".db-vignette-card-callout")?.textContent,
+      ).toBe("+3");
+      expect(
+        mounted.host.querySelector('.db-vignette-card[data-size="large"]'),
+      ).not.toBeNull();
+
+      // Fan preserves left-to-right stacking order and supports click-to-inspect.
+      const fanCards = [
+        ...mounted.host.querySelectorAll<HTMLElement>(".db-vignette-fan-card"),
+      ];
+      expect(fanCards.length).toBe(3);
+      expect(fanCards.map((el) => el.style.zIndex)).toEqual(["1", "2", "3"]);
+      expect(fanCards.map((el) => el.getAttribute("data-role"))).toEqual([
+        "locked",
+        "play",
+        "legal",
+      ]);
+
+      await act(async () => {
+        fanCards[1]
+          ?.querySelector<HTMLElement>(".db-vignette-card-frame")
+          ?.click();
+      });
+      expect(
+        mounted.host
+          .querySelector(".db-vignette-lightbox")
+          ?.getAttribute("data-pinned"),
+      ).toBe("true");
+
+      // Stagger row, pip meter (2 target + 1 overflow), order pills, inline icon, and beat score pop.
+      expect(
+        mounted.host.querySelector('.db-vignette-row[data-stagger="true"]'),
+      ).not.toBeNull();
+      expect(mounted.host.querySelectorAll(".db-vignette-pip").length).toBe(3);
+      expect(
+        mounted.host.querySelectorAll('.db-vignette-pip[data-overflow="true"]')
+          .length,
+      ).toBe(1);
+      expect(
+        mounted.host.querySelectorAll(".db-vignette-order-pill").length,
+      ).toBe(2);
+      expect(
+        mounted.host.querySelector(
+          '.db-vignette-order-pill[data-active="true"]',
+        )?.textContent,
+      ).toBe("1st · 0 VP");
+      expect(
+        mounted.host.querySelector(".db-tutorial-inline-icon"),
+      ).not.toBeNull();
+      expect(
+        mounted.host
+          .querySelector(".db-vignette-score-pop")
+          ?.getAttribute("data-animate"),
+      ).toBe("beat");
+    } finally {
+      await mounted.unmount();
+    }
+  });
 });
