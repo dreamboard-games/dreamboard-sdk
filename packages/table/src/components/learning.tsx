@@ -1042,13 +1042,26 @@ export function TutorialVignetteStage({
   );
 }
 
+export type TutorialVignetteCardMotion =
+  | "none"
+  | "play-in"
+  | "play-win"
+  | "play-lose"
+  | "beaten"
+  | "draft"
+  | "flip"
+  | "pulse";
+
 /** Card tile primitive for animated tutorial vignettes using real game card art. */
 export function TutorialVignetteCard({
   src,
   alt,
   caption,
   badge,
+  callout,
   state = "default",
+  motion = "none",
+  size = "default",
   inspectable,
   className,
   style,
@@ -1057,7 +1070,13 @@ export function TutorialVignetteCard({
   alt: string;
   caption?: ReactNode;
   badge?: ReactNode;
+  /** Floating callout pill anchored above the card (e.g. a boost or discounted price). */
+  callout?: ReactNode;
   state?: "default" | "glow" | "dim" | "winner" | "sideways";
+  /** Declarative looping motion preset synced with vignette beats. */
+  motion?: TutorialVignetteCardMotion;
+  /** Visual card scale (`"large"` for centered signature-card focus callouts). */
+  size?: "default" | "large";
   /** Allow click-to-enlarge and Alt+hover inspection inside TutorialOverlay (defaults to true when `src` is provided). */
   inspectable?: boolean;
   className?: string;
@@ -1072,8 +1091,11 @@ export function TutorialVignetteCard({
         className ? `db-vignette-card ${className}` : "db-vignette-card"
       }
       data-state={state}
+      data-motion={motion !== "none" ? motion : undefined}
+      data-size={size !== "default" ? size : undefined}
       style={style}
     >
+      {callout && <span className="db-vignette-card-callout">{callout}</span>}
       <div
         className="db-vignette-card-frame"
         data-inspectable={canInspect || undefined}
@@ -1129,10 +1151,13 @@ export function TutorialVignetteCard({
 /** Animated pill callout for score pops, gold rewards, and rule comparisons in vignettes. */
 export function TutorialScorePop({
   tone = "accent",
+  animate = "enter",
   children,
   className,
 }: {
   tone?: "accent" | "win" | "warn" | "neutral";
+  /** `"enter"` zooms in once; `"beat"` pulses in sync with looping vignette plays. */
+  animate?: "enter" | "beat";
   children: ReactNode;
   className?: string;
 }) {
@@ -1144,8 +1169,304 @@ export function TutorialScorePop({
           : "db-vignette-score-pop"
       }
       data-tone={tone}
+      data-animate={animate !== "enter" ? animate : undefined}
     >
       {children}
+    </div>
+  );
+}
+
+/** Baseline-aligned inline icon for use inside vignette prompts, pills, badges, and score pops. */
+export function TutorialInlineIcon({
+  src,
+  alt = "",
+  className,
+}: {
+  src: string;
+  alt?: string;
+  className?: string;
+}) {
+  return (
+    <img
+      className={
+        className
+          ? `db-tutorial-inline-icon ${className}`
+          : "db-tutorial-inline-icon"
+      }
+      src={src}
+      alt={alt}
+      aria-hidden={alt === "" || undefined}
+      draggable={false}
+    />
+  );
+}
+
+export interface TutorialFlowStep {
+  label: ReactNode;
+  detail?: ReactNode;
+  number?: ReactNode;
+}
+
+/** Vertical animated round/turn phase flow diagram with an optional side loop-back rail. */
+export function TutorialVignetteFlow({
+  steps,
+  loopLabel,
+  ariaLabel = "Round flow",
+  className,
+}: {
+  steps: readonly TutorialFlowStep[];
+  loopLabel?: ReactNode;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={
+        className ? `db-vignette-flow ${className}` : "db-vignette-flow"
+      }
+    >
+      <div
+        className="db-vignette-flow-steps"
+        role="list"
+        aria-label={ariaLabel}
+      >
+        {steps.map((item, idx) => (
+          <div
+            key={idx}
+            className="db-vignette-flow-item"
+            role="listitem"
+            style={{ "--db-step-i": idx } as CSSProperties}
+          >
+            <div className="db-vignette-flow-node">
+              <span className="db-vignette-flow-num">
+                {item.number ?? idx + 1}
+              </span>
+              <div className="db-vignette-flow-text">
+                <strong>{item.label}</strong>
+                {item.detail && <small>{item.detail}</small>}
+              </div>
+            </div>
+            {idx < steps.length - 1 && (
+              <span className="db-vignette-flow-arrow" aria-hidden="true">
+                ↓
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      {loopLabel && (
+        <div className="db-vignette-flow-loop">
+          <span className="db-vignette-flow-loop-line" aria-hidden="true" />
+          <span className="db-vignette-flow-loop-tag">{loopLabel}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Mini play mat container for trick, clash, or card-play vignette beats. */
+export function TutorialVignetteMat({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={className ? `db-vignette-mat ${className}` : "db-vignette-mat"}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Card slot inside a TutorialVignetteMat, with optional dashed target outline and hint label. */
+export function TutorialVignetteSlot({
+  hint,
+  target = false,
+  children,
+  className,
+}: {
+  hint?: ReactNode;
+  target?: boolean;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={
+        className ? `db-vignette-slot ${className}` : "db-vignette-slot"
+      }
+      data-target={target || undefined}
+    >
+      {hint && <span className="db-vignette-slot-hint">{hint}</span>}
+      {children}
+    </div>
+  );
+}
+
+export interface TutorialFanCard {
+  id?: string;
+  src?: string;
+  alt: string;
+  badge?: ReactNode;
+  caption?: ReactNode;
+  /** Highlight or play role within the fanned hand. */
+  role?: "default" | "legal" | "locked" | "play";
+  inspectable?: boolean;
+}
+
+/** Natural left-to-right overlapping hand fan keeping every top-left card index readable. */
+export function TutorialVignetteFan({
+  cards,
+  ariaLabel = "Sample hand",
+  className,
+}: {
+  cards: readonly TutorialFanCard[];
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const mid = (cards.length - 1) / 2;
+  return (
+    <div
+      className={className ? `db-vignette-fan ${className}` : "db-vignette-fan"}
+      aria-label={ariaLabel}
+    >
+      {cards.map((card, idx) => (
+        <div
+          key={card.id ?? `${card.alt}-${idx}`}
+          className="db-vignette-fan-card"
+          data-role={card.role ?? "default"}
+          style={
+            {
+              "--db-fan-pos": idx - mid,
+              zIndex: idx + 1,
+            } as CSSProperties
+          }
+        >
+          <TutorialVignetteCard
+            src={card.src}
+            alt={card.alt}
+            badge={card.badge}
+            caption={card.caption}
+            inspectable={card.inspectable}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Horizontal shelf or comparison row with optional zero-jump sequential highlight wave. */
+export function TutorialVignetteRow({
+  stagger = false,
+  gap = "md",
+  children,
+  className,
+}: {
+  /** Sequentially highlight direct children in a clean loop with no initial jump. */
+  stagger?: boolean;
+  gap?: "sm" | "md" | "lg";
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={className ? `db-vignette-row ${className}` : "db-vignette-row"}
+      data-stagger={stagger || undefined}
+      data-gap={gap}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Animated sequential pip/threshold meter for bids, HP, action points, or bust states. */
+export function TutorialVignetteMeter({
+  count,
+  overCount = 0,
+  tone = "win",
+  label,
+  ariaLabel,
+  className,
+}: {
+  /** Number of target pips that fill sequentially. */
+  count: number;
+  /** Optional overflow pips rendered in warn tone (e.g., overtrick or bust). */
+  overCount?: number;
+  tone?: "accent" | "win" | "warn";
+  label?: ReactNode;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const targetPips = Math.max(0, Math.trunc(count));
+  const overflowPips = Math.max(0, Math.trunc(overCount));
+  return (
+    <div
+      className={
+        className ? `db-vignette-meter ${className}` : "db-vignette-meter"
+      }
+      data-tone={overflowPips > 0 ? "warn" : tone}
+      role={ariaLabel ? "img" : undefined}
+      aria-label={ariaLabel}
+      style={{ "--db-pip-count": targetPips + overflowPips } as CSSProperties}
+    >
+      {Array.from({ length: targetPips }, (_, idx) => (
+        <span
+          key={`pip-${idx}`}
+          className="db-vignette-pip"
+          data-tone={tone}
+          style={{ "--db-pip-i": idx } as CSSProperties}
+          aria-hidden="true"
+        />
+      ))}
+      {Array.from({ length: overflowPips }, (_, idx) => (
+        <span
+          key={`over-${idx}`}
+          className="db-vignette-pip"
+          data-tone="warn"
+          data-overflow="true"
+          style={{ "--db-pip-i": targetPips + idx } as CSSProperties}
+          aria-hidden="true"
+        />
+      ))}
+      {label && <span className="db-vignette-meter-label">{label}</span>}
+    </div>
+  );
+}
+
+/** Compact priority or turn-order strip with arrow separators and an active pill highlight. */
+export function TutorialVignetteOrder({
+  items,
+  activeIndex = 0,
+  className,
+}: {
+  items: readonly ReactNode[];
+  activeIndex?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      className={
+        className ? `db-vignette-order ${className}` : "db-vignette-order"
+      }
+    >
+      {items.map((item, idx) => (
+        <span key={idx} className="db-vignette-order-entry">
+          <span
+            className="db-vignette-order-pill"
+            data-active={idx === activeIndex || undefined}
+          >
+            {item}
+          </span>
+          {idx < items.length - 1 && (
+            <span className="db-vignette-order-arrow" aria-hidden="true">
+              →
+            </span>
+          )}
+        </span>
+      ))}
     </div>
   );
 }
