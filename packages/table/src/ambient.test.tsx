@@ -168,6 +168,65 @@ describe("useAmbientMusic", () => {
     expect(source.calls.at(-1)).toBeNull();
   });
 
+  it("preserves nested child override (including silence) when mounted alongside its parent", () => {
+    const source = createTrackingSource();
+    const { GameProvider } = createTable();
+
+    function ChildPhase({ track }: { readonly track: AmbientInput }) {
+      useAmbientMusic(track);
+      return <div>phase</div>;
+    }
+
+    function ParentTable({
+      childTrack,
+      showChild,
+    }: {
+      readonly childTrack: AmbientInput;
+      readonly showChild: boolean;
+    }) {
+      useAmbientMusic("velvet-parlor");
+      return showChild ? <ChildPhase track={childTrack} /> : null;
+    }
+
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <GameProvider source={source}>
+          <ParentTable childTrack="tense-clockwork" showChild={true} />
+        </GameProvider>,
+      );
+    });
+    expect(source.calls).toEqual([{ source: { track: "tense-clockwork" } }]);
+
+    // Child requesting silence on initial mount also beats its parent.
+    act(() => root.unmount());
+    const silentSource = createTrackingSource();
+    const silentRoot = createRoot(container);
+    act(() => {
+      silentRoot.render(
+        <GameProvider source={silentSource}>
+          <ParentTable childTrack={null} showChild={true} />
+        </GameProvider>,
+      );
+    });
+    expect(silentSource.calls).toEqual([null]);
+
+    // Unmounting the silent child restores the parent's track.
+    act(() => {
+      silentRoot.render(
+        <GameProvider source={silentSource}>
+          <ParentTable childTrack={null} showChild={false} />
+        </GameProvider>,
+      );
+    });
+    expect(silentSource.calls).toEqual([
+      null,
+      { source: { track: "velvet-parlor" } },
+    ]);
+
+    act(() => silentRoot.unmount());
+  });
+
   it("reverse-resolves custom manifest asset blob URLs back to assets/ paths", () => {
     const source = createTrackingSource({
       "assets/audio/theme.ogg": "blob:null/theme-ogg-1",

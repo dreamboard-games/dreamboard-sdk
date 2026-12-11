@@ -12,17 +12,20 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { useGame } from "./runtime";
 
 interface AmbientEntry {
   readonly id: symbol;
+  readonly order: number;
   command: AmbientCommand | null;
 }
 
 interface AmbientCoordinator {
-  upsert(id: symbol, command: AmbientCommand | null): void;
+  allocateOrder(): number;
+  upsert(id: symbol, order: number, command: AmbientCommand | null): void;
   remove(id: symbol): void;
 }
 
@@ -82,12 +85,15 @@ export function AmbientProvider({
 
   const flush = () => {
     const entries = entriesRef.current;
-    const next: AmbientCommand | null | undefined =
-      entries.length > 0
-        ? (entries.at(-1)?.command ?? null)
-        : hadAmbientRef.current
-          ? null
-          : undefined;
+    let highest: AmbientEntry | undefined;
+    for (const entry of entries) {
+      if (!highest || entry.order > highest.order) highest = entry;
+    }
+    const next: AmbientCommand | null | undefined = highest
+      ? highest.command
+      : hadAmbientRef.current
+        ? null
+        : undefined;
     if (next === undefined) return;
     if (
       activeRef.current !== undefined &&
@@ -106,14 +112,18 @@ export function AmbientProvider({
     }
   }, [source]);
 
-  const coordinator = useMemo<AmbientCoordinator>(
-    () => ({
-      upsert(id, command) {
+  const coordinator = useMemo<AmbientCoordinator>(() => {
+    let nextOrder = 0;
+    return {
+      allocateOrder() {
+        return ++nextOrder;
+      },
+      upsert(id, order, command) {
         hadAmbientRef.current = true;
         const entries = entriesRef.current;
         const existing = entries.find((entry) => entry.id === id);
         if (existing) existing.command = command;
-        else entries.push({ id, command });
+        else entries.push({ id, order, command });
         flush();
       },
       remove(id) {
@@ -123,9 +133,8 @@ export function AmbientProvider({
         entries.splice(index, 1);
         flush();
       },
-    }),
-    [],
-  );
+    };
+  }, []);
 
   return <AmbientContext value={coordinator}>{children}</AmbientContext>;
 }
@@ -138,9 +147,10 @@ export function useAmbientMusic(input: AmbientInput | undefined): void {
   const game = useGame();
   const source = game.getOptions().source;
   const coordinator = useContext(AmbientContext);
-  const idRef = useRef<symbol | null>(null);
-  if (idRef.current === null) idRef.current = Symbol("ambient");
-  const id = idRef.current;
+  const [{ id, order }] = useState(() => ({
+    id: Symbol("ambient"),
+    order: coordinator?.allocateOrder() ?? 0,
+  }));
 
   const command =
     input === undefined ? undefined : resolveAmbientCommand(input, source);
@@ -166,9 +176,9 @@ export function useAmbientMusic(input: AmbientInput | undefined): void {
       return;
     }
     hasRegisteredRef.current = true;
-    if (coordinator) coordinator.upsert(id, next);
+    if (coordinator) coordinator.upsert(id, order, next);
     else source.setAmbient?.(next);
-  }, [coordinator, id, source, key]);
+  }, [coordinator, id, order, source, key]);
 
   useEffect(() => {
     return () => {
