@@ -1,6 +1,7 @@
 import { useTableMessages } from "../table-locale";
 import { useEffect } from "react";
 import type { ShortcutBinding } from "@dreamboard-games/sdk";
+import { useAmbientMusic } from "../ambient";
 import { useGame, useGameShortcuts } from "../runtime";
 import type { GameTableProps, TableZoneDefinition, ZoneLayout } from "../types";
 import { TableSurface } from "./table-surface";
@@ -19,6 +20,7 @@ function defaultLayout(
 }
 export function GameTable({
   className = "",
+  ambient,
   bindings = EMPTY_BINDINGS,
   layout,
   renderZone,
@@ -34,6 +36,7 @@ export function GameTable({
   const text = useTableMessages();
   const game = useGame();
   const { dealing, shuffle } = useDealIntro(dealIntro);
+  useAmbientMusic(ambient);
   useGameShortcuts({ bindings });
   useEffect(() => {
     function clear(event: KeyboardEvent) {

@@ -26,6 +26,7 @@ export {
   type ShortcutsController,
 } from "./headless/features/shortcuts.js";
 export * from "./headless/features/feedback.js";
+export * from "./shared/ambient.js";
 export * from "./shared/haptics.js";
 export * from "./headless/features/hand.js";
 export * from "./headless/features/board.js";

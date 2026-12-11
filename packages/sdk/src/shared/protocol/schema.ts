@@ -1,3 +1,4 @@
+import { AmbientCommandSchema } from "../ambient.js";
 import { TutorialProgressSchema } from "../tutorial.js";
 import { PlayerIdSchema } from "../domain/player-identity.js";
 import { ViewCardSchema } from "../domain/cards.js";
@@ -258,6 +259,10 @@ export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("runtime.haptic"),
     style: z.enum(["tick", "light", "medium", "heavy", "error", "success"]),
+  }),
+  z.strictObject({
+    type: z.literal("runtime.ambient"),
+    ambient: AmbientCommandSchema.nullable(),
   }),
   z.strictObject({
     type: z.literal("runtime.presentation"),

@@ -72,9 +72,15 @@ export interface PresentationStatus {
 export interface GameSource {
   /** Notify the presentation host that the game UI cannot render. */
   reportRenderError?(error: Error): void;
-  /** Resolve a repository image path under `assets/` to its delivered runtime URL. */
+  /** Resolve a repository asset path under `assets/` to its delivered runtime URL. */
   resolveAsset?(path: string): string | undefined;
+  /** Resolve a delivered runtime asset URL back to its repository path under `assets/`. */
+  resolveAssetPath?(url: string): string | undefined;
   playHaptic?(style: import("../../shared/haptics.js").HapticStyle): boolean;
+  /** Request host-owned ambient music playback, or `null` to fade out. */
+  setAmbient?(
+    ambient: import("../../shared/ambient.js").AmbientCommand | null,
+  ): void;
   /**
    * `usePresentation` reports whether the UI is still animating the frame at
    * `version`. Hosts hold bot turns until that frame is idle. Pass `null` when

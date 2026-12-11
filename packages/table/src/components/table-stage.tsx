@@ -8,6 +8,7 @@ import {
   type ReactNode,
   useRef,
 } from "react";
+import { useAmbientMusic } from "../ambient";
 import { useGame } from "../runtime";
 import { CardPreview } from "./card-preview";
 import { InteractionForm } from "./interaction-form";
@@ -19,7 +20,7 @@ import {
   ZoneCardActions,
   type CardAction,
 } from "./card-actions";
-import type { SourceSnapshot } from "@dreamboard-games/sdk";
+import type { AmbientInput, SourceSnapshot } from "@dreamboard-games/sdk";
 
 export type CardTapMode = "select" | "instant" | "menu" | "inspect";
 interface StagedCard {
@@ -49,6 +50,7 @@ export function TableStage({
   hand,
   footer,
   layout = "docked",
+  ambient,
   children,
   overlay,
   sideRail,
@@ -60,6 +62,7 @@ export function TableStage({
   hand?: ReactNode;
   footer?: ReactNode;
   layout?: TableStageLayout;
+  ambient?: AmbientInput;
   children: ReactNode;
   overlay?: ReactNode;
   sideRail?: ReactNode;
@@ -68,6 +71,7 @@ export function TableStage({
   presentationKey?: string;
 }) {
   const game = useGame();
+  useAmbientMusic(ambient);
   const snapshot = game.snapshot;
   const source = game.getOptions().source;
   const [state, setState] = useState<{

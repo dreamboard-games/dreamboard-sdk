@@ -1,4 +1,5 @@
 import type {
+  AmbientInput,
   AnyInteraction,
   DropAreaBinding,
   IdOf,
@@ -101,6 +102,7 @@ export interface TableZoneProps<G = unknown> {
 }
 export interface GameTableProps<G = unknown> {
   className?: string;
+  ambient?: AmbientInput;
   bindings?: readonly ShortcutBinding<G>[];
   layout?: Partial<Record<IdOf<G, "zoneId">, ZoneLayout>>;
   actions?: ReactNode;

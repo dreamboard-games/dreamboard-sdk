@@ -6,6 +6,7 @@ import {
   type TableOptions,
 } from "./runtime";
 import type { GameTableProps, TableZoneProps } from "./types";
+import { AmbientProvider } from "./ambient";
 import { CardMotionProvider } from "./components/card-motion";
 import { GameTable } from "./components/game-table";
 import { TableZone } from "./components/zone";
@@ -31,6 +32,13 @@ import { CardPreview } from "./components/card-preview";
 import { Seat } from "./components/seat";
 import { Die, Dice, type DieProps, type DiceProps } from "./components/dice";
 
+export { useAmbientMusic } from "./ambient";
+export type {
+  AmbientInput,
+  AmbientSource,
+  AmbientSpec,
+  BuiltInAmbientTrackId,
+} from "@dreamboard-games/sdk";
 export { TableLocaleProvider } from "./table-locale";
 export type { TableLocale } from "./table-messages";
 export type * from "./types";
@@ -83,7 +91,9 @@ export function createTable(options: TableOptions<unknown> = {}): object {
     return (
       <hooks.GameProvider {...props}>
         <RuntimeContext value={hooks}>
-          <CardMotionProvider>{children}</CardMotionProvider>
+          <AmbientProvider>
+            <CardMotionProvider>{children}</CardMotionProvider>
+          </AmbientProvider>
         </RuntimeContext>
       </hooks.GameProvider>
     );
