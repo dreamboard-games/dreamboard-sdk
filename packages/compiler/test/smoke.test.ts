@@ -46,6 +46,7 @@ async function loadTemplateSources() {
 
 async function compileAndSmoke(
   entries: Array<{ path: string; bytes: Buffer }>,
+  timeoutMs?: number,
 ) {
   const sourceTree = partitionSourceTree(entries);
   const compiled = await compileGameProject({
@@ -67,6 +68,7 @@ async function compileAndSmoke(
     uiHtml: Buffer.from(ui.bytes).toString("utf8"),
     manifest: compiled.manifest.manifest,
     assetPaths: [...sourceTree.assets.keys()],
+    timeoutMs,
   });
 }
 
@@ -74,6 +76,76 @@ test("passes first-frame UI smoke gate for the template React + iframeSource gam
   const entries = await loadTemplateSources();
   const result = await compileAndSmoke(entries);
   expect(result).toEqual({ kind: "passed" });
+}, 30_000);
+
+test("delivers the first frame when iframeSource registers after asynchronous boot", async () => {
+  const entries = (await loadTemplateSources()).map((file) =>
+    file.path === "ui/index.tsx"
+      ? text(
+          file.path,
+          `import { iframeSource } from "@dreamboard-games/sdk";
+setTimeout(() => {
+  const source = iframeSource();
+  source.store.subscribe(() => {
+    if (source.store.get().snapshot) {
+      document.getElementById("root")!.textContent = "First frame received";
+    }
+  });
+}, 250);`,
+        )
+      : file,
+  );
+  expect(await compileAndSmoke(entries)).toEqual({ kind: "passed" });
+}, 30_000);
+
+test("rejects a loading screen when the iframe acknowledges initialization but not the frame", async () => {
+  const entries = (await loadTemplateSources()).map((file) =>
+    file.path === "ui/index.tsx"
+      ? text(
+          file.path,
+          `import type { HostToPluginEnvelope } from "@dreamboard-games/sdk";
+document.getElementById("root")!.textContent = "Loading";
+setTimeout(() => {
+  window.addEventListener("message", (event: MessageEvent<HostToPluginEnvelope>) => {
+    const { protocol, version, channelId, sequence, payload } = event.data;
+    if (payload.type !== "runtime.init") return;
+    window.parent.postMessage({
+      protocol, version, channelId, sequence: 1, payload: { type: "runtime.ready" },
+    }, event.origin);
+    window.parent.postMessage({
+      protocol, version, channelId, sequence: 2, payload: { type: "runtime.ack", sequence },
+    }, event.origin);
+  });
+}, 250);`,
+        )
+      : file,
+  );
+  expect(await compileAndSmoke(entries, 1_500)).toMatchObject({
+    kind: "failed",
+    diagnostics: [
+      {
+        code: "ui_smoke_error",
+        message: expect.stringContaining("before confirming the first frame"),
+        context: { file: "ui/index.tsx" },
+      },
+    ],
+  });
+}, 30_000);
+
+test("times out a synchronous loop during UI boot", async () => {
+  const entries = (await loadTemplateSources()).map((file) =>
+    file.path === "ui/index.tsx" ? text(file.path, "while (true) {}") : file,
+  );
+  expect(await compileAndSmoke(entries, 1_500)).toMatchObject({
+    kind: "failed",
+    diagnostics: [
+      {
+        code: "ui_smoke_error",
+        message: expect.stringContaining("exceeded its 1500 ms time limit"),
+        context: { file: "ui/index.tsx" },
+      },
+    ],
+  });
 }, 30_000);
 
 test("fails when a React component throws during first render (e.g. RangeError stack overflow)", async () => {

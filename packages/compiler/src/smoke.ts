@@ -1,16 +1,10 @@
-import { Console } from "node:console";
-import { Writable } from "node:stream";
+import { fork } from "node:child_process";
+import { extname } from "node:path";
 import { build } from "esbuild";
-import { Window } from "happy-dom";
 import { z } from "zod";
 import {
-  DREAMBOARD_PLUGIN_PROTOCOL,
-  DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
   PluginGameplayFrameSchema,
-  PluginToHostEnvelopeSchema,
-  type HostToPluginEnvelope,
   type PluginGameplayFrame,
-  type PluginSessionDescriptor,
 } from "@dreamboard-games/sdk";
 import type { GameTopologyManifest } from "@dreamboard-games/sdk/reducer";
 import type { CompilerDiagnostic } from "./diagnostics.js";
@@ -21,9 +15,7 @@ import {
 } from "./evaluator.js";
 import { SourceValidationError } from "./source-validation-error.js";
 
-const SMOKE_ORIGIN = "https://dreamboard.smoke.local";
 const SMOKE_SESSION_ID = "dreamboard-smoke-session";
-const SMOKE_CHANNEL_ID = "dreamboard-smoke-channel";
 const DEFAULT_SMOKE_TIMEOUT_MS = 5_000;
 
 export interface SmokeTestCompiledGameInput {
@@ -38,14 +30,6 @@ export interface SmokeTestCompiledGameInput {
 export type UiSmokeResult =
   | { kind: "passed" }
   | { kind: "failed"; diagnostics: readonly CompilerDiagnostic[] };
-
-const earlyErrorSchema = z.object({
-  protocol: z.literal("dreamboard.plugin.early-error"),
-  version: z.literal(1),
-  code: z.string().optional(),
-  message: z.string(),
-  stack: z.string().optional(),
-});
 
 const initialFrameResultSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -206,23 +190,62 @@ function smokeDiagnostic(
   };
 }
 
-function createSilentConsole(): Console {
-  const sink = new Writable({
-    write(_chunk, _encoding, callback) {
-      callback();
-    },
+export interface UiRenderInput {
+  readonly uiHtml: string;
+  readonly frame: PluginGameplayFrame;
+  readonly playerIds: readonly string[];
+  readonly assetPaths: readonly string[];
+}
+
+export type UiRenderResult =
+  | { kind: "passed" }
+  | {
+      kind: "failed";
+      code: "ui_smoke_error" | "ui_smoke_empty_render";
+      message: string;
+      details?: string;
+    };
+
+async function smokeUi(
+  input: UiRenderInput,
+  timeoutMs: number,
+): Promise<UiRenderResult> {
+  // Keep the deadline outside the process that executes authored JavaScript.
+  const runner = new URL(
+    `./smoke-ui${extname(import.meta.url)}`,
+    import.meta.url,
+  );
+  const child = fork(runner, {
+    env: {},
+    execArgv: [],
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
-  return new Console({ stdout: sink, stderr: sink });
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function errorMessageFrom(value: unknown, fallback: string): string {
-  if (value instanceof Error && value.message) return value.message;
-  if (typeof value === "string" && value.length > 0) return value;
-  return fallback;
+  const { promise, resolve, reject } = Promise.withResolvers<UiRenderResult>();
+  const deadline = setTimeout(() => {
+    reject(
+      new Error(
+        `Compiled UI smoke check exceeded its ${timeoutMs} ms time limit before confirming the first frame.`,
+      ),
+    );
+  }, timeoutMs);
+  try {
+    child.once("message", resolve);
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      reject(
+        new Error(
+          `Compiled UI smoke process exited before returning a result (${signal ?? code}).`,
+        ),
+      );
+    });
+    child.send(input, (error) => {
+      if (error) reject(error);
+    });
+    return await promise;
+  } finally {
+    clearTimeout(deadline);
+    child.kill("SIGKILL");
+  }
 }
 
 /**
@@ -259,227 +282,36 @@ export async function smokeTestCompiledGame(
     };
   }
 
-  const win = new Window({
-    url: `${SMOKE_ORIGIN}/`,
-    width: 1280,
-    height: 800,
-    console: createSilentConsole(),
-    settings: {
-      enableJavaScriptEvaluation: true,
-      suppressInsecureJavaScriptEnvironmentWarning: true,
-      disableCSSFileLoading: true,
-      disableJavaScriptFileLoading: true,
-      disableIframePageLoading: true,
-      handleDisabledFileLoadingAsSuccess: true,
-      timer: {
-        preventTimerLoops: true,
-      },
-    },
-  });
-
-  const capturedErrors: Array<{ message: string; details?: string }> = [];
-  let blobSequence = 0;
-  let ready = false;
-  let frameAcked = false;
-  let hostSequence = 0;
-
   try {
-    // Ensure standard browser globals missing from happy-dom's VM realm exist.
-    if (typeof Reflect.get(win, "structuredClone") !== "function") {
-      Object.defineProperty(win, "structuredClone", {
-        value: structuredClone,
-        configurable: true,
-        writable: true,
-      });
-    }
-    if (typeof Reflect.get(win.URL, "createObjectURL") !== "function") {
-      Reflect.set(
-        win.URL,
-        "createObjectURL",
-        () => `blob:${SMOKE_ORIGIN}/smoke-${++blobSequence}`,
-      );
-    }
-    if (typeof Reflect.get(win.URL, "revokeObjectURL") !== "function") {
-      Reflect.set(win.URL, "revokeObjectURL", () => {});
-    }
-
-    const sendToIframe = (payload: HostToPluginEnvelope["payload"]) => {
-      const envelope: HostToPluginEnvelope = {
-        protocol: DREAMBOARD_PLUGIN_PROTOCOL,
-        version: DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
-        channelId: SMOKE_CHANNEL_ID,
-        sequence: ++hostSequence,
-        payload,
-      };
-      const event = new win.MessageEvent("message", {
-        data: envelope,
-        origin: SMOKE_ORIGIN,
-      });
-      Object.defineProperty(event, "source", {
-        value: hostParent,
-        configurable: true,
-      });
-      win.dispatchEvent(event);
-    };
-
-    const hostParent = {
-      postMessage(data: unknown) {
-        const early = earlyErrorSchema.safeParse(data);
-        if (early.success) {
-          capturedErrors.push({
-            message: early.data.message,
-            details: early.data.stack,
-          });
-          return;
-        }
-        const parsed = PluginToHostEnvelopeSchema.safeParse(data);
-        if (!parsed.success) return;
-        const payload = parsed.data.payload;
-        if (payload.type === "runtime.error") {
-          capturedErrors.push({
-            message: `${payload.code}: ${payload.message}`,
-          });
-        } else if (payload.type === "runtime.ready") {
-          ready = true;
-          sendToIframe({
-            type: "gameplay.frame",
-            frame: initial.frame,
-          });
-        } else if (
-          payload.type === "runtime.ack" &&
-          ready &&
-          payload.sequence >= 2
-        ) {
-          frameAcked = true;
-        }
+    const result = await smokeUi(
+      {
+        uiHtml: input.uiHtml,
+        ...initial,
+        assetPaths: collectAssetPaths(input.manifest, input.assetPaths),
       },
-    };
-
-    Object.defineProperty(win, "parent", {
-      value: hostParent,
-      configurable: true,
-    });
-
-    win.addEventListener("error", (event) => {
-      const err: unknown = Reflect.get(event, "error");
-      const msg: unknown = Reflect.get(event, "message");
-      capturedErrors.push({
-        message: errorMessageFrom(
-          err,
-          errorMessageFrom(msg, "Uncaught UI error"),
+      timeoutMs,
+    );
+    if (result.kind === "passed") return result;
+    return {
+      kind: "failed",
+      diagnostics: [
+        smokeDiagnostic(
+          result.code,
+          result.message,
+          "ui/index.tsx",
+          result.details,
         ),
-        details: err instanceof Error ? err.stack : undefined,
-      });
-    });
-
-    win.addEventListener("unhandledrejection", (event) => {
-      const reason: unknown = Reflect.get(event, "reason");
-      capturedErrors.push({
-        message: errorMessageFrom(reason, "Unhandled promise rejection in UI"),
-        details: reason instanceof Error ? reason.stack : undefined,
-      });
-    });
-
-    win.document.open();
-    win.document.write(input.uiHtml);
-    win.document.close();
-
-    // Build session assets using the iframe window's Blob realm so instanceof Blob succeeds.
-    const assetPaths = collectAssetPaths(input.manifest, input.assetPaths);
-    const assets: Record<string, Blob> = {};
-    for (const assetPath of assetPaths) {
-      // eslint-disable-next-line no-restricted-syntax -- happy-dom's Blob is a cross-realm Blob compatible with the iframe window's instanceof Blob check.
-      assets[assetPath] = new win.Blob([new Uint8Array([0])], {
-        type: "application/octet-stream",
-      }) as unknown as Blob;
-    }
-
-    const session: PluginSessionDescriptor = {
-      sessionId: SMOKE_SESSION_ID,
-      players: initial.playerIds.map((playerId, index) => ({
-        playerId,
-        displayName: `Player ${index + 1}`,
-      })),
-      ...(assetPaths.length > 0 ? { assets } : {}),
+      ],
     };
-
-    // Wait briefly for inline scripts to register message listeners, then initiate handshake.
-    await sleep(10);
-    if (capturedErrors.length === 0) {
-      sendToIframe({ type: "runtime.init", session });
-    }
-
-    const deadline = Date.now() + timeoutMs;
-    const noIframeGraceMs = 150;
-    const startedAt = Date.now();
-    while (Date.now() < deadline && capturedErrors.length === 0) {
-      if (frameAcked) break;
-      if (!ready && Date.now() - startedAt >= noIframeGraceMs) break;
-      await sleep(15);
-    }
-
-    // Flush React layout/passive effects and animation frames after the first frame lands.
-    await sleep(30);
-
-    const firstError = capturedErrors[0];
-    if (firstError) {
-      return {
-        kind: "failed",
-        diagnostics: [
-          smokeDiagnostic(
-            "ui_smoke_error",
-            `Compiled UI crashed during first-frame render: ${firstError.message}`,
-            "ui/index.tsx",
-            firstError.details,
-          ),
-        ],
-      };
-    }
-
-    const root = win.document.getElementById("root");
-    const rootHasVisibleContent = Boolean(
-      root &&
-      ((root.textContent ?? "").trim().length > 0 ||
-        root.querySelector(
-          "img, svg, canvas, video, button, input, select, textarea, a, [role]",
-        ) !== null),
-    );
-    const bodyHasNonScriptContent = [
-      ...(win.document.body?.childNodes ?? []),
-    ].some(
-      (node) =>
-        node !== root &&
-        node.nodeName !== "SCRIPT" &&
-        node.nodeName !== "STYLE" &&
-        (node.nodeType === 1 || (node.textContent ?? "").trim().length > 0),
-    );
-    if (!rootHasVisibleContent && !bodyHasNonScriptContent) {
-      return {
-        kind: "failed",
-        diagnostics: [
-          smokeDiagnostic(
-            "ui_smoke_empty_render",
-            "Compiled UI rendered an empty #root on the first frame.",
-            "ui/index.tsx",
-          ),
-        ],
-      };
-    }
-
-    return { kind: "passed" };
   } catch (error) {
     return {
       kind: "failed",
       diagnostics: [
         smokeDiagnostic(
           "ui_smoke_error",
-          `Compiled UI smoke check threw: ${error instanceof Error ? error.message : String(error)}`,
-          "ui/index.tsx",
-          error instanceof Error ? error.stack : undefined,
+          error instanceof Error ? error.message : String(error),
         ),
       ],
     };
-  } finally {
-    await win.happyDOM.close();
   }
 }
