@@ -43,7 +43,7 @@ const CardMotionContext = createContext<{
     landed: Promise<unknown>;
   } | null;
   registerHand(zone: CardZone, target: () => CardPlacement): () => void;
-  getDrawTarget(zone: CardZone): CardPlacement;
+  getDrawTarget(zone: CardZone): CardPlacement | null;
   drop: { zone: CardZone; over: boolean } | null;
   setDrop(zone: CardZone | null, over?: boolean): void;
 } | null>(null);
@@ -64,6 +64,7 @@ export function CardMotionProvider({ children }: { children: ReactNode }) {
   const game = useGame();
   const snapshot = game.snapshot;
   useEffect(() => game.feedback.enable(), [game]);
+  const gameUIRef = useRef<HTMLDivElement>(null);
   const pending = useRef<DrawOrigin | null>(null);
   const hands = useRef(
     new Map<ZoneId, Map<Card["hostId"], () => CardPlacement>>(),
@@ -111,11 +112,28 @@ export function CardMotionProvider({ children }: { children: ReactNode }) {
           },
           getDrawTarget(zone) {
             const target = hands.current.get(zone.zoneId)?.get(zone.hostId);
-            if (!target)
-              throw new Error(
-                `DrawPile requires a mounted Hand for ${zone.zoneId}/${zone.hostId}.`,
+            if (target) return target();
+            const root = gameUIRef.current;
+            if (!root) return null;
+            const zoneEl =
+              root.querySelector<HTMLElement>(
+                `.db-table-zone[data-zone-id="${CSS.escape(zone.zoneId)}"][data-host-id="${CSS.escape(zone.hostId)}"]`,
+              ) ??
+              root.querySelector<HTMLElement>(
+                `[data-zone-id="${CSS.escape(zone.zoneId)}"][data-host-id="${CSS.escape(zone.hostId)}"]`,
               );
-            return target();
+            if (!zoneEl) return null;
+            const rect = zoneEl.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) return null;
+            const width = Math.min(rect.width, 84);
+            const height = Math.min(rect.height, width * 1.4);
+            return {
+              x: rect.x + (rect.width - width) / 2,
+              y: rect.y + (rect.height - height) / 2,
+              width,
+              height,
+              rotate: 0,
+            };
           },
           // In the acknowledging frame the projected card occupies its reserved slot.
           // Removing the gap after paint would fly the card toward a phantom extra slot.
@@ -155,7 +173,7 @@ export function CardMotionProvider({ children }: { children: ReactNode }) {
         }}
       >
         <DropFeedback />
-        <div data-game-ui className="contents">
+        <div ref={gameUIRef} data-game-ui className="contents">
           {children}
         </div>
       </CardMotionContext.Provider>
