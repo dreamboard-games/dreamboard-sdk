@@ -543,6 +543,7 @@ export function TableSurface({
             aria-selected={selected}
             className="db-table-tab"
             data-zone-id={zone.id}
+            data-host-id={viewer.id}
             onClick={() => setChosenHand(zone.id)}
           >
             <span>{zone.name}</span>

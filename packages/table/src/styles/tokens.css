@@ -986,12 +986,14 @@
     outline: 3px solid var(--table-foreground);
     outline-offset: 3px;
   }
-  .db-hand[data-draw-target] {
+  .db-hand[data-draw-target],
+  :is(.db-hand, .db-card-row, .db-card-pile)[data-drop-target="true"] {
     outline: 2px dashed var(--table-foreground);
     outline-offset: -2px;
     border-radius: var(--card-radius);
   }
-  .db-hand[data-draw-over] {
+  .db-hand[data-draw-over],
+  :is(.db-hand, .db-card-row, .db-card-pile)[data-drop-over="true"] {
     background: color-mix(in srgb, var(--table-foreground) 10%, transparent);
   }
   .db-draw-insertion,

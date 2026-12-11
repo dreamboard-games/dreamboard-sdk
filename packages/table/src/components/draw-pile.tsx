@@ -163,46 +163,35 @@ export function DrawPile(props: DrawPileProps) {
     if (!root) return [];
     const found: DropCandidate[] = [];
     const seen = new Set<string>();
-    const addCandidate = (
-      element: HTMLElement,
-      targetZoneId: string,
-      targetHostId: string,
-      isHand: boolean,
-    ) => {
+    const addCandidate = (element: HTMLElement) => {
+      const { zoneId: targetZoneId, hostId: targetHostId } = element.dataset;
+      if (!targetZoneId || !targetHostId) return;
       if (targetZoneId === zoneId && targetHostId === hostId) return;
       const keyId = `${targetZoneId}\0${targetHostId}`;
       if (seen.has(keyId)) return;
-      const resolved = resolve({ zoneId: targetZoneId, hostId: targetHostId });
-      if (!resolved) return;
-      if (action.getSubmitProps(resolved).disabled) return;
       seen.add(keyId);
+      const zone = { zoneId: targetZoneId, hostId: targetHostId };
+      const resolved = resolve(zone);
+      if (!resolved || action.getSubmitProps(resolved).disabled) return;
       found.push({
-        zone: { zoneId: targetZoneId, hostId: targetHostId },
+        zone,
         element,
         params: resolved,
-        isHand,
+        isHand: element.dataset.display === "hand",
       });
     };
-    for (const element of root.querySelectorAll<HTMLElement>(
-      ".db-table-zone[data-zone-id][data-host-id]",
-    )) {
-      const targetZoneId = element.dataset.zoneId;
-      const targetHostId = element.dataset.hostId;
-      if (!targetZoneId || !targetHostId) continue;
-      addCandidate(
-        element,
-        targetZoneId,
-        targetHostId,
-        element.dataset.display === "hand",
-      );
-    }
-    for (const element of root.querySelectorAll<HTMLElement>(
-      ".db-table-hand-tabs [data-zone-id]",
-    )) {
-      const targetZoneId = element.dataset.zoneId;
-      if (!targetZoneId) continue;
-      addCandidate(element, targetZoneId, destinationHostId, false);
-    }
+    // Wrapped controls follow their zone in DOM order. Tabs are used for
+    // hands with no mounted zone.
+    root
+      .querySelectorAll<HTMLElement>(
+        ":is(.db-table-zone, .db-hand, .db-card-row, .db-card-pile)[data-zone-id][data-host-id]",
+      )
+      .forEach(addCandidate);
+    root
+      .querySelectorAll<HTMLElement>(
+        ".db-table-hand-tabs .db-table-tab[data-zone-id][data-host-id]",
+      )
+      .forEach(addCandidate);
     return found;
   }
   function destination() {
@@ -216,7 +205,7 @@ export function DrawPile(props: DrawPileProps) {
         `.db-table-zone[data-zone-id="${CSS.escape(destinationZoneId)}"][data-host-id="${CSS.escape(destinationHostId)}"]`,
       ) ??
       root.querySelector<HTMLElement>(
-        `.db-table-hand-tabs [data-zone-id="${CSS.escape(destinationZoneId)}"]`,
+        `.db-table-hand-tabs [data-zone-id="${CSS.escape(destinationZoneId)}"][data-host-id="${CSS.escape(destinationHostId)}"]`,
       ) ??
       null
     );

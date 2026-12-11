@@ -599,7 +599,7 @@ async function verifyPackedPackage(
       await mkdir(path.join(consumer, "ui"));
       await writeFile(
         path.join(consumer, "ui/index.tsx"),
-        "document.title = 'Counter';",
+        'document.getElementById("root")!.textContent = "Counter";',
       );
       await writeFile(
         path.join(consumer, "rule.md"),
