@@ -11,7 +11,7 @@ import { localSource } from "@dreamboard-games/sdk/testing";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createTable, type TableZoneProps } from "./index";
+import { createTable, TableSurface, type TableZoneProps } from "./index";
 import {
   describeFreePlayMove,
   FreePlayCardFace,
@@ -249,7 +249,9 @@ const game = model.assemble({
           zones: ["hand", "deck", "table"],
           piles: ["deck"],
         }),
-        draw: unrestricted.draw({ zones: ["hand", "deck", "table"] }),
+        draw: unrestricted.draw({
+          zones: ["hand", "deck", "table", "reserve"],
+        }),
         flip: unrestricted.flip({ zones: ["hand"] }),
       },
     }),
@@ -983,129 +985,201 @@ it("moves selected cards when tapping a valid destination zone", async () => {
   }
 });
 
-it("drags a top card from DrawPile onto any valid zone when resolveDropParams is set", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  const source = await localSource(game, { players: 2, seed: 8 });
-  const { GameProvider, TableZone } = createTable<typeof game>();
-  await source.apply({
-    actor: { seat: 0 },
-    interactionId: "finish",
-    params: {},
-  });
-  const deckZone = {
-    id: "deck",
-    name: "Deck",
-    scope: "shared",
-    visibility: "hidden",
-    layout: { display: "pile" },
-  } as const;
-  const tableZone = {
-    id: "table",
-    name: "Market",
-    scope: "shared",
-    visibility: "public",
-    layout: { display: "row" },
-  } as const;
-  try {
-    await act(async () =>
-      root.render(
-        <GameProvider source={source}>
-          <TableZone
-            zone={deckZone}
-            hostId="table"
-            draw={{
-              interaction: "sandbox.draw",
-              destinationZoneId: "hand",
-              destinationHostId: asPlayerId("player-1"),
-              params: {
-                source: freePlaySlotId("deck", "table"),
-                destination: freePlaySlotId("hand", "player-1"),
-              },
-              resolveDropParams: ({ zoneId, hostId }) => ({
-                source: freePlaySlotId("deck", "table"),
-                destination: freePlaySlotId(zoneId, hostId),
-              }),
-            }}
-          />
-          <TableZone zone={tableZone} hostId="table" />
-        </GameProvider>,
-      ),
+it.each([
+  {
+    target: "wrapped row",
+    selector: ".db-table-zone",
+    zoneId: "table",
+    hostId: "table",
+  },
+  {
+    target: "standalone row",
+    selector: ".db-card-row",
+    zoneId: "table",
+    hostId: "table",
+  },
+  {
+    target: "standalone pile",
+    selector: ".db-card-pile",
+    zoneId: "table",
+    hostId: "table",
+  },
+  {
+    target: "standalone hand",
+    selector: ".db-hand",
+    zoneId: "hand",
+    hostId: "player-1",
+  },
+  {
+    target: "inactive hand tab",
+    selector: ".db-table-tab",
+    zoneId: "reserve",
+    hostId: "player-1",
+  },
+] as const)(
+  "draws a top card onto the $target with resolveDropParams",
+  async ({ target, selector, zoneId, hostId }) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const source = await localSource(game, { players: 2, seed: 8 });
+    const { GameProvider, DrawPile, TableZone, Hand, CardRow, CardPile } =
+      createTable<typeof game>();
+    const player = asPlayerId("player-1");
+    const resolveDropParams = vi.fn(
+      ({ zoneId, hostId }: { zoneId: string; hostId: string }) => ({
+        source: freePlaySlotId("deck", "table"),
+        destination: freePlaySlotId(zoneId, hostId),
+      }),
     );
-    const pileButton = host.querySelector<HTMLButtonElement>(
-      'button[data-draw-pile="deck"]',
-    )!;
-    const marketZone = host.querySelector<HTMLElement>(
-      '.db-table-zone[data-zone-id="table"]',
-    )!;
-    pileButton.getBoundingClientRect = () => ({
-      x: 0,
-      y: 0,
-      left: 0,
-      top: 0,
-      right: 80,
-      bottom: 112,
-      width: 80,
-      height: 112,
-      toJSON: () => ({}),
+    await source.apply({
+      actor: { seat: 0 },
+      interactionId: "finish",
+      params: {},
     });
-    pileButton.setPointerCapture = () => {};
-    marketZone.getBoundingClientRect = () => ({
-      x: 200,
-      y: 0,
-      left: 200,
-      top: 0,
-      right: 420,
-      bottom: 120,
-      width: 220,
-      height: 120,
-      toJSON: () => ({}),
-    });
+    const tableZone = {
+      id: "table",
+      name: "Market",
+      scope: "shared",
+      visibility: "public",
+      layout: { display: "row" },
+    } as const;
+    try {
+      await act(async () =>
+        root.render(
+          <GameProvider source={source}>
+            <DrawPile
+              zoneId="deck"
+              hostId="table"
+              interaction="sandbox.draw"
+              destinationZoneId="table"
+              destinationHostId="table"
+              params={{
+                source: freePlaySlotId("deck", "table"),
+                destination: freePlaySlotId("table", "table"),
+              }}
+              resolveDropParams={resolveDropParams}
+            />
+            {target === "wrapped row" ? (
+              <TableZone zone={tableZone} hostId="table" />
+            ) : target === "standalone row" ? (
+              <CardRow zoneId="table" hostId="table" renderCard={() => null} />
+            ) : target === "standalone pile" ? (
+              <CardPile
+                zoneId="table"
+                hostId="table"
+                label="Market"
+                renderCard={() => null}
+                renderFace={() => null}
+              />
+            ) : target === "standalone hand" ? (
+              <Hand zoneId="hand" hostId={player} renderCard={() => null} />
+            ) : (
+              <TableSurface<typeof game>
+                players={[{ id: player, name: "Player 1" }]}
+                viewerId={player}
+                zones={[
+                  {
+                    id: "hand",
+                    name: "Hand",
+                    scope: "perPlayer",
+                    visibility: "public",
+                    layout: { display: "hand" },
+                  },
+                  {
+                    id: "reserve",
+                    name: "Reserve",
+                    scope: "perPlayer",
+                    visibility: "ownerOnly",
+                    layout: { display: "hand" },
+                  },
+                ]}
+                renderZone={(zone) => <TableZone zone={zone} hostId={player} />}
+                renderPlayer={() => null}
+                controls={null}
+              />
+            )}
+          </GameProvider>,
+        ),
+      );
+      const pileButton = host.querySelector<HTMLButtonElement>(
+        'button[data-draw-pile="deck"]',
+      )!;
+      const dropTarget = host.querySelector<HTMLElement>(
+        `${selector}[data-zone-id="${zoneId}"]`,
+      )!;
+      pileButton.getBoundingClientRect = () => ({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 80,
+        bottom: 112,
+        width: 80,
+        height: 112,
+        toJSON: () => ({}),
+      });
+      pileButton.setPointerCapture = () => {};
+      dropTarget.getBoundingClientRect = () => ({
+        x: 200,
+        y: 0,
+        left: 200,
+        top: 0,
+        right: 420,
+        bottom: 120,
+        width: 220,
+        height: 120,
+        toJSON: () => ({}),
+      });
 
-    const beforeTable = (
-      source.inspect().frame.view as FreePlayView
-    ).slots.find(
-      (slot) => slot.zoneId === "table" && slot.hostId === "table",
-    )?.count;
-    await act(async () => {
-      pileButton.dispatchEvent(
-        new PointerEvent("pointerdown", {
-          bubbles: true,
-          button: 0,
-          pointerId: 1,
-          clientX: 40,
-          clientY: 50,
-        }),
-      );
-      window.dispatchEvent(
-        new PointerEvent("pointermove", {
-          bubbles: true,
-          pointerId: 1,
-          clientX: 260,
-          clientY: 60,
-        }),
-      );
-    });
-    expect(marketZone.getAttribute("data-drop-target")).toBe("true");
-    expect(marketZone.getAttribute("data-drop-over")).toBe("true");
-    await act(async () => {
-      window.dispatchEvent(
-        new PointerEvent("pointerup", {
-          bubbles: true,
-          pointerId: 1,
-          clientX: 260,
-          clientY: 60,
-        }),
-      );
-    });
-    const afterTable = (source.inspect().frame.view as FreePlayView).slots.find(
-      (slot) => slot.zoneId === "table" && slot.hostId === "table",
-    )?.count;
-    expect(afterTable).toBe((beforeTable ?? 0) + 1);
-  } finally {
-    await act(async () => root.unmount());
-    source.dispose();
-    host.remove();
-  }
-});
+      const count = () =>
+        (source.inspect().frame.view as FreePlayView).slots.find(
+          (slot) => slot.zoneId === zoneId && slot.hostId === hostId,
+        )?.count ?? 0;
+      const before = count();
+      await act(async () => {
+        pileButton.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            button: 0,
+            pointerId: 1,
+            clientX: 40,
+            clientY: 50,
+          }),
+        );
+        window.dispatchEvent(
+          new PointerEvent("pointermove", {
+            bubbles: true,
+            pointerId: 1,
+            clientX: 260,
+            clientY: 60,
+          }),
+        );
+      });
+      expect(
+        resolveDropParams.mock.calls.filter(
+          ([address]) => address.zoneId === zoneId && address.hostId === hostId,
+        ),
+      ).toHaveLength(1);
+      expect(dropTarget.getAttribute("data-drop-target")).toBe("true");
+      expect(dropTarget.getAttribute("data-drop-over")).toBe("true");
+      await act(async () => {
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            pointerId: 1,
+            clientX: 260,
+            clientY: 60,
+          }),
+        );
+      });
+      expect(count()).toBe(before + 1);
+      expect(dropTarget.hasAttribute("data-drop-target")).toBe(false);
+      expect(dropTarget.hasAttribute("data-drop-over")).toBe(false);
+    } finally {
+      await act(async () => root.unmount());
+      source.dispose();
+      host.remove();
+    }
+  },
+);

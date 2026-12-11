@@ -121,9 +121,6 @@ export function CardMotionProvider({ children }: { children: ReactNode }) {
               ) ??
               root.querySelector<HTMLElement>(
                 `[data-zone-id="${CSS.escape(zone.zoneId)}"][data-host-id="${CSS.escape(zone.hostId)}"]`,
-              ) ??
-              root.querySelector<HTMLElement>(
-                `.db-table-hand-tabs [data-zone-id="${CSS.escape(zone.zoneId)}"]`,
               );
             if (!zoneEl) return null;
             const rect = zoneEl.getBoundingClientRect();
