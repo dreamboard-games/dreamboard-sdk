@@ -96,34 +96,18 @@ async function renderUi(input: UiRenderInput): Promise<UiRenderResult> {
       typeof error === "object" &&
       error !== null &&
       Reflect.get(error, "name") === "RangeError";
-    const originalGetComputedStyle = win.getComputedStyle.bind(win);
-    win.getComputedStyle = (...args) => {
-      const style = originalGetComputedStyle(...args);
-      return new Proxy(style, {
-        get(target, prop) {
-          try {
-            const value: unknown = Reflect.get(target, prop, target);
-            if (typeof value === "function") {
-              return (...fnArgs: unknown[]) => {
-                try {
-                  return Reflect.apply(
-                    value as (...args: unknown[]) => unknown,
-                    target,
-                    fnArgs,
-                  );
-                } catch (error) {
-                  if (isRangeError(error)) return "";
-                  throw error;
-                }
-              };
-            }
-            return value;
-          } catch (error) {
-            if (isRangeError(error)) return "";
-            throw error;
-          }
-        },
-      });
+    const cssProto = win.CSSStyleDeclaration.prototype;
+    const originalGetPropertyValue = cssProto.getPropertyValue;
+    cssProto.getPropertyValue = function getPropertyValue(
+      this: CSSStyleDeclaration,
+      name: string,
+    ): string {
+      try {
+        return originalGetPropertyValue.call(this, name);
+      } catch (error) {
+        if (isRangeError(error)) return "";
+        throw error;
+      }
     };
 
     const sendToIframe = (payload: HostToPluginEnvelope["payload"]) => {
