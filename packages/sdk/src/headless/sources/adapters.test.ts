@@ -300,6 +300,18 @@ describe("iframe source", () => {
     expect(source.store.get().snapshot?.frame).not.toHaveProperty("basis");
     receive({ type: "gameplay.frame", frame: frame(9) }, "https://attacker");
     expect(source.store.get().snapshot?.version).toBe(1);
+    source.reportPresentation({ version: 1, busy: true });
+    expect(parent.postMessage.mock.lastCall?.[0].payload).toEqual({
+      type: "runtime.presentation",
+      version: 1,
+      busy: true,
+    });
+    source.reportPresentation(null);
+    expect(parent.postMessage.mock.lastCall?.[0].payload).toEqual({
+      type: "runtime.presentation",
+      version: 1,
+      busy: false,
+    });
     const promise = source.cancel("move");
     const command = parent.postMessage.mock.calls
       .map((call) => call[0].payload)

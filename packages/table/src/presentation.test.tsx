@@ -70,9 +70,10 @@ test("a quiet follow-up frame lets the running moment finish on the live board",
   }
 });
 
-test("StageBanner ribbon locks click-to-dismiss until minDurationMs elapses", async () => {
+test("a blocking ribbon locks full-bleed controls until dismissed", async () => {
   vi.useFakeTimers();
-  const { createTable, usePresentation, StageBanner } = await import("./index");
+  const { createTable, usePresentation, StageBanner, TableStage } =
+    await import("./index");
   const { GameProvider } = createTable<unknown>();
   const source = createTestSource({
     me: "alice",
@@ -116,15 +117,28 @@ test("StageBanner ribbon locks click-to-dismiss until minDurationMs elapses", as
       "alice",
       plan,
     );
-    return beat?.banner ? (
-      <StageBanner
-        {...beat.banner}
-        variant="ribbon"
-        canSkip={canSkip}
-        dismissLabel="Tap to continue"
-        onSkip={dismiss}
-      />
-    ) : null;
+    return (
+      <TableStage
+        layout="full-bleed"
+        top={<button type="button">Top</button>}
+        hand={<button type="button">Hand</button>}
+        footer={<button type="button">Footer</button>}
+        presentationKey={beat?.id}
+        overlay={
+          beat?.banner && (
+            <StageBanner
+              {...beat.banner}
+              variant="ribbon"
+              canSkip={canSkip}
+              dismissLabel="Tap to continue"
+              onSkip={dismiss}
+            />
+          )
+        }
+      >
+        <button type="button">Arena</button>
+      </TableStage>
+    );
   }
   const host = document.createElement("div");
   document.body.append(host);
@@ -139,11 +153,14 @@ test("StageBanner ribbon locks click-to-dismiss until minDurationMs elapses", as
     );
   try {
     await show(1);
+    expect(host.querySelectorAll(".db-stage-hud[inert]")).toHaveLength(0);
     await show(2);
+    expect(host.querySelectorAll(".db-stage-hud[inert]")).toHaveLength(2);
     const button = host.querySelector<HTMLButtonElement>(
       '.db-stage-banner[data-variant="ribbon"]',
     );
     expect(button).not.toBeNull();
+    expect(button?.closest("[inert]")).toBeNull();
     expect(button?.dataset.canSkip).toBeUndefined();
     await act(async () => {
       button?.click();
@@ -156,9 +173,113 @@ test("StageBanner ribbon locks click-to-dismiss until minDurationMs elapses", as
       button?.click();
     });
     expect(host.querySelector(".db-stage-banner")).toBeNull();
+    expect(host.querySelectorAll(".db-stage-hud[inert]")).toHaveLength(0);
   } finally {
     act(() => root.unmount());
     host.remove();
     vi.useRealTimers();
   }
 });
+
+test.each(["finishes", "unmounts", "changes sources"] as const)(
+  "usePresentation holds the previous phase and releases the source when it %s",
+  async (ending) => {
+    vi.useFakeTimers();
+    const { createTable, usePresentation } = await import("./index");
+    const { GameProvider } = createTable<unknown>();
+    const frame = (version: number, currentPhase: string) => ({
+      me: "alice",
+      players: [{ playerId: "alice", displayName: "Alice" }],
+      version,
+      frame: {
+        players: ["alice"],
+        events: [],
+        view: {},
+        flow: {
+          currentPhase,
+          activePlayers: ["alice"],
+          simultaneousPhase: null,
+        },
+        availableInteractions: [],
+        zones: {},
+      },
+    });
+    const test = createTestSource(frame(1, "draft"));
+    const reportPresentation = vi.fn();
+    const source = {
+      ...test,
+      reportPresentation,
+    };
+    // The last pick lands on the draft screen; only then does the race screen open.
+    const plan = (
+      previous: number,
+      next: number,
+    ): PresentationBeat<number>[] =>
+      next === 2
+        ? [
+            { id: "pick", view: next, durationMs: 500 },
+            { id: "intro", view: next, durationMs: 300, phase: "race" },
+          ]
+        : [];
+    const seen: { phase: string | null; busy: boolean; beat: string | null }[] =
+      [];
+    function Probe({ version }: { version: number }) {
+      const { phase, busy, beat } = usePresentation(
+        version,
+        version,
+        "alice",
+        plan,
+      );
+      seen.push({ phase, busy, beat: beat?.id ?? null });
+      return null;
+    }
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const show = (
+      version: number,
+      currentSource: typeof test = source,
+      mounted = true,
+    ) =>
+      act(async () =>
+        root.render(
+          <GameProvider source={currentSource}>
+            {mounted && <Probe version={version} />}
+          </GameProvider>,
+        ),
+      );
+    try {
+      await show(1);
+      expect(seen.at(-1)).toEqual({ phase: "draft", busy: false, beat: null });
+      expect(reportPresentation).toHaveBeenLastCalledWith({
+        version: 1,
+        busy: false,
+      });
+      await act(async () => test.emit(frame(2, "race")));
+      await show(2);
+      expect(seen.at(-1)).toEqual({ phase: "draft", busy: true, beat: "pick" });
+      expect(reportPresentation).toHaveBeenLastCalledWith({
+        version: 2,
+        busy: true,
+      });
+      if (ending === "unmounts" || ending === "changes sources") {
+        if (ending === "unmounts") await show(2, source, false);
+        else await show(2, createTestSource(frame(2, "race")));
+        expect(reportPresentation).toHaveBeenLastCalledWith(null);
+        return;
+      }
+      await act(async () => vi.advanceTimersByTime(500));
+      expect(seen.at(-1)).toEqual({ phase: "race", busy: true, beat: "intro" });
+      await act(async () => vi.advanceTimersByTime(300));
+      expect(seen.at(-1)).toEqual({ phase: "race", busy: false, beat: null });
+      expect(reportPresentation).toHaveBeenLastCalledWith({
+        version: 2,
+        busy: false,
+      });
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+      vi.useRealTimers();
+    }
+  },
+);

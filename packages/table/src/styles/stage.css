@@ -10,6 +10,46 @@
     env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
+.db-table-stage[data-layout="full-bleed"] {
+  padding: 0;
+}
+.db-table-stage[data-layout="full-bleed"] .db-stage-arena {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+/* Floating HUD edges over a full-bleed arena; only their contents take input. */
+.db-stage-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  padding: 0.5rem max(0.5rem, env(safe-area-inset-right)) 0.5rem
+    max(0.5rem, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.db-stage-hud > * {
+  pointer-events: auto;
+}
+.db-stage-hud[data-edge="top"] {
+  top: 0;
+  padding-top: max(
+    0.5rem,
+    env(safe-area-inset-top),
+    var(--db-host-inset-top, 0px)
+  );
+}
+.db-stage-hud[data-edge="bottom"] {
+  bottom: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
 .db-table-stage > .db-flight-boundary {
   flex: 1 1 0;
 }
@@ -272,6 +312,20 @@
   backdrop-filter: blur(2px);
   animation: db-banner-scrim-in 240ms ease-out both;
   cursor: default;
+}
+.db-stage-banner[data-variant="ribbon"][data-scrim="soft"] {
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgb(8 20 16 / 0.22),
+    rgb(6 15 12 / 0.06) 70%,
+    transparent
+  );
+  backdrop-filter: none;
+}
+.db-stage-banner[data-variant="ribbon"][data-scrim="none"] {
+  background: none;
+  backdrop-filter: none;
+  animation: none;
 }
 .db-stage-banner[data-variant="ribbon"][data-can-skip] {
   cursor: pointer;

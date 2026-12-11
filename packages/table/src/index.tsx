@@ -123,6 +123,7 @@ export * from "./components/seat";
 export * from "./components/card-preview";
 export * from "./components/dice";
 export * from "./components/board-token";
+export * from "./components/board-camera";
 export * from "./components/event-log";
 export * from "./components/image-card";
 export * from "./components/move-notice";

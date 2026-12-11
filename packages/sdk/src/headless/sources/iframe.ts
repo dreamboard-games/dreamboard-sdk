@@ -7,7 +7,7 @@ import { HostToPluginEnvelopeSchema } from "../../shared/protocol/schema.js";
 import { hydrateCompactGameplayFrame } from "../../shared/protocol/compact-frame.js";
 import type { PluginToHostPayload } from "../../shared/protocol/protocol.js";
 import { createSourceLifecycle } from "./lifecycle.js";
-import type { CommandSource } from "./types.js";
+import type { CommandSource, PresentationStatus } from "./types.js";
 
 import { createStore } from "@tanstack/store";
 import type {
@@ -193,6 +193,17 @@ export function iframeSource(
     reportRenderError,
     presentation,
     resolveAsset: lifecycle.resolveAsset,
+    reportPresentation(status: PresentationStatus | null) {
+      if (!channel || !isOpen()) return;
+      const version =
+        status?.version ?? lifecycle.source.store.get().snapshot?.version;
+      if (version !== undefined)
+        send({
+          type: "runtime.presentation",
+          version,
+          busy: status?.busy ?? false,
+        });
+    },
     playHaptic(style) {
       if (!negotiated || !isOpen()) return false;
       send({ type: "runtime.haptic", style });

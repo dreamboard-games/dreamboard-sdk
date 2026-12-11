@@ -69,6 +69,7 @@ it("expands movement paths into step-indexed presentation beats with planPathBea
       cue: "piece.hop",
       haptic: "tick",
       step: 0,
+      remaining: 2,
     },
     {
       id: "fox-move-1",
@@ -78,6 +79,7 @@ it("expands movement paths into step-indexed presentation beats with planPathBea
       cue: "piece.hop",
       haptic: "tick",
       step: 1,
+      remaining: 1,
     },
     {
       id: "fox-move-2",
@@ -87,6 +89,7 @@ it("expands movement paths into step-indexed presentation beats with planPathBea
       cue: "piece.hop",
       haptic: "tick",
       step: 2,
+      remaining: 0,
     },
   ]);
 
@@ -105,4 +108,33 @@ it("expands movement paths into step-indexed presentation beats with planPathBea
     haptic: undefined,
     step: 0,
   });
+});
+
+it("tags path beats with who is moving and holds the landing with settleMs", () => {
+  const beats = planPathBeats({
+    path: ["a", "b"],
+    subject: "fox",
+    settleMs: 400,
+    viewAt: (space) => space,
+  });
+  expect(
+    beats.map(({ id, subject, remaining, view, durationMs }) => ({
+      id,
+      subject,
+      remaining,
+      view,
+      durationMs,
+    })),
+  ).toEqual([
+    { id: "path-0", subject: "fox", remaining: 1, view: "a", durationMs: 180 },
+    { id: "path-1", subject: "fox", remaining: 0, view: "b", durationMs: 180 },
+    {
+      id: "path-settle",
+      subject: "fox",
+      remaining: 0,
+      view: "b",
+      durationMs: 400,
+    },
+  ]);
+  expect(beats.at(-1)?.cue).toBeUndefined();
 });

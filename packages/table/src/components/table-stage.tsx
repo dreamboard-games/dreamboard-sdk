@@ -37,11 +37,18 @@ interface Staging {
 const Staged = createContext<Staging | null>(null);
 export const useStagedCard = () => useContext(Staged);
 
-/** A bounded arena, with persistent space for the hand and primary action. */
+export type TableStageLayout = "docked" | "full-bleed";
+
+/**
+ * A bounded arena, with persistent space for the hand and primary action.
+ * `layout="full-bleed"` gives the whole screen to the arena, such as a board
+ * game's map, and floats `top`, `hand` and `footer` over its edges.
+ */
 export function TableStage({
   top,
   hand,
   footer,
+  layout = "docked",
   children,
   overlay,
   sideRail,
@@ -51,7 +58,8 @@ export function TableStage({
 }: {
   top?: ReactNode;
   hand?: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
+  layout?: TableStageLayout;
   children: ReactNode;
   overlay?: ReactNode;
   sideRail?: ReactNode;
@@ -96,6 +104,7 @@ export function TableStage({
   if (pending && !ownsRoute) setPending(null);
   const route =
     ownsRoute && (!pending.awaitAdvance || advanced) ? candidate : undefined;
+  const presentationLocked = Boolean(presentationKey && overlay);
 
   function commit(card: StagedCard, action: CardAction) {
     const input = getCardActionInput(action, card.id);
@@ -121,6 +130,11 @@ export function TableStage({
     }
     setState(null);
   }
+  const details = sideRail && (
+    <TableSheet trigger={<Button>{detailsLabel}</Button>} title={detailsLabel}>
+      {sideRail}
+    </TableSheet>
+  );
   return (
     <Staged
       value={{
@@ -130,37 +144,56 @@ export function TableStage({
         stage: (selected, reason) => setState({ snapshot, selected, reason }),
       }}
     >
-      <main className="db-table-stage">
+      <main className="db-table-stage" data-layout={layout}>
         <CardFlightLayer
-          inert={Boolean(presentationKey && overlay)}
+          inert={presentationLocked}
           departurePlayer={departurePlayer}
           presentationKey={presentationKey}
         >
-          <TableLayout
-            top={top}
-            dock={
-              <>
-                <div className="db-stage-hand">{hand}</div>
-                {footer}
-              </>
-            }
-          >
-            <div className="db-stage-arena">{children}</div>
-            {sideRail && (
-              <>
-                <aside className="db-stage-rail">{sideRail}</aside>
-                <div className="db-stage-details">
-                  <TableSheet
-                    trigger={<Button>{detailsLabel}</Button>}
-                    title={detailsLabel}
-                  >
-                    {sideRail}
-                  </TableSheet>
-                </div>
-              </>
-            )}
-          </TableLayout>
+          {layout === "full-bleed" ? (
+            <div className="db-table-table">
+              <div className="db-stage-arena">{children}</div>
+            </div>
+          ) : (
+            <TableLayout
+              top={top}
+              dock={
+                <>
+                  <div className="db-stage-hand">{hand}</div>
+                  {footer}
+                </>
+              }
+            >
+              <div className="db-stage-arena">{children}</div>
+              {sideRail && (
+                <>
+                  <aside className="db-stage-rail">{sideRail}</aside>
+                  <div className="db-stage-details">{details}</div>
+                </>
+              )}
+            </TableLayout>
+          )}
         </CardFlightLayer>
+        {layout === "full-bleed" && (top || sideRail) && (
+          <div
+            className="db-stage-hud"
+            data-edge="top"
+            inert={presentationLocked}
+          >
+            {top}
+            {sideRail && details}
+          </div>
+        )}
+        {layout === "full-bleed" && (hand || footer) && (
+          <div
+            className="db-stage-hud"
+            data-edge="bottom"
+            inert={presentationLocked}
+          >
+            {hand && <div className="db-stage-hand">{hand}</div>}
+            {footer}
+          </div>
+        )}
         {overlay}
         {route && (
           <TableSheet

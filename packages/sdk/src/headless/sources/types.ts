@@ -65,12 +65,22 @@ export type SourceState =
       readonly request: null;
       readonly failure: null;
     };
+export interface PresentationStatus {
+  readonly version: number;
+  readonly busy: boolean;
+}
 export interface GameSource {
   /** Notify the presentation host that the game UI cannot render. */
   reportRenderError?(error: Error): void;
   /** Resolve a repository image path under `assets/` to its delivered runtime URL. */
   resolveAsset?(path: string): string | undefined;
   playHaptic?(style: import("../../shared/haptics.js").HapticStyle): boolean;
+  /**
+   * `usePresentation` reports whether the UI is still animating the frame at
+   * `version`. Hosts hold bot turns until that frame is idle. Pass `null` when
+   * the presenter stops observing frames.
+   */
+  reportPresentation?(status: PresentationStatus | null): void;
   readonly presentation?: Pick<
     Store<import("./iframe.js").PluginPresentation>,
     "get" | "subscribe"
