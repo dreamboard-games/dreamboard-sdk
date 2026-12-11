@@ -42,6 +42,7 @@ export function TableZone({
   batchDrag,
   draw,
   shuffle,
+  refill,
   count: explicitCount,
   isPrimaryCardAction,
   onChooseCardAction = selectable ? chooseSelectedCards : undefined,
@@ -75,6 +76,17 @@ export function TableZone({
     ? game.interactions.find(shuffle.interaction)
     : undefined;
   const shuffleProps = shuffleAction?.getSubmitProps(shuffle?.params);
+  const refillAction = refill
+    ? game.interactions.find(refill.interaction)
+    : undefined;
+  const refillProps = refillAction?.getSubmitProps(refill?.params);
+  const canRefill = Boolean(
+    refill &&
+    zone.layout.display === "row" &&
+    cards.length < refill.count &&
+    refillProps &&
+    !refillProps.disabled,
+  );
   const zoneHints = useShortcutHints({
     kind: "zone",
     ...zoneAddress,
@@ -385,6 +397,15 @@ export function TableZone({
           {zone.name}
         </span>
       )}
+      {canRefill && refill && refillProps ? (
+        <button
+          {...refillProps}
+          className="db-zone-refill"
+          aria-label={text.refillZone(zone.name, refill.count)}
+        >
+          {text.refill}
+        </button>
+      ) : null}
     </DropArea>
   );
   return (

@@ -9,6 +9,7 @@ const en = {
   move: "Move",
   deal: "Deal",
   draw: "Draw",
+  refill: "Refill",
   flip: "Flip",
   exhaust: "Exhaust / ready",
   addDamage: "+1 damage",
@@ -25,6 +26,7 @@ const ja: typeof en = {
   move: "移動",
   deal: "配る",
   draw: "引く",
+  refill: "補充",
   flip: "裏返す",
   exhaust: "消耗／回復",
   addDamage: "ダメージを1増やす",
@@ -64,6 +66,7 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
   en: {
     deal: "dealt cards to everyone",
     draw: "drew a card",
+    refill: "refilled a zone",
     playCard: "played a card",
     move: "moved cards",
     reorder: "reordered cards",
@@ -78,6 +81,7 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
   ja: {
     deal: "全員にカードを配りました",
     draw: "カードを引きました",
+    refill: "ゾーンを補充しました",
     playCard: "カードを出しました",
     move: "カードを移動しました",
     reorder: "カードを並べ替えました",
