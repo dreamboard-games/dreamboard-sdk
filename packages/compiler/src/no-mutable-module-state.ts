@@ -162,7 +162,12 @@ function isModuleScope(scope: Scope.Scope | null): boolean {
 function isNonEscapingLocalHelper(
   fnNode: AnyNode,
   scope: Scope.Scope | null,
+  declBlock: AnyNode,
+  sourceCode: Rule.RuleContext["sourceCode"],
+  visited: Set<AnyNode>,
 ): boolean {
+  if (visited.has(fnNode)) return true;
+  visited.add(fnNode);
   let helperName: string | null = null;
   const parent = asNode(fnNode.parent);
   if (fnNode.type === "FunctionDeclaration") {
@@ -183,13 +188,19 @@ function isNonEscapingLocalHelper(
     if (ref.init) return true;
     const id = asNode(ref.identifier);
     const idParent = asNode(id?.parent);
-    return idParent?.type === "CallExpression" && idParent.callee === id;
+    if (idParent?.type !== "CallExpression" || idParent.callee !== id) {
+      return false;
+    }
+    return isInsideSingleCallContext(idParent, declBlock, sourceCode, visited);
   });
 }
 
 function isSingleCallCallback(
   fnNode: AnyNode,
   scope: Scope.Scope | null,
+  declBlock: AnyNode,
+  sourceCode: Rule.RuleContext["sourceCode"],
+  visited: Set<AnyNode>,
 ): boolean {
   const parent = asNode(fnNode.parent);
   if (!parent) return false;
@@ -206,10 +217,37 @@ function isSingleCallCallback(
       if (name && SYNC_CALLBACK_METHODS.has(name)) return true;
     }
   }
-  return isNonEscapingLocalHelper(fnNode, scope);
+  return isNonEscapingLocalHelper(
+    fnNode,
+    scope,
+    declBlock,
+    sourceCode,
+    visited,
+  );
 }
 
-function collectPatternTargets(raw: unknown, out: AnyNode[] = []): AnyNode[] {
+function isInsideSingleCallContext(
+  node: AnyNode,
+  declBlock: AnyNode,
+  sourceCode: Rule.RuleContext["sourceCode"],
+  visited: Set<AnyNode>,
+): boolean {
+  let fn = enclosingFunction(node);
+  while (fn && fn !== declBlock) {
+    const fnScope = sourceCode.getScope(fn);
+    if (!isSingleCallCallback(fn, fnScope, declBlock, sourceCode, visited)) {
+      return false;
+    }
+    fn = enclosingFunction(fn);
+  }
+  return fn === declBlock;
+}
+
+function collectPatternTargets(
+  raw: unknown,
+  out: AnyNode[] = [],
+  skipRest = false,
+): AnyNode[] {
   const pattern = unwrap(raw);
   if (!pattern) return out;
   switch (pattern.type) {
@@ -218,15 +256,15 @@ function collectPatternTargets(raw: unknown, out: AnyNode[] = []): AnyNode[] {
       out.push(pattern);
       break;
     case "AssignmentPattern":
-      collectPatternTargets(pattern.left, out);
+      collectPatternTargets(pattern.left, out, skipRest);
       break;
     case "RestElement":
-      collectPatternTargets(pattern.argument, out);
+      if (!skipRest) collectPatternTargets(pattern.argument, out, skipRest);
       break;
     case "ArrayPattern":
       if (Array.isArray(pattern.elements)) {
         for (const element of pattern.elements) {
-          collectPatternTargets(element, out);
+          collectPatternTargets(element, out, skipRest);
         }
       }
       break;
@@ -236,9 +274,11 @@ function collectPatternTargets(raw: unknown, out: AnyNode[] = []): AnyNode[] {
           const property = asNode(rawProp);
           if (!property) continue;
           if (property.type === "RestElement") {
-            collectPatternTargets(property.argument, out);
+            if (!skipRest) {
+              collectPatternTargets(property.argument, out, skipRest);
+            }
           } else {
-            collectPatternTargets(property.value, out);
+            collectPatternTargets(property.value, out, skipRest);
           }
         }
       }
@@ -352,13 +392,7 @@ export const noMutableModuleStateRule: Rule.RuleModule = {
       if (isModuleScope(variable.scope)) return false;
       const declBlock = asNode(variable.scope.variableScope.block);
       if (!declBlock || !isFunctionNode(declBlock)) return false;
-      let fn = enclosingFunction(node);
-      while (fn && fn !== declBlock) {
-        const fnScope = sourceCode.getScope(fn);
-        if (!isSingleCallCallback(fn, fnScope)) return true;
-        fn = enclosingFunction(fn);
-      }
-      return false;
+      return !isInsideSingleCallContext(node, declBlock, sourceCode, new Set());
     }
 
     function reportWrite(node: AnyNode, targetName: string, action: string) {
@@ -416,7 +450,8 @@ export const noMutableModuleStateRule: Rule.RuleModule = {
         const scope = sourceCode.getScope(rawNode);
         const root = moduleRootOf(node.init, scope);
         if (!root) return;
-        for (const target of collectPatternTargets(node.id)) {
+        // Rest destructuring (`[...copy]`, `{ ...copy }`) allocates a fresh container, not an alias.
+        for (const target of collectPatternTargets(node.id, [], true)) {
           if (target.type === "Identifier" && typeof target.name === "string") {
             const variable = findVariable(scope, target.name);
             if (variable && !isModuleScope(variable.scope)) {

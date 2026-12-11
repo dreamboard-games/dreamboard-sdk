@@ -183,6 +183,16 @@ describe("runtime mutable module state diagnostics", () => {
       "export function make() { const m = new Map<string, number>();\n  return { dispatch(k: string) { m.set(k, 1); } }; }",
       2,
     ],
+    [
+      "local helper called by an escaping closure",
+      "export function make() { let n = 0;\n  function inc() { return ++n; }\n  return { dispatch() { return inc(); } }; }",
+      2,
+    ],
+    [
+      "chained local helpers called by an escaping closure",
+      "export function make() { let n = 0;\n  const inc = () => ++n;\n  const step = () => inc();\n  return { dispatch() { return step(); } }; }",
+      2,
+    ],
   ])("rejects %s", (_label, source, expectedLine) => {
     const diagnostics = lintRuntimeDeterminism([file(source)]);
     expect(diagnostics).toEqual([
@@ -214,6 +224,7 @@ describe("runtime mutable module state diagnostics", () => {
     const diagnostics = lintRuntimeDeterminism([
       file(`
         export const suits = ["Hearts", "Diamonds", "Clubs", "Spades"] as const;
+        const baseConfig = { a: 1, b: 2 };
         const categories = new Map<string, string>([["a", "Alpha"]]);
         const lookup = new Map<string, number>();
         for (const s of suits) lookup.set(s, s.length);
@@ -234,6 +245,10 @@ describe("runtime mutable module state diagnostics", () => {
           const filtered = suits.filter((s) => s.length > 5).sort();
           const copy = [...suits];
           copy.push("Hearts");
+          const [...restCopy] = suits;
+          restCopy.sort();
+          const { ...objCopy } = baseConfig;
+          objCopy.a = 99;
           const merged = Object.assign({}, { category }, { count: filtered.length });
           let sum = 0;
           const seen = new Set<string>();
