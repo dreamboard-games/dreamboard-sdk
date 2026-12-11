@@ -193,6 +193,10 @@ export function iframeSource(
     reportRenderError,
     presentation,
     resolveAsset: lifecycle.resolveAsset,
+    reportPresentation({ version, busy }) {
+      if (channel && isOpen())
+        send({ type: "runtime.presentation", version, busy });
+    },
     playHaptic(style) {
       if (!negotiated || !isOpen()) return false;
       send({ type: "runtime.haptic", style });

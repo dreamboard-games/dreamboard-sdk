@@ -29,7 +29,13 @@ const ribbonSparks: readonly [number, number][] = [
   [102, 36],
 ];
 
-export function usePresentation<View>(
+/**
+ * Plays the beats `planBeats` derives from each committed change. While a beat
+ * plays, `view` and `phase` hold the moment being shown, so a screen chosen by
+ * phase stays up until its moment ends. It also tells the host whether the UI
+ * is still presenting, so hosts can hold bot turns until it has finished.
+ */
+export function usePresentation<View, Phase extends string = string>(
   view: View | null,
   version: number | undefined,
   perspective: string | undefined,
@@ -59,6 +65,8 @@ export function usePresentation<View>(
   const reduced = useReducedMotion();
   const game = useGame();
   const source = game.getOptions().source;
+  const livePhase = (game.snapshot?.frame.flow.currentPhase ??
+    null) as Phase | null;
   // Derive the first beat before committing the new board, so flights see
   // the fourth card land before a trick is cleared.
   const [transition, setTransition] = useState(() => ({
@@ -66,6 +74,8 @@ export function usePresentation<View>(
     version,
     perspective,
     source,
+    phase: livePhase,
+    heldPhase: livePhase,
     beats: [] as readonly PresentationBeat<View>[],
     continues: false,
   }));
@@ -88,6 +98,8 @@ export function usePresentation<View>(
       version,
       perspective,
       source,
+      phase: livePhase,
+      heldPhase: transition.phase,
       beats,
       // A quick follow-up frame without moments of its own lets the running moment finish.
       continues: consecutive && !beats.some((item) => item.durationMs > 0),
@@ -118,9 +130,19 @@ export function usePresentation<View>(
   const announcement = reduced
     ? transition.beats.find((item) => item.banner)?.banner
     : undefined;
+  const busy = current !== null;
+  useEffect(() => {
+    if (version !== undefined) source.reportPresentation?.({ version, busy });
+  }, [source, version, busy]);
+  // A moment carried over from an earlier frame keeps its banner, not its board.
+  const holding = current !== null && transition.beats.includes(current);
   return {
-    // A moment carried over from an earlier frame keeps its banner, not its board.
-    view: current && transition.beats.includes(current) ? current.view : view,
+    view: holding ? current.view : view,
+    /** The phase on screen: the beat's own, the previous frame's while its moments play, then the live phase. */
+    phase: ((holding ? (current.phase ?? transition.heldPhase) : null) ??
+      livePhase) as Phase | null,
+    /** True while any beat plays. Hosts hold bot turns until it is false. */
+    busy,
     beat: current,
     canSkip,
     announcement,
@@ -130,6 +152,8 @@ export function usePresentation<View>(
 }
 
 export type StageBannerVariant = "pill" | "ribbon" | "toast";
+/** How much a ribbon darkens the table: keep `"dim"` for the few moments that end a round or the game. */
+export type StageBannerScrim = "dim" | "soft" | "none";
 
 export function StageBanner({
   eyebrow,
@@ -137,6 +161,7 @@ export function StageBanner({
   subtitle,
   tone = "neutral",
   variant = "pill",
+  scrim = "dim",
   media,
   canSkip = true,
   dismissLabel,
@@ -144,6 +169,8 @@ export function StageBanner({
   skipLabel,
 }: PresentationBanner & {
   variant?: StageBannerVariant;
+  /** Ribbon only. Defaults to `"dim"`. */
+  scrim?: StageBannerScrim;
   media?: ReactNode;
   canSkip?: boolean;
   dismissLabel?: string;
@@ -210,6 +237,7 @@ export function StageBanner({
       <button
         className="db-stage-banner"
         data-variant="ribbon"
+        data-scrim={scrim}
         data-tone={tone}
         data-can-skip={canSkip || undefined}
         type="button"
@@ -221,7 +249,12 @@ export function StageBanner({
         {body}
       </button>
     ) : (
-      <div className="db-stage-banner" data-variant="ribbon" data-tone={tone}>
+      <div
+        className="db-stage-banner"
+        data-variant="ribbon"
+        data-scrim={scrim}
+        data-tone={tone}
+      >
         {body}
       </div>
     );

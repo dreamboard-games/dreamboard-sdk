@@ -259,6 +259,11 @@ export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
     type: z.literal("runtime.haptic"),
     style: z.enum(["tick", "light", "medium", "heavy", "error", "success"]),
   }),
+  z.strictObject({
+    type: z.literal("runtime.presentation"),
+    version: z.number().int().nonnegative(),
+    busy: z.boolean(),
+  }),
   z
     .object({
       type: z.literal("runtime.capabilities"),

@@ -17,6 +17,16 @@ export interface PresentationBeat<View> {
   haptic?: HapticStyle;
   /** Optional zero-based sequence index forwarded to feedback.playFrame for pitch-stepped cues. */
   step?: number;
+  /** Steps still to travel after this beat in a path move, for a countdown above the piece. */
+  remaining?: number;
+  /** Who or what the beat is about, such as the moving player's ID, for camera focus and callouts. */
+  subject?: string;
+  /**
+   * The phase the UI shows while this beat plays. Defaults to the phase of
+   * the frame before the change, so the previous screen stays up until its
+   * moment finishes. Set it when a beat introduces the next screen.
+   */
+  phase?: string;
 }
 
 export interface PathBeatsOptions<View, Step = string> {
@@ -34,6 +44,10 @@ export interface PathBeatsOptions<View, Step = string> {
   haptic?: HapticStyle | false;
   /** Whether hops block user input until complete (defaults to `true`). */
   blocking?: boolean;
+  /** Who is moving; copied to each beat's `subject`. */
+  subject?: string;
+  /** Holds the landed view this long after the last hop, so the next turn never starts mid-motion. */
+  settleMs?: number;
 }
 
 /** Expands a board movement path into step-by-step presentation beats for usePresentation. */
@@ -45,8 +59,10 @@ export function planPathBeats<View, Step = string>({
   cue = "piece.hop",
   haptic = "tick",
   blocking = true,
+  subject,
+  settleMs = 0,
 }: PathBeatsOptions<View, Step>): PresentationBeat<View>[] {
-  return path.map((space, index) => ({
+  const beats: PresentationBeat<View>[] = path.map((space, index) => ({
     id: `${idPrefix}-${index}`,
     durationMs: stepMs,
     blocking,
@@ -54,7 +70,20 @@ export function planPathBeats<View, Step = string>({
     cue: cue === false ? undefined : cue,
     haptic: haptic === false ? undefined : haptic,
     step: index,
+    remaining: path.length - 1 - index,
+    ...(subject === undefined ? {} : { subject }),
   }));
+  const last = beats.at(-1);
+  if (last && settleMs > 0)
+    beats.push({
+      id: `${idPrefix}-settle`,
+      durationMs: settleMs,
+      blocking,
+      view: last.view,
+      remaining: 0,
+      ...(subject === undefined ? {} : { subject }),
+    });
+  return beats;
 }
 /** Holds projected display values only. New frames, seat changes, skips and disposal retire the old timer. */
 export function presentationFeature<View>() {

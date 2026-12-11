@@ -1,0 +1,130 @@
+# Presentation and pacing
+
+A reducer commits a whole move at once. The UI then shows it as a short
+sequence of moments with `usePresentation`, so players see the roll, the hops
+and the landing instead of a jump. This guide covers how much feedback to give,
+how to keep the right screen up while a moment plays, and how bots wait for it.
+
+## Three levels of feedback
+
+Most events need far less ceremony than it seems. Pick the lowest level that
+makes the event clear.
+
+| Level      | Use it for                                                                   | How                                                                                         |
+| ---------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Board      | Rolls, hops, ramps, hazards, card plays, draft picks: anything routine       | Motion on the piece, a `BoardCallout` above it, a sound cue. No banner and no dimming.      |
+| HUD        | Whose turn it is, scores, items                                              | Grow or glow the active seat's plate and point the camera at their piece.                   |
+| Full stage | The 3–4 moments that end a round or the game, such as a race win or champion | `StageBanner variant="ribbon"` with the default `scrim="dim"`, `blocking`, `minDurationMs`. |
+
+A game that dims the screen for every pick or roll trains players to ignore the
+dimming, and the flashing makes it hard to follow what happened. Use
+`scrim="soft"` or `scrim="none"` for a ribbon that should stand out without
+taking over the table.
+
+Show the motion first and let words confirm it. A callout that appears before
+the piece lands reads as a spoiler; `BoardCallout` waits `delayMs` (260 ms by
+default) before it pops up.
+
+## Keep the screen that a moment belongs to
+
+The live phase moves on as soon as the reducer commits. If the UI picks its
+screen from `game.phase.current`, the last draft pick cuts straight to the race
+board before the pick lands. Use the `phase` that `usePresentation` returns
+instead:
+
+```tsx
+const { view, phase, beat, busy } = usePresentation(
+  game.view,
+  game.snapshot?.version,
+  game.me?.id,
+  planBeats,
+);
+const screen = phase === "draft" ? <DraftScreen /> : <RaceScreen />;
+```
+
+While the beats of a change play, `phase` is the phase of the frame before the
+change. Set `phase` on a beat that introduces the next screen, such as a
+"Ready, set, go" intro, and the screen switches when that beat starts. After
+the last beat, `phase` is the live phase again.
+
+`busy` is true while any beat plays. Disable the viewer's own controls with
+`beat?.blocking` rather than `busy`, so non-blocking beats never lock input.
+
+## Bots wait for the presentation
+
+`usePresentation` reports to the host whether the frame at each version is
+still playing. Hosts hold a bot's move until the frame it would answer has
+finished presenting, so a bot never acts in the middle of a hop or a banner,
+and moves never pile up into a fast replay. The local test source does the
+same: `localSource().playBotTurn()` waits until a mounted `usePresentation` is
+idle. Games need no code for this beyond using `usePresentation`.
+
+End each move with a short hold so the next turn never starts mid-motion:
+`planPathBeats({ settleMs: 380 })` adds a final beat that keeps the landed
+view.
+
+## Path moves
+
+`planPathBeats` expands a path into one beat per step. Each beat carries
+`step` (its index), `remaining` (steps left after it) and, when you pass
+`subject`, who is moving:
+
+```ts
+planPathBeats({
+  path: next.lastMove.path,
+  subject: next.lastMove.actorId,
+  idPrefix: `move-${next.lastMove.id}`,
+  stepMs: 260,
+  settleMs: 380,
+  viewAt: (spaceId) => withPiece(next, next.lastMove.actorId, spaceId),
+});
+```
+
+Show `beat.remaining` as a countdown above `beat.subject`'s piece, and point
+the camera at the same piece.
+
+## Board camera and callouts
+
+For an SVG board, wrap the drawing in `BoardCamera` inside the `<svg>`. It
+eases toward `focus` at `zoom` and never shows past `bounds`. Pass `null` to
+frame the whole board, for example during a race intro:
+
+```tsx
+<svg viewBox="0 0 960 540">
+  <BoardCamera
+    width={960}
+    height={540}
+    focus={busy || isPlaying ? piecePosition(subject) : null}
+    bounds={{ x: 60, y: 20, width: 840, height: 540 }}
+    offset={{ y: 30 }}
+  >
+    <Board />
+    {pieces}
+    {callout && (
+      <BoardCallout key={callout.key} x={at.x} y={at.y} tone="bad">
+        Slid back!
+      </BoardCallout>
+    )}
+  </BoardCamera>
+</svg>
+```
+
+`boardCameraTransform` returns the same translate and scale for boards drawn
+some other way. Give each callout a new `key` per event so it plays again.
+Tones are `neutral`, `good`, `bad` and `accent`; set `--db-callout-fill`,
+`--db-callout-stroke` and `--db-callout-ink` to restyle them.
+
+## Full-screen boards
+
+`TableStage` reserves bands for opponents, the hand and an action dock, which
+suits card games. A board game usually wants the board edge to edge with a
+small HUD floating over it. Use `layout="full-bleed"`: the arena fills the
+stage, `top` floats along the top edge, and `hand` and `footer` float along the
+bottom. Only the HUD's own elements take input, so the board stays clickable
+between them. `footer` is optional in both layouts.
+
+```tsx
+<TableStage layout="full-bleed" top={<Hud />} footer={<Actions />}>
+  <RaceBoard />
+</TableStage>
+```

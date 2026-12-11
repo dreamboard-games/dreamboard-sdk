@@ -9,6 +9,7 @@ import * as z from "zod";
 import { createSourceLifecycle } from "../../headless/sources/lifecycle.js";
 import { immutableCopy } from "../../shared/immutable.js";
 import type {
+  PresentationStatus,
   SourceState,
   SubmitResult,
 } from "../../headless/sources/types.js";
@@ -104,6 +105,21 @@ export function createLocalProvider<
     failure: null,
   });
   let lifecycle: ReturnType<typeof createSourceLifecycle>;
+  // A mounted usePresentation reports here; bot turns wait for it to finish.
+  let presented: PresentationStatus | null = null;
+  let settledWaiters: (() => void)[] = [];
+  function isPresentationSettled() {
+    const version = store.get().snapshot?.version;
+    return (
+      !presented ||
+      version === undefined ||
+      (!presented.busy && presented.version >= version)
+    );
+  }
+  function presentationSettled() {
+    if (isPresentationSettled()) return Promise.resolve();
+    return new Promise<void>((resolve) => settledWaiters.push(resolve));
+  }
   function assertOpen() {
     if (disposed) throw new Error("Local source disposed.");
   }
@@ -271,7 +287,15 @@ export function createLocalProvider<
       assertIdle();
       return lifecycle.source.submit(interactionId, params);
     },
+    reportPresentation(status) {
+      presented = status;
+      if (!isPresentationSettled()) return;
+      const waiters = settledWaiters;
+      settledWaiters = [];
+      for (const resolve of waiters) resolve();
+    },
     async playBotTurn(strategyId) {
+      await presentationSettled();
       assertIdle();
       if (!runtime.decideBot)
         throw new Error(

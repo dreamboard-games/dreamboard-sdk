@@ -162,3 +162,82 @@ test("StageBanner ribbon locks click-to-dismiss until minDurationMs elapses", as
     vi.useRealTimers();
   }
 });
+
+test("usePresentation holds the previous phase while a change plays and reports when it is idle", async () => {
+  vi.useFakeTimers();
+  const { createTable, usePresentation } = await import("./index");
+  const { GameProvider } = createTable<unknown>();
+  const frame = (version: number, currentPhase: string) => ({
+    me: "alice",
+    players: [{ playerId: "alice", displayName: "Alice" }],
+    version,
+    frame: {
+      players: ["alice"],
+      events: [],
+      view: {},
+      flow: {
+        currentPhase,
+        activePlayers: ["alice"],
+        simultaneousPhase: null,
+      },
+      availableInteractions: [],
+      zones: {},
+    },
+  });
+  const test = createTestSource(frame(1, "draft"));
+  const reports: { version: number; busy: boolean }[] = [];
+  const source = {
+    ...test,
+    reportPresentation: (status: { version: number; busy: boolean }) =>
+      reports.push(status),
+  };
+  // The last pick lands on the draft screen; only then does the race screen open.
+  const plan = (previous: number, next: number): PresentationBeat<number>[] =>
+    next === 2
+      ? [
+          { id: "pick", view: next, durationMs: 500 },
+          { id: "intro", view: next, durationMs: 300, phase: "race" },
+        ]
+      : [];
+  const seen: { phase: string | null; busy: boolean; beat: string | null }[] =
+    [];
+  function Probe({ version }: { version: number }) {
+    const { phase, busy, beat } = usePresentation(
+      version,
+      version,
+      "alice",
+      plan,
+    );
+    seen.push({ phase, busy, beat: beat?.id ?? null });
+    return null;
+  }
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const show = (version: number) =>
+    act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <Probe version={version} />
+        </GameProvider>,
+      ),
+    );
+  try {
+    await show(1);
+    expect(seen.at(-1)).toEqual({ phase: "draft", busy: false, beat: null });
+    expect(reports.at(-1)).toEqual({ version: 1, busy: false });
+    await act(async () => test.emit(frame(2, "race")));
+    await show(2);
+    expect(seen.at(-1)).toEqual({ phase: "draft", busy: true, beat: "pick" });
+    expect(reports.at(-1)).toEqual({ version: 2, busy: true });
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(seen.at(-1)).toEqual({ phase: "race", busy: true, beat: "intro" });
+    await act(async () => vi.advanceTimersByTime(300));
+    expect(seen.at(-1)).toEqual({ phase: "race", busy: false, beat: null });
+    expect(reports.at(-1)).toEqual({ version: 2, busy: false });
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+  }
+});

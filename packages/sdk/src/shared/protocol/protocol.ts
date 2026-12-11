@@ -83,6 +83,12 @@ export type PluginToHostPayload =
   | { readonly type: "runtime.tutorialReplay" }
   | { readonly type: "runtime.exitMode" }
   | { readonly type: "runtime.haptic"; readonly style: HapticStyle }
+  | {
+      /** The game UI is (or is no longer) animating the frame at `version`. Hosts hold bot turns until it is idle. */
+      readonly type: "runtime.presentation";
+      readonly version: number;
+      readonly busy: boolean;
+    }
   | { readonly type: "runtime.resume"; readonly pendingClientActionId?: string }
   | {
       readonly type: "runtime.ack";
