@@ -7,6 +7,67 @@ import { SourceValidationError } from "./source-validation-error.js";
 
 export const MAX_SOURCE_FILES = 1024;
 export const MAX_SOURCE_FILE_BYTES = 16 * 1024 * 1024;
+export const MAX_AUDIO_ASSET_BYTES = 5 * 1024 * 1024;
+export const SUPPORTED_AUDIO_ASSET_EXTENSIONS = [
+  ".mp3",
+  ".m4a",
+  ".ogg",
+  ".webm",
+] as const;
+
+const UNCOMPRESSED_AUDIO_EXTENSIONS = new Set([
+  ".wav",
+  ".flac",
+  ".aif",
+  ".aiff",
+]);
+
+function isSupportedAudioExtension(
+  ext: string,
+): ext is (typeof SUPPORTED_AUDIO_ASSET_EXTENSIONS)[number] {
+  return (SUPPORTED_AUDIO_ASSET_EXTENSIONS as readonly string[]).includes(ext);
+}
+
+function isValidAudioBytes(
+  ext: (typeof SUPPORTED_AUDIO_ASSET_EXTENSIONS)[number],
+  bytes: Uint8Array,
+): boolean {
+  if (bytes.byteLength < 4) return false;
+  switch (ext) {
+    case ".ogg":
+      return (
+        bytes[0] === 0x4f &&
+        bytes[1] === 0x67 &&
+        bytes[2] === 0x67 &&
+        bytes[3] === 0x53
+      );
+    case ".webm":
+      return (
+        bytes[0] === 0x1a &&
+        bytes[1] === 0x45 &&
+        bytes[2] === 0xdf &&
+        bytes[3] === 0xa3
+      );
+    case ".m4a":
+      return (
+        bytes.byteLength >= 12 &&
+        bytes[4] === 0x66 &&
+        bytes[5] === 0x74 &&
+        bytes[6] === 0x79 &&
+        bytes[7] === 0x70
+      );
+    case ".mp3": {
+      const hasId3 =
+        bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+      const hasFrameSync =
+        bytes[0] === 0xff &&
+        (bytes[1] & 0xe0) === 0xe0 &&
+        (bytes[1] & 0x18) !== 0x08 &&
+        (bytes[1] & 0x06) !== 0x00;
+      return hasId3 || hasFrameSync;
+    }
+  }
+}
 
 export interface PartitionedSourceTree {
   files: SourceFile[];
@@ -61,7 +122,7 @@ export function partitionSourceTree(
     else
       throw new SourceValidationError(
         "UNSUPPORTED_BINARY_SOURCE",
-        `Source file ${path} is binary. Only images under assets/ may be binary.`,
+        `Source file ${path} is binary. Only images and supported audio under assets/ may be binary.`,
         { path },
       );
   }
@@ -91,11 +152,19 @@ export async function assertCardImagesInSource(
 ) {
   const text = new Map(tree.files.map((file) => [file.path, file.content]));
   const validated = new Set<string>();
-  const declared: Array<{ owner: string; image: string }> = [];
+  const declared: Array<{
+    owner: string;
+    asset: string;
+    allowAudio: boolean;
+  }> = [];
   for (const card of manifest.cardSets.flatMap((set) => set.cards)) {
     for (const image of [card.frontImage, card.backImage]) {
       if (image !== undefined) {
-        declared.push({ owner: `Card ${card.id}`, image });
+        declared.push({
+          owner: `Card ${card.id}`,
+          asset: image,
+          allowAudio: false,
+        });
       }
     }
   }
@@ -103,24 +172,52 @@ export async function assertCardImagesInSource(
     if (pieceType.frontImage !== undefined) {
       declared.push({
         owner: `Piece type ${pieceType.id}`,
-        image: pieceType.frontImage,
+        asset: pieceType.frontImage,
+        allowAudio: false,
       });
     }
   }
-  for (const [key, image] of Object.entries(manifest.assets ?? {})) {
-    declared.push({ owner: `Asset ${key}`, image });
+  for (const [key, asset] of Object.entries(manifest.assets ?? {})) {
+    declared.push({ owner: `Asset ${key}`, asset, allowAudio: true });
   }
-  for (const { owner, image } of declared) {
-    if (validated.has(image)) continue;
-    const content = text.get(image);
+  for (const { owner, asset, allowAudio } of declared) {
+    const cacheKey = `${allowAudio ? "asset" : "image"}:${asset}`;
+    if (validated.has(cacheKey)) continue;
+    const content = text.get(asset);
     const bytes =
-      content === undefined ? tree.assets.get(image) : Buffer.from(content);
+      content === undefined ? tree.assets.get(asset) : Buffer.from(content);
     if (!bytes)
       throw new SourceValidationError(
         "MISSING_CARD_IMAGE",
-        `${owner} uses ${image}, which is not in this commit.`,
-        { path: image },
+        `${owner} uses ${asset}, which is not in this commit.`,
+        { path: asset },
       );
+    const ext = path.extname(asset).toLowerCase();
+    if (allowAudio && UNCOMPRESSED_AUDIO_EXTENSIONS.has(ext)) {
+      throw new SourceValidationError(
+        "UNSUPPORTED_AUDIO_ASSET",
+        `${owner} uses ${asset}, which is an uncompressed audio format. Convert it to .ogg, .webm, .m4a, or .mp3 (up to 5 MiB).`,
+        { path: asset },
+      );
+    }
+    if (allowAudio && isSupportedAudioExtension(ext)) {
+      if (bytes.byteLength > MAX_AUDIO_ASSET_BYTES) {
+        throw new SourceValidationError(
+          "AUDIO_ASSET_TOO_LARGE",
+          `${owner} uses ${asset}, which exceeds the 5 MiB audio asset limit.`,
+          { path: asset },
+        );
+      }
+      if (!isValidAudioBytes(ext, bytes)) {
+        throw new SourceValidationError(
+          "INVALID_AUDIO_ASSET",
+          `${owner} uses ${asset}, which is not a valid ${ext} audio file.`,
+          { path: asset },
+        );
+      }
+      validated.add(cacheKey);
+      continue;
+    }
     try {
       const decoder = sharp(bytes, { animated: true });
       const { format } = await decoder.metadata();
@@ -130,12 +227,12 @@ export async function assertCardImagesInSource(
     } catch (cause) {
       throw new SourceValidationError(
         "INVALID_CARD_IMAGE",
-        `${owner} uses ${image}, which is not a valid supported image.`,
-        { path: image },
+        `${owner} uses ${asset}, which is not a valid supported image.`,
+        { path: asset },
         cause,
       );
     }
-    validated.add(image);
+    validated.add(cacheKey);
   }
 }
 

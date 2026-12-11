@@ -46,6 +46,7 @@ export function createSourceLifecycle(options: {
   );
   let session: Omit<PluginSessionDescriptor, "assets"> | null = null;
   let assetUrls: ReadonlyMap<string, string> | null = null;
+  let assetPathsByUrl: ReadonlyMap<string, string> | null = null;
   const playerSummaries = new Map<string, PluginPlayerSummary>();
   let basis: GameplayBasis | null = null;
   let pending: Pending | null = null;
@@ -147,12 +148,15 @@ export function createSourceLifecycle(options: {
   };
   const resolveAsset = (path: string) =>
     closed ? undefined : assetUrls?.get(path);
+  const resolveAssetPath = (url: string) =>
+    closed ? undefined : assetPathsByUrl?.get(url);
   const source: CommandSource = {
     store: {
       get: () => store.get(),
       subscribe: (listener) => store.subscribe(listener),
     },
     resolveAsset,
+    resolveAssetPath,
     submit: (interactionId, params) => start("submit", interactionId, params),
     cancel: (interactionId) => start("cancel", interactionId),
     dispose: () => close(null),
@@ -160,6 +164,7 @@ export function createSourceLifecycle(options: {
   return {
     source,
     resolveAsset,
+    resolveAssetPath,
     retry() {
       if (closed || !pending) return;
       try {
@@ -182,12 +187,17 @@ export function createSourceLifecycle(options: {
       }
       session ??= immutableCopy(parsed);
       // Hosts repeat initialization until ready; the first delivery wins.
-      assetUrls ??= new Map(
-        Object.entries(assets ?? {}).map(([path, blob]) => [
-          path,
-          URL.createObjectURL(blob),
-        ]),
-      );
+      if (!assetUrls) {
+        const urls = new Map<string, string>();
+        const pathsByUrl = new Map<string, string>();
+        for (const [path, blob] of Object.entries(assets ?? {})) {
+          const url = URL.createObjectURL(blob);
+          urls.set(path, url);
+          pathsByUrl.set(url, path);
+        }
+        assetUrls = urls;
+        assetPathsByUrl = pathsByUrl;
+      }
     },
     // Transport adapters admit frames before entering this shared lifecycle.
     frame(parsed: PluginGameplayFrame, acknowledgedClientActionId?: string) {

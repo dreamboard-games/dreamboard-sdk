@@ -53,10 +53,14 @@ exports[`public export surface > reducer export names are stable 1`] = `
 
 exports[`public export surface > root export names are stable 1`] = `
 [
+  "AmbientCommandSchema",
+  "AmbientCommandSourceSchema",
   "AmbiguousTargetError",
   "AuthAcceptedFrameSchema",
   "AuthConnectFrameSchema",
   "AuthRefreshFrameSchema",
+  "BUILT_IN_AMBIENT_TRACK_IDS",
+  "BuiltInAmbientTrackIdSchema",
   "CancelInteractionCommandSchema",
   "ClientGameplayFrameSchema",
   "CompactGameplayFrameSchema",
@@ -107,6 +111,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "TutorialStepSchema",
   "ViewCardSchema",
   "ZoneHandlesSnapshotSchema",
+  "ambientCommandsEqual",
   "boardEdgeId",
   "boardFeature",
   "boardSpaceHostId",
@@ -136,6 +141,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "hostSource",
   "hydrateCompactGameplayFrame",
   "iframeSource",
+  "isBuiltInAmbientTrackId",
   "isCardTargetInput",
   "isMultiCardTargetInput",
   "isPositionDropTarget",

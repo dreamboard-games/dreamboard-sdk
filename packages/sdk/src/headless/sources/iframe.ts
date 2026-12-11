@@ -1,3 +1,8 @@
+import {
+  AmbientCommandSchema,
+  ambientCommandsEqual,
+  type AmbientCommand,
+} from "../../shared/ambient.js";
 import type { TutorialProgress } from "../../shared/tutorial.js";
 import {
   DREAMBOARD_PLUGIN_PROTOCOL,
@@ -51,6 +56,8 @@ export function iframeSource(
   let channel: { id: string; origin: string } | null = null;
   let pendingRenderError: Error | null = null;
   let negotiated = false;
+  let desiredAmbient: AmbientCommand | null | undefined = undefined;
+  let lastSentAmbient: AmbientCommand | null | undefined = undefined;
   let sequence = 0;
   let receivedSequence = -1;
   const send = (payload: PluginToHostPayload) => {
@@ -167,6 +174,14 @@ export function iframeSource(
         if (payload.session.preferences || payload.session.mode)
           update(payload.session.preferences, payload.session.mode);
         send({ type: "runtime.ready" });
+        if (
+          desiredAmbient !== undefined &&
+          (lastSentAmbient === undefined ||
+            !ambientCommandsEqual(lastSentAmbient, desiredAmbient))
+        ) {
+          send({ type: "runtime.ambient", ambient: desiredAmbient });
+          lastSentAmbient = desiredAmbient;
+        }
       }
     } else if (payload.type === "gameplay.frame")
       lifecycle.frame(payload.frame, payload.acknowledgedClientActionId);
@@ -193,6 +208,20 @@ export function iframeSource(
     reportRenderError,
     presentation,
     resolveAsset: lifecycle.resolveAsset,
+    resolveAssetPath: lifecycle.resolveAssetPath,
+    setAmbient(ambient: AmbientCommand | null) {
+      const normalized =
+        ambient === null ? null : AmbientCommandSchema.parse(ambient);
+      if (
+        desiredAmbient !== undefined &&
+        ambientCommandsEqual(desiredAmbient, normalized)
+      )
+        return;
+      desiredAmbient = normalized;
+      if (!channel || !isOpen()) return;
+      send({ type: "runtime.ambient", ambient: normalized });
+      lastSentAmbient = normalized;
+    },
     reportPresentation(status: PresentationStatus | null) {
       if (!channel || !isOpen()) return;
       const version =
@@ -228,6 +257,8 @@ export function iframeSource(
   } satisfies CommandSource & {
     presentation: typeof presentation;
     resolveAsset(path: string): string | undefined;
+    resolveAssetPath(url: string): string | undefined;
+    setAmbient(ambient: AmbientCommand | null): void;
     exitMode(): void;
     nextTutorialStep(): void;
     prevTutorialStep(): void;

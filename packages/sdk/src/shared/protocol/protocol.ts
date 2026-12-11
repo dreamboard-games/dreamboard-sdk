@@ -1,3 +1,4 @@
+import type { AmbientCommand } from "../ambient.js";
 import type { HapticStyle } from "../haptics.js";
 import type { TutorialProgress } from "../tutorial.js";
 import type {
@@ -83,6 +84,10 @@ export type PluginToHostPayload =
   | { readonly type: "runtime.tutorialReplay" }
   | { readonly type: "runtime.exitMode" }
   | { readonly type: "runtime.haptic"; readonly style: HapticStyle }
+  | {
+      readonly type: "runtime.ambient";
+      readonly ambient: AmbientCommand | null;
+    }
   | {
       /** The game UI is (or is no longer) animating the frame at `version`. Hosts hold bot turns until it is idle. */
       readonly type: "runtime.presentation";
