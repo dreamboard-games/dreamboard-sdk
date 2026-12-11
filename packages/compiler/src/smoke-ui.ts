@@ -88,6 +88,44 @@ async function renderUi(input: UiRenderInput): Promise<UiRenderResult> {
       Reflect.set(win.URL, "revokeObjectURL", () => {});
     }
 
+    // happy-dom resolves inherited CSS variables lazily without cycle detection,
+    // which throws RangeError on valid parent/child re-bindings such as
+    // `.db-table-table { --surface-card-w: var(--card-w, ...) }` +
+    // `:where(.db-table-table > *) { --card-w: var(--surface-card-w); }`.
+    const isRangeError = (error: unknown): boolean =>
+      typeof error === "object" &&
+      error !== null &&
+      Reflect.get(error, "name") === "RangeError";
+    const originalGetComputedStyle = win.getComputedStyle.bind(win);
+    win.getComputedStyle = (...args) => {
+      const style = originalGetComputedStyle(...args);
+      return new Proxy(style, {
+        get(target, prop) {
+          try {
+            const value: unknown = Reflect.get(target, prop, target);
+            if (typeof value === "function") {
+              return (...fnArgs: unknown[]) => {
+                try {
+                  return Reflect.apply(
+                    value as (...args: unknown[]) => unknown,
+                    target,
+                    fnArgs,
+                  );
+                } catch (error) {
+                  if (isRangeError(error)) return "";
+                  throw error;
+                }
+              };
+            }
+            return value;
+          } catch (error) {
+            if (isRangeError(error)) return "";
+            throw error;
+          }
+        },
+      });
+    };
+
     const sendToIframe = (payload: HostToPluginEnvelope["payload"]) => {
       const envelope: HostToPluginEnvelope = {
         protocol: DREAMBOARD_PLUGIN_PROTOCOL,
