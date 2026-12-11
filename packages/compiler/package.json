@@ -1,6 +1,6 @@
 {
   "name": "@dreamboard-games/compiler",
-  "version": "0.5.0-alpha.58",
+  "version": "0.5.0-alpha.59",
   "description": "Compile Dreamboard game sources into reducer and UI bundles.",
   "type": "module",
   "engines": {
