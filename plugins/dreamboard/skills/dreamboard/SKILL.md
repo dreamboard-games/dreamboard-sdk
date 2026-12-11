@@ -306,8 +306,7 @@ manifests, boards, phases and interactions for rules; `BoardTargets`,
 `SquareGrid`, CSS theme tokens, `Dice` and `Resources` for the table; and the UI styling
 guide for the look. The `hex-network-trading` and `hearts` reference games show
 complete boards and phases. Start with the smallest playable slice of the
-signature mechanic. Keep automated
-rules consistent with the saved rulebook. Use the repository's documented local
+signature mechanic. Keep automated rules consistent with the saved rulebook. When authoring bot strategies, register them with `defineBots(game, { resolve, strategies })` (supporting zero-input, `card`, `tile`, `board.{vertex,edge,space,playerSpace}`, `form.choice`, `form.choiceList`, `form.number`, and fixed or `min..max` distinct `many()` selections), never score cancel/back actions above committing a choice, and verify full matches with `runBotGame` from `@dreamboard-games/sdk/testing` (see `docs/guides/reducer/bots.md` in the SDK repository). Use the repository's documented local
 development and scenario tools when provided, and add or update focused tests for
 changed gameplay behavior. Exercise relevant turns, player views and end conditions;
 for interface changes, inspect the affected interaction in a browser when possible.
