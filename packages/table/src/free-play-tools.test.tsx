@@ -250,6 +250,7 @@ const game = model.assemble({
           piles: ["deck"],
         }),
         draw: unrestricted.draw({ zones: ["hand", "deck", "table"] }),
+        refill: unrestricted.refill({ zones: ["hand", "deck", "table"] }),
         flip: unrestricted.flip({ zones: ["hand"] }),
       },
     }),
@@ -1103,6 +1104,61 @@ it("drags a top card from DrawPile onto any valid zone when resolveDropParams is
       (slot) => slot.zoneId === "table" && slot.hostId === "table",
     )?.count;
     expect(afterTable).toBe((beforeTable ?? 0) + 1);
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
+  }
+});
+
+it("refills a market row up to its target count with a single button click", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, TableZone } = createTable<typeof game>();
+  await source.apply({
+    actor: { seat: 0 },
+    interactionId: "finish",
+    params: {},
+  });
+  const marketZone = {
+    id: "table",
+    name: "Market",
+    scope: "shared",
+    visibility: "public",
+    layout: { display: "row", refill: { from: "deck", count: 4 } },
+  } as const;
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <TableZone
+            zone={marketZone}
+            hostId="table"
+            {...freePlayZoneProps(marketZone, "table", {
+              move: "sandbox.move",
+              refill: "sandbox.refill",
+            })}
+          />
+        </GameProvider>,
+      ),
+    );
+    const refillBtn = host.querySelector<HTMLButtonElement>(
+      'button.db-zone-refill[aria-label="Refill Market to 4"]',
+    );
+    expect(refillBtn).not.toBeNull();
+    await act(async () => refillBtn!.click());
+    const slots = (source.inspect().frame.view as FreePlayView).slots;
+    expect(
+      slots.find((slot) => slot.zoneId === "table" && slot.hostId === "table")
+        ?.count,
+    ).toBe(4);
+    expect(
+      slots.find((slot) => slot.zoneId === "deck" && slot.hostId === "table")
+        ?.count,
+    ).toBe(1);
+    expect(host.querySelector("button.db-zone-refill")).toBeNull();
   } finally {
     await act(async () => root.unmount());
     source.dispose();

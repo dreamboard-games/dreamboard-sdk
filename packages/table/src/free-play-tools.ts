@@ -131,6 +131,15 @@ export interface FreePlayTools<
     S,
     { source: ChoiceInput<string>; destination: ChoiceInput<string> }
   >;
+  refill(options: { zones: readonly ZoneOf<C>[] }): PhaseAction<
+    C,
+    S,
+    {
+      source: ChoiceInput<string>;
+      destination: ChoiceInput<string>;
+      target: ReturnType<Phase<C>["inputs"]["form"]["number"]>;
+    }
+  >;
   deal(options: { from: readonly ZoneOf<C>[]; to: ZoneOf<C> }): PhaseAction<
     C,
     S,
@@ -529,6 +538,62 @@ export function freePlayTools<
             count: 1,
           });
           track(actions, input.playerId, { kind: "draw" });
+        },
+      });
+    },
+    refill({ zones }: Zones) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.refill },
+        inputs: {
+          source: choice(zones, true, 1),
+          destination: choice(zones, false),
+          target: phase.inputs.form.number({
+            min: 1,
+            max: 50,
+            defaultValue: 1,
+          }),
+        },
+        rules: [
+          {
+            id: "refill-destination",
+            errorCode: "INVALID_PARAMS",
+            validate: ({ state, input }) => {
+              const from = slot(state, zones, input.params.source);
+              const dest = slot(state, zones, input.params.destination);
+              const target = input.params.target;
+              if (
+                from.id === dest.id ||
+                !Number.isInteger(target) ||
+                target < 1
+              )
+                return false;
+              const stock = state.table.zones[from.zoneId][from.hostId];
+              const existing = state.table.zones[dest.zoneId][dest.hostId];
+              const needed = target - existing.length;
+              if (needed <= 0 || stock.length === 0) return false;
+              return stock
+                .slice(0, Math.min(needed, stock.length))
+                .every(
+                  (id) =>
+                    !!state.table.cards[id] && allowed(state, id, dest.zoneId),
+                );
+            },
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const from = slot(tx.state, zones, input.params.source);
+          const dest = slot(tx.state, zones, input.params.destination);
+          const stock = tx.state.table.zones[from.zoneId][from.hostId];
+          const existing = tx.state.table.zones[dest.zoneId][dest.hostId];
+          const needed = Math.min(
+            input.params.target - existing.length,
+            stock.length,
+          );
+          if (needed > 0) {
+            actions.deal({ from, to: dest, count: needed });
+            track(actions, input.playerId, { kind: "refill" });
+          }
         },
       });
     },

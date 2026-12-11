@@ -26,6 +26,11 @@ export interface ZoneLayout {
   readonly prominence?: "primary" | "secondary";
   /** Optional named shared table section (e.g. "Market") shown as a local tab. */
   readonly section?: string;
+  /** Optional supply deck and target card count for setup fill and one-click Refill. */
+  readonly refill?: {
+    readonly from: string;
+    readonly count: number;
+  };
 }
 export interface TableZoneDefinition<G = unknown> extends ZoneMetadata {
   readonly id: IdOf<G, "zoneId">;
@@ -85,6 +90,10 @@ export interface TableZoneProps<G = unknown> {
   readonly batchDrag?: CardGestureOptions<G>["drag"];
   readonly draw?: TableDrawBinding<G>;
   readonly shuffle?: TableCommand<G>;
+  /** Optional one-click Refill action for market/display rows supplied by a deck. */
+  readonly refill?: TableCommand<G> & {
+    readonly count: number;
+  };
   readonly count?: number;
   readonly openingBack?: string | null;
   readonly renderCard?: RenderCard<G>;

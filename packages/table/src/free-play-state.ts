@@ -16,6 +16,7 @@ const move = z.object({
   kind: z.enum([
     "draw",
     "deal",
+    "refill",
     "playCard",
     "move",
     "reorder",

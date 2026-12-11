@@ -977,3 +977,34 @@ button.db-table-zone-label::after {
   position: absolute;
   inset: -0.5rem -0.25rem;
 }
+
+/* One-click Refill sits quietly in a market row's top-right header. */
+.db-table-game .db-zone-refill {
+  position: absolute;
+  top: var(--row-control-inset, 0.25rem);
+  right: var(--row-control-inset, 0.25rem);
+  z-index: 3;
+  height: 1.5rem;
+  padding-inline: 0.55rem;
+  border: 1px solid var(--table-line);
+  border-radius: var(--row-control-radius, var(--radius-control));
+  background: rgb(20 12 9 / 0.68);
+  color: inherit;
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+}
+.db-table-game .db-zone-refill:hover,
+.db-table-game .db-zone-refill:focus-visible {
+  background: rgb(20 12 9 / 0.9);
+  border-color: color-mix(in srgb, var(--table-foreground) 32%, transparent);
+}
+.db-table-game .db-zone-refill:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.db-table-game .db-table-zone:has(.db-card-browse) .db-zone-refill {
+  right: 6.5rem;
+}

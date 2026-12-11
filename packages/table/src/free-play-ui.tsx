@@ -22,6 +22,7 @@ type ZoneActions = {
   reorder?: string;
   insert?: string;
   shuffle?: string;
+  refill?: string;
 };
 type WhenBound<A, K extends PropertyKey, Props> = K extends keyof A
   ? undefined extends A[K]
@@ -62,6 +63,17 @@ type ManualZoneProps<A extends ZoneActions> = Required<
         params: { slot: string };
       };
     }
+  > &
+  WhenBound<
+    A,
+    "refill",
+    {
+      refill?: {
+        interaction: NonNullable<A["refill"]>;
+        count: number;
+        params: { source: string; destination: string; target: number };
+      };
+    }
   >;
 
 const tableTools = new Set([
@@ -70,6 +82,7 @@ const tableTools = new Set([
   "place",
   "draw",
   "deal",
+  "refill",
   "shuffle",
   "flip",
   "exhaust",
@@ -80,14 +93,19 @@ const tableTools = new Set([
 /** Pass only the interaction keys the phase registers for this zone. Literal keys survive the spread into TableZone. */
 export function freePlayZoneProps<
   const A extends ZoneActions = Record<never, never>,
->(zone: { id: string }, hostId: string, bindings?: A): ManualZoneProps<A>;
+>(
+  zone: { id: string; layout?: ZoneLayout },
+  hostId: string,
+  bindings?: A,
+): ManualZoneProps<A>;
 export function freePlayZoneProps(
-  zone: { id: string },
+  zone: { id: string; layout?: ZoneLayout },
   hostId: string,
   bindings: ZoneActions = {},
 ) {
   const slot = freePlaySlotId(zone.id, hostId);
   const boundTools = Object.values(bindings);
+  const refillConfig = zone.layout?.refill;
   return {
     isPrimaryCardAction: ({ id, key }: { id: string; key: string }) =>
       !tableTools.has(id) && !boundTools.includes(key),
@@ -104,6 +122,19 @@ export function freePlayZoneProps(
     ...(bindings.shuffle && {
       shuffle: { interaction: bindings.shuffle, params: { slot } },
     }),
+    ...(bindings.refill &&
+      refillConfig &&
+      refillConfig.count > 0 && {
+        refill: {
+          interaction: bindings.refill,
+          count: refillConfig.count,
+          params: {
+            source: freePlaySlotId(refillConfig.from, "table"),
+            destination: slot,
+            target: refillConfig.count,
+          },
+        },
+      }),
   };
 }
 export function FreePlayCardFace({
