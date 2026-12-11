@@ -430,6 +430,7 @@ export function TutorialOverlay({
     kicker: string;
     title: string;
     canDismiss: boolean;
+    minDurationMs: number;
     maxDurationMs: number;
   } | null>(null);
   const lastShownBannerRef = useRef<string | null>(null);
@@ -457,8 +458,25 @@ export function TutorialOverlay({
       kicker: chapterBannerConfig.partLabel(partNumber, progress.chapterIndex),
       title: chapter.title,
       canDismiss: minDurationMs === 0,
+      minDurationMs,
       maxDurationMs,
     });
+  }, [
+    chapterBannerKey,
+    chapter,
+    progress.chapterIndex,
+    progress.complete,
+    chapterBannerConfig,
+  ]);
+
+  const {
+    key: activeBannerKey,
+    minDurationMs,
+    maxDurationMs,
+  } = activeBanner ?? { key: null, minDurationMs: 0, maxDurationMs: 0 };
+
+  useEffect(() => {
+    if (!activeBannerKey) return;
 
     let minTimer: ReturnType<typeof setTimeout> | undefined;
     let maxTimer: ReturnType<typeof setTimeout> | undefined;
@@ -467,7 +485,7 @@ export function TutorialOverlay({
       if (minDurationMs > 0) {
         minTimer = setTimeout(() => {
           setActiveBanner((current) =>
-            current?.key === chapterBannerKey
+            current?.key === activeBannerKey
               ? { ...current, canDismiss: true }
               : current,
           );
@@ -475,7 +493,7 @@ export function TutorialOverlay({
       }
       maxTimer = setTimeout(() => {
         setActiveBanner((current) =>
-          current?.key === chapterBannerKey ? null : current,
+          current?.key === activeBannerKey ? null : current,
         );
       }, maxDurationMs);
     };
@@ -493,13 +511,7 @@ export function TutorialOverlay({
       if (minTimer !== undefined) clearTimeout(minTimer);
       if (maxTimer !== undefined) clearTimeout(maxTimer);
     };
-  }, [
-    chapterBannerKey,
-    chapter,
-    progress.chapterIndex,
-    progress.complete,
-    chapterBannerConfig,
-  ]);
+  }, [activeBannerKey, minDurationMs, maxDurationMs]);
 
   useEffect(() => {
     if (!activeBanner) return;
@@ -982,6 +994,7 @@ export function TutorialOverlay({
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
+              event.stopPropagation();
               handleAdvance();
             }
           }}

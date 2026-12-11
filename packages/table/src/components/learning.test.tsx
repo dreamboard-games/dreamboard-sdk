@@ -1,6 +1,6 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { defineTutorial } from "@dreamboard-games/sdk";
-import { act, useState } from "react";
+import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TutorialVignetteProps } from "./learning";
@@ -71,6 +71,9 @@ async function mount(node: React.ReactNode) {
   });
   return {
     host,
+    async rerender(node: React.ReactNode) {
+      await act(async () => root.render(node));
+    },
     async unmount() {
       await act(async () => root.unmount());
       host.remove();
@@ -340,7 +343,7 @@ describe("TutorialOverlay", () => {
         </TutorialVignetteStage>
       );
       const onNext = vi.fn();
-      const mounted = await mount(
+      const overlay = () => (
         <TutorialOverlay
           lesson={lesson}
           progress={{
@@ -355,8 +358,9 @@ describe("TutorialOverlay", () => {
           onNext={onNext}
           onExit={vi.fn()}
           onReplay={vi.fn()}
-        />,
+        />
       );
+      const mounted = await mount(overlay());
 
       try {
         const banner = () =>
@@ -378,6 +382,9 @@ describe("TutorialOverlay", () => {
           mounted.host.querySelector('[data-testid="vignette-cue"]')
             ?.textContent,
         ).toBe("follow");
+
+        // An inline config recreated by the parent preserves the original deadline.
+        await mounted.rerender(overlay());
 
         // Early Space keydown must also be ignored before minDurationMs.
         await act(async () => {
@@ -407,23 +414,25 @@ describe("TutorialOverlay", () => {
         await mounted.unmount();
       }
 
-      // Also verify maxDurationMs auto-close.
+      // StrictMode replays effects during mount. The banner must still auto-close.
       const autoMounted = await mount(
-        <TutorialOverlay
-          lesson={lesson}
-          progress={{
-            chapterIndex: 1,
-            stepIndex: 0,
-            complete: false,
-            canGoBack: true,
-          }}
-          vignettes={{ "trick-loop": SampleVignette }}
-          chapterBanner={{ minDurationMs: 500, maxDurationMs: 1800 }}
-          typewriter={false}
-          onNext={vi.fn()}
-          onExit={vi.fn()}
-          onReplay={vi.fn()}
-        />,
+        <StrictMode>
+          <TutorialOverlay
+            lesson={lesson}
+            progress={{
+              chapterIndex: 1,
+              stepIndex: 0,
+              complete: false,
+              canGoBack: true,
+            }}
+            vignettes={{ "trick-loop": SampleVignette }}
+            chapterBanner={{ minDurationMs: 500, maxDurationMs: 1800 }}
+            typewriter={false}
+            onNext={vi.fn()}
+            onExit={vi.fn()}
+            onReplay={vi.fn()}
+          />
+        </StrictMode>,
       );
       try {
         expect(
@@ -566,6 +575,22 @@ describe("TutorialOverlay", () => {
         scrim?.click();
       });
       expect(onNext).toHaveBeenCalledTimes(1);
+
+      scrim?.focus();
+      expect(document.activeElement).toBe(scrim);
+      for (const key of ["Enter", " ", "ArrowRight"]) {
+        onNext.mockClear();
+        await act(async () => {
+          scrim?.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        });
+        expect(onNext, `while pressing "${key}"`).toHaveBeenCalledTimes(1);
+      }
     } finally {
       await mounted.unmount();
     }
