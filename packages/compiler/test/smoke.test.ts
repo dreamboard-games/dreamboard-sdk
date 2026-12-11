@@ -344,3 +344,32 @@ test("CLI runs the smoke gate by default and supports --no-smoke", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 }, 30_000);
+
+test("smoke test tolerates valid parent/child CSS custom property re-bindings in happy-dom", async () => {
+  const entries = (await loadTemplateSources())
+    .filter(
+      (file) => file.path !== "ui/style.css" && file.path !== "ui/index.tsx",
+    )
+    .concat([
+      text(
+        "ui/style.css",
+        `.surface { --surface-card-w: var(--card-w, 4rem); }
+         .surface > * { --card-w: var(--surface-card-w); min-width: var(--card-w); }`,
+      ),
+      text(
+        "ui/index.tsx",
+        `import "./style.css";
+         const root = document.getElementById("root")!;
+         const surface = document.createElement("div");
+         surface.className = "surface";
+         const child = document.createElement("div");
+         child.textContent = "Ready";
+         surface.append(child);
+         root.append(surface);
+         void getComputedStyle(child).minWidth;
+         void getComputedStyle(child).getPropertyValue("min-width");`,
+      ),
+    ]);
+  const result = await compileAndSmoke(entries);
+  expect(result).toEqual({ kind: "passed" });
+}, 30_000);
