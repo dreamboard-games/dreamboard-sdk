@@ -1,6 +1,6 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { defineTutorial } from "@dreamboard-games/sdk";
-import { act, useState } from "react";
+import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TutorialVignetteProps } from "./learning";
@@ -40,6 +40,25 @@ const lesson = defineTutorial({
         },
       ],
     },
+    {
+      id: "basics",
+      title: "The basics of trick-taking",
+      setup: { players: 2, learnerSeat: 1, seed: 2 },
+      steps: [
+        {
+          kind: "explain",
+          vignette: "trick-loop",
+          prompts: [
+            { text: "Follow the led suit.", cue: "follow" },
+            { text: "Cut with trump.", cue: "trump" },
+          ],
+        },
+        {
+          kind: "explain",
+          prompts: [{ text: "Notice all four cards on the table." }],
+        },
+      ],
+    },
   ],
 });
 
@@ -52,6 +71,9 @@ async function mount(node: React.ReactNode) {
   });
   return {
     host,
+    async rerender(node: React.ReactNode) {
+      await act(async () => root.render(node));
+    },
     async unmount() {
       await act(async () => root.unmount());
       host.remove();
@@ -299,6 +321,333 @@ describe("TutorialOverlay", () => {
       expect(onPrev).toHaveBeenCalledTimes(1);
     } finally {
       await mounted.unmount();
+    }
+  });
+
+  it("shows a chapter intro banner with minDurationMs dismiss guard and maxDurationMs auto-close", async () => {
+    vi.useFakeTimers();
+    const originalRaf = globalThis.requestAnimationFrame;
+    const originalCancelRaf = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (cb) => {
+      cb(0);
+      return 1;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+
+    try {
+      const { TutorialOverlay, TutorialVignetteStage } =
+        await import("./learning");
+      const SampleVignette = ({ cue }: TutorialVignetteProps) => (
+        <TutorialVignetteStage label="Basics">
+          <div data-testid="vignette-cue">{cue}</div>
+        </TutorialVignetteStage>
+      );
+      const onNext = vi.fn();
+      const overlay = () => (
+        <TutorialOverlay
+          lesson={lesson}
+          progress={{
+            chapterIndex: 1,
+            stepIndex: 0,
+            complete: false,
+            canGoBack: true,
+          }}
+          vignettes={{ "trick-loop": SampleVignette }}
+          chapterBanner={{ minDurationMs: 800, maxDurationMs: 2500 }}
+          typewriter={false}
+          onNext={onNext}
+          onExit={vi.fn()}
+          onReplay={vi.fn()}
+        />
+      );
+      const mounted = await mount(overlay());
+
+      try {
+        const banner = () =>
+          mounted.host.querySelector<HTMLElement>(
+            ".db-tutorial-chapter-banner",
+          );
+        expect(banner()).not.toBeNull();
+        expect(banner()?.textContent).toContain("Part 1");
+        expect(banner()?.textContent).toContain("The basics of trick-taking");
+        expect(banner()?.hasAttribute("data-ready")).toBe(false);
+
+        // Early click before minDurationMs must not dismiss banner or advance vignette.
+        await act(async () => {
+          vi.advanceTimersByTime(400);
+          banner()?.click();
+        });
+        expect(banner()).not.toBeNull();
+        expect(
+          mounted.host.querySelector('[data-testid="vignette-cue"]')
+            ?.textContent,
+        ).toBe("follow");
+
+        // An inline config recreated by the parent preserves the original deadline.
+        await mounted.rerender(overlay());
+
+        // Early Space keydown must also be ignored before minDurationMs.
+        await act(async () => {
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+        });
+        expect(banner()).not.toBeNull();
+        expect(
+          mounted.host.querySelector('[data-testid="vignette-cue"]')
+            ?.textContent,
+        ).toBe("follow");
+
+        // After minDurationMs, data-ready is set and click dismisses without advancing the vignette.
+        await act(async () => {
+          vi.advanceTimersByTime(450);
+        });
+        expect(banner()?.getAttribute("data-ready")).toBe("true");
+        await act(async () => {
+          banner()?.click();
+        });
+        expect(banner()).toBeNull();
+        expect(
+          mounted.host.querySelector('[data-testid="vignette-cue"]')
+            ?.textContent,
+        ).toBe("follow");
+        expect(onNext).not.toHaveBeenCalled();
+      } finally {
+        await mounted.unmount();
+      }
+
+      // StrictMode replays effects during mount. The banner must still auto-close.
+      const autoMounted = await mount(
+        <StrictMode>
+          <TutorialOverlay
+            lesson={lesson}
+            progress={{
+              chapterIndex: 1,
+              stepIndex: 0,
+              complete: false,
+              canGoBack: true,
+            }}
+            vignettes={{ "trick-loop": SampleVignette }}
+            chapterBanner={{ minDurationMs: 500, maxDurationMs: 1800 }}
+            typewriter={false}
+            onNext={vi.fn()}
+            onExit={vi.fn()}
+            onReplay={vi.fn()}
+          />
+        </StrictMode>,
+      );
+      try {
+        expect(
+          autoMounted.host.querySelector(".db-tutorial-chapter-banner"),
+        ).not.toBeNull();
+        await act(async () => {
+          vi.advanceTimersByTime(1850);
+        });
+        expect(
+          autoMounted.host.querySelector(".db-tutorial-chapter-banner"),
+        ).toBeNull();
+      } finally {
+        await autoMounted.unmount();
+      }
+    } finally {
+      globalThis.requestAnimationFrame = originalRaf;
+      globalThis.cancelAnimationFrame = originalCancelRaf;
+      vi.useRealTimers();
+    }
+  });
+
+  it("enlarges inspectable TutorialVignetteCard on click and Alt+hover without advancing the tutorial", async () => {
+    const { TutorialOverlay, TutorialVignetteStage, TutorialVignetteCard } =
+      await import("./learning");
+    const CardVignette = ({ cue }: TutorialVignetteProps) => (
+      <TutorialVignetteStage label="Inspect demo">
+        <div data-testid="vignette-cue">{cue}</div>
+        <TutorialVignetteCard src="/cards/blade.png" alt="Blade" />
+        <TutorialVignetteCard
+          src="/cards/blank.png"
+          alt="Locked card"
+          inspectable={false}
+        />
+      </TutorialVignetteStage>
+    );
+    const onNext = vi.fn();
+    const mounted = await mount(
+      <TutorialOverlay
+        lesson={lesson}
+        progress={{
+          chapterIndex: 0,
+          stepIndex: 0,
+          complete: false,
+          canGoBack: false,
+        }}
+        vignettes={{ "trick-loop": CardVignette }}
+        typewriter={false}
+        onNext={onNext}
+        onExit={vi.fn()}
+        onReplay={vi.fn()}
+      />,
+    );
+
+    try {
+      const inspectableFrames = mounted.host.querySelectorAll<HTMLElement>(
+        ".db-vignette-card-frame[data-inspectable]",
+      );
+      expect(inspectableFrames.length).toBe(1);
+
+      // Clicking the card opens a pinned lightbox and does NOT advance the prompt.
+      await act(async () => {
+        inspectableFrames[0]?.click();
+      });
+      const lightbox = () =>
+        mounted.host.querySelector<HTMLElement>(".db-vignette-lightbox");
+      expect(lightbox()?.getAttribute("data-pinned")).toBe("true");
+      expect(lightbox()?.querySelector("img")?.getAttribute("src")).toBe(
+        "/cards/blade.png",
+      );
+      expect(
+        mounted.host.querySelector('[data-testid="vignette-cue"]')?.textContent,
+      ).toBe("lead");
+      expect(onNext).not.toHaveBeenCalled();
+
+      // Escape closes the pinned lightbox.
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      });
+      expect(lightbox()).toBeNull();
+
+      // Alt+hover opens ephemeral preview and mouseleave closes it.
+      await act(async () => {
+        inspectableFrames[0]?.dispatchEvent(
+          new MouseEvent("mouseover", { bubbles: true, altKey: true }),
+        );
+      });
+      expect(lightbox()).not.toBeNull();
+      expect(lightbox()?.hasAttribute("data-pinned")).toBe(false);
+
+      await act(async () => {
+        inspectableFrames[0]?.dispatchEvent(
+          new MouseEvent("mouseout", { bubbles: true }),
+        );
+      });
+      expect(lightbox()).toBeNull();
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
+  it("supports liveExplainTapToContinue, showSkip={false}, empty heading, and optional showPromptDots", async () => {
+    const { TutorialOverlay, TutorialVignetteStage } =
+      await import("./learning");
+    const onNext = vi.fn();
+    const mounted = await mount(
+      <TutorialOverlay
+        lesson={lesson}
+        progress={{
+          chapterIndex: 1,
+          stepIndex: 1,
+          complete: false,
+          canGoBack: true,
+        }}
+        showSkip={false}
+        liveExplainTapToContinue
+        titleIcon={null}
+        labels={{ heading: "" }}
+        typewriter={false}
+        onNext={onNext}
+        onExit={vi.fn()}
+        onReplay={vi.fn()}
+      />,
+    );
+
+    try {
+      expect(findButton(mounted.host, "Skip")).toBeUndefined();
+      expect(findButton(mounted.host, "Continue")).toBeUndefined();
+      expect(mounted.host.querySelector(".db-tutorial-heading")).toBeNull();
+      expect(
+        mounted.host
+          .querySelector(".db-tutorial-coach")
+          ?.getAttribute("data-live-explain"),
+      ).toBe("true");
+
+      const scrim = mounted.host.querySelector<HTMLElement>(
+        ".db-tutorial-explain-scrim",
+      );
+      expect(scrim).not.toBeNull();
+      await act(async () => {
+        scrim?.click();
+      });
+      expect(onNext).toHaveBeenCalledTimes(1);
+
+      scrim?.focus();
+      expect(document.activeElement).toBe(scrim);
+      for (const key of ["Enter", " ", "ArrowRight"]) {
+        onNext.mockClear();
+        await act(async () => {
+          scrim?.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        });
+        expect(onNext, `while pressing "${key}"`).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      await mounted.unmount();
+    }
+
+    // Prompt dots are hidden by default and appear when showPromptDots is enabled.
+    const SampleVignette = () => (
+      <TutorialVignetteStage label="Dots">
+        <span>body</span>
+      </TutorialVignetteStage>
+    );
+    const defaultDots = await mount(
+      <TutorialOverlay
+        lesson={lesson}
+        progress={{
+          chapterIndex: 0,
+          stepIndex: 0,
+          complete: false,
+          canGoBack: false,
+        }}
+        vignettes={{ "trick-loop": SampleVignette }}
+        typewriter={false}
+        onNext={vi.fn()}
+        onExit={vi.fn()}
+        onReplay={vi.fn()}
+      />,
+    );
+    try {
+      expect(
+        defaultDots.host.querySelector(".db-tutorial-prompt-dots"),
+      ).toBeNull();
+    } finally {
+      await defaultDots.unmount();
+    }
+
+    const withDots = await mount(
+      <TutorialOverlay
+        lesson={lesson}
+        progress={{
+          chapterIndex: 0,
+          stepIndex: 0,
+          complete: false,
+          canGoBack: false,
+        }}
+        vignettes={{ "trick-loop": SampleVignette }}
+        showPromptDots
+        typewriter={false}
+        onNext={vi.fn()}
+        onExit={vi.fn()}
+        onReplay={vi.fn()}
+      />,
+    );
+    try {
+      expect(
+        withDots.host.querySelectorAll(".db-tutorial-prompt-dot").length,
+      ).toBe(2);
+    } finally {
+      await withDots.unmount();
     }
   });
 });

@@ -93,7 +93,7 @@ Each lesson declares `title`, optional `estimatedSeconds`, and one or more `chap
 
 Pass `ui/tutorial.json` through `defineTutorial` from `@dreamboard-games/sdk`. Wire `onNext`, `onPrev`, `onReplay`, and `onExit` from `iframeSource`, and pass a `vignettes` map for animated explanation stages plus `renderCardFocus` for zoomed card callouts.
 
-`TutorialOverlay` includes controllable typewriter playback (tap to finish the current line, tap again to advance; `typewriter={false}` or `{ charsPerSecond }` to customize; instant under `prefers-reduced-motion`), a Back button (`onPrev`) that steps back through prompts and restores host checkpoints across steps/chapters, keyboard navigation (`Space`/`Enter`/`ArrowRight` and `ArrowLeft`), and responsive mobile + desktop layouts.
+`TutorialOverlay` includes controllable typewriter playback (tap to finish the current line, tap again to advance; `typewriter={false}` or `{ charsPerSecond }` to customize; instant under `prefers-reduced-motion`), a fixed 2-line coach body that avoids vertical layout jumps, a dimmed cinematic chapter intro banner when entering vignette chapters (`chapterBanner` with configurable `minDurationMs` dismiss guard and `maxDurationMs` auto-close, skipping chapter 0's hook by default), click and `Alt`+hover card enlargement on every `TutorialVignetteCard` with image art (`inspectable` defaults to `true`), optional live-table tap-anywhere progression (`liveExplainTapToContinue`), optional Skip visibility (`showSkip`), a Back button (`onPrev`) that steps back through prompts and restores host checkpoints across steps/chapters, keyboard navigation (`Space`/`Enter`/`ArrowRight` and `ArrowLeft`), and responsive mobile + desktop layouts.
 
 ```tsx
 import { useState } from "react";
