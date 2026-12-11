@@ -8,6 +8,7 @@
 <!-- api: root SourceSnapshot -->
 <!-- api: root SubmitResult -->
 <!-- api: testing localSource -->
+<!-- api: testing runBotGame -->
 <!-- api: testing scenarioSource -->
 <!-- api: testing createTestSource -->
 <!-- api: testing LocalCheckpoint -->
@@ -37,8 +38,8 @@ store and dispose. Command sources provide submit/cancel; their transport detail
 remain private. `SubmitResult` discriminates accepted from rejection; exceptions
 are not the only failure path.
 
-Local sources expose `switchSeat(playerId)`, `checkpoint`, `restore(unknown)`,
-`inspect`, `explore({ maxEvaluations })`, and typed `apply(command)`. Checkpoints
+Local sources expose `switchSeat(playerId)`, `playBotTurn(strategyId)`, `checkpoint`, `restore(unknown)`,
+`inspect`, `explore({ maxEvaluations })`, and typed `apply(command)`. `runBotGame(definition, { bundle, strategies, seed, maxSteps? })` drives a full or bounded bot match on a local source and detects stalls and repeated-state loops. Checkpoints
 contain hidden authoritative state and are strictly local developer data. Restore
 validates before mutation and publishes a fresh revision. A provider or instance
 owns its source: do not share one source between independently owned instances.

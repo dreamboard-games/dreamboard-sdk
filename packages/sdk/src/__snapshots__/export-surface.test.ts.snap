@@ -182,6 +182,7 @@ exports[`public export surface > testing export names are stable 1`] = `
   "probeScenarioCommand",
   "replayScenario",
   "resolveScenarioCheckpoint",
+  "runBotGame",
   "runCandidateVerification",
   "scenarioSource",
   "toScenarioReplayDefinition",
