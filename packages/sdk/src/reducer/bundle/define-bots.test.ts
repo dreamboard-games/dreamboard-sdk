@@ -8,6 +8,9 @@ import type {
 } from "../../shared/protocol/frame";
 import type { InteractionKey } from "../../headless/model";
 import {
+  boardGame,
+  boardPlayerView,
+  boardTileRefs,
   game,
   metadata,
   playerView,
@@ -343,7 +346,7 @@ describe("defineBots", () => {
       },
       category: "resolver_failed",
       message:
-        "Bot card resolver failed. Every eligible card must resolve exactly once.",
+        "Bot target resolver failed. Every eligible target must resolve exactly once.",
     },
     {
       choose: () => {
@@ -380,7 +383,441 @@ describe("defineBots", () => {
     (view: View) => [...view.hand, view.hand[1]],
   ])("requires each eligible card to resolve exactly once", (resolve) => {
     expect(() => setup({ resolve })(seat([playCard]))).toThrow(
-      "Every eligible card must resolve exactly once",
+      "Every eligible target must resolve exactly once",
     );
+  });
+
+  test("scores form.choice options, skips disabled options, and supports null", () => {
+    const choiceOffer = offer("play.form", [
+      {
+        key: "cardId",
+        kind: "form",
+        domain: {
+          type: "choice",
+          choices: [
+            { value: "ace", label: "Ace", disabled: true },
+            { value: "two", label: "Two" },
+            { value: null, label: "None" },
+          ],
+        },
+      },
+    ]);
+    const registered = defineBots(game, {
+      resolve: { card: (view) => view.hand },
+      strategies: [
+        {
+          ...metadata,
+          score: {
+            ...skips,
+            "play.end": "skip",
+            "play.choose": "skip",
+            "passing.submit": "skip",
+            "play.form": ({ cardId }) =>
+              cardId === null ? 10 : cardId === "ace" ? 100 : 1,
+          },
+        },
+      ],
+    });
+    const { decideBot } = createReducerBundle(game, {
+      botStrategies: registered,
+    });
+    expect(
+      decideBot?.({ strategyId: metadata.id, frame: seat([choiceOffer]) }),
+    ).toEqual({
+      interactionId: "form",
+      params: { cardId: null },
+    });
+  });
+
+  test("scores form.choiceList exhaustively and with custom candidates", () => {
+    const choiceListOffer = offer("play.choiceList", [
+      {
+        key: "suits",
+        kind: "form",
+        domain: {
+          type: "choiceList",
+          choices: [
+            { value: "hearts", label: "Hearts" },
+            { value: "spades", label: "Spades", disabled: true },
+            { value: "clubs", label: "Clubs" },
+          ],
+          min: 1,
+          max: 2,
+        },
+      },
+    ]);
+    const exhaustive = createReducerBundle(game, {
+      botStrategies: defineBots(game, {
+        resolve: { card: (view) => view.hand },
+        strategies: [
+          {
+            ...metadata,
+            score: {
+              ...skips,
+              "play.end": "skip",
+              "play.choose": "skip",
+              "passing.submit": "skip",
+              "play.choiceList": ({ suits }) => suits.length,
+            },
+          },
+        ],
+      }),
+    });
+    expect(
+      exhaustive.decideBot?.({
+        strategyId: metadata.id,
+        frame: seat([choiceListOffer]),
+      }),
+    ).toEqual({
+      interactionId: "choiceList",
+      params: { suits: ["hearts", "clubs"] },
+    });
+
+    const custom = createReducerBundle(game, {
+      botStrategies: defineBots(game, {
+        resolve: { card: (view) => view.hand },
+        strategies: [
+          {
+            ...metadata,
+            score: {
+              ...skips,
+              "play.end": "skip",
+              "play.choose": "skip",
+              "passing.submit": "skip",
+              "play.choiceList": {
+                *candidates({ eligible, selection }) {
+                  expect(selection.suits).toEqual({ min: 1, max: 2 });
+                  yield { suits: [eligible.suits[1]] };
+                },
+                score: ({ suits }) => suits.length,
+              },
+            },
+          },
+        ],
+      }),
+    });
+    expect(
+      custom.decideBot?.({
+        strategyId: metadata.id,
+        frame: seat([choiceListOffer]),
+      }),
+    ).toEqual({
+      interactionId: "choiceList",
+      params: { suits: ["clubs"] },
+    });
+  });
+
+  test("scores boundedNumber exhaustively, with custom candidates, and rejects out-of-step proposals", () => {
+    const wagerOffer = offer("play.wager", [
+      {
+        key: "amount",
+        kind: "form",
+        domain: { type: "boundedNumber", min: 0, max: 6, step: 2 },
+      },
+    ]);
+    const visited: number[] = [];
+    const exhaustive = createReducerBundle(game, {
+      botStrategies: defineBots(game, {
+        resolve: { card: (view) => view.hand },
+        strategies: [
+          {
+            ...metadata,
+            score: {
+              ...skips,
+              "play.end": "skip",
+              "play.choose": "skip",
+              "passing.submit": "skip",
+              "play.wager": ({ amount }) => {
+                visited.push(amount);
+                return amount === 4 ? 10 : amount;
+              },
+            },
+          },
+        ],
+      }),
+    });
+    expect(
+      exhaustive.decideBot?.({
+        strategyId: metadata.id,
+        frame: seat([wagerOffer]),
+      }),
+    ).toEqual({
+      interactionId: "wager",
+      params: { amount: 4 },
+    });
+    expect(visited).toEqual([0, 2, 4, 6]);
+
+    const invalid = createReducerBundle(game, {
+      botStrategies: defineBots(game, {
+        resolve: { card: (view) => view.hand },
+        strategies: [
+          {
+            ...metadata,
+            score: {
+              ...skips,
+              "play.end": "skip",
+              "play.choose": "skip",
+              "passing.submit": "skip",
+              "play.wager": {
+                *candidates() {
+                  yield { amount: 3 };
+                },
+                score: () => 1,
+              },
+            },
+          },
+        ],
+      }),
+    });
+    expect(() =>
+      invalid.decideBot?.({
+        strategyId: metadata.id,
+        frame: seat([wagerOffer]),
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        category: "invalid_candidate",
+        interactionKey: "play.wager",
+      }),
+    );
+  });
+
+  test("enumerates variable-size distinct card combinations across min..max", () => {
+    const variableOffer = offer("play.variable", [
+      cardInput("cardIds", ["ace", "two", "three"], {
+        mode: "many",
+        min: 1,
+        max: 2,
+        distinct: true,
+      }),
+    ]);
+    const seen: string[][] = [];
+    const bundle = createReducerBundle(game, {
+      botStrategies: defineBots(game, {
+        resolve: { card: (view) => view.hand },
+        strategies: [
+          {
+            ...metadata,
+            score: {
+              ...skips,
+              "play.end": "skip",
+              "play.choose": "skip",
+              "passing.submit": "skip",
+              "play.variable": ({ cards }) => {
+                seen.push(cards.map((c) => c.id));
+                return cards.reduce((total, c) => total + c.rank, 0);
+              },
+            },
+          },
+        ],
+      }),
+    });
+    expect(
+      bundle.decideBot?.({
+        strategyId: metadata.id,
+        frame: seat([variableOffer]),
+      }),
+    ).toEqual({
+      interactionId: "variable",
+      params: { cardIds: ["two", "three"] },
+    });
+    expect(seen).toEqual([
+      ["ace"],
+      ["two"],
+      ["three"],
+      ["ace", "two"],
+      ["ace", "three"],
+      ["two", "three"],
+    ]);
+  });
+
+  test("scores board vertices, edges, spaces, player spaces, and tiles both raw and resolved", () => {
+    const boardOffer = <Key extends InteractionKey<typeof boardGame>>(
+      interactionKey: Key,
+      inputs: readonly InteractionInputDescriptor[] = [],
+    ): InteractionDescriptor<Key> => {
+      const [phaseName, interactionId] = interactionKey.split(".");
+      return {
+        phaseName,
+        interactionKey,
+        interactionId,
+        label: interactionId,
+        kind: "action",
+        availability: { status: "available" },
+        commit: { mode: "manual" },
+        inputs,
+      };
+    };
+    const boardFrame = (
+      availableInteractions: readonly InteractionDescriptor<
+        InteractionKey<typeof boardGame>
+      >[],
+    ): PluginGameplayFrame => ({
+      ...frame(),
+      availableInteractions,
+      view: boardPlayerView,
+    });
+
+    const vertexOffer = boardOffer("play.claimVertex", [
+      {
+        key: "intersectionId",
+        kind: "board-vertex",
+        domain: {
+          type: "boardTarget",
+          projection: "resolved",
+          targetKind: "vertex",
+          boardId: "frontier",
+          valueKind: "board-id",
+          eligibleTargets: ["v0", "v1"],
+        },
+      },
+    ]);
+    const edgeOffer = boardOffer("play.claimEdges", [
+      {
+        key: "edgeIds",
+        kind: "board-edge",
+        domain: {
+          type: "boardTarget",
+          projection: "resolved",
+          targetKind: "edge",
+          boardId: "frontier",
+          valueKind: "board-id",
+          eligibleTargets: ["e0", "e1"],
+          selection: { mode: "many", min: 1, max: 2, distinct: true },
+        },
+      },
+    ]);
+    const matOffer = boardOffer("play.markMat", [
+      {
+        key: "spot",
+        kind: "board-space",
+        domain: {
+          type: "boardTarget",
+          projection: "resolved",
+          targetKind: "space",
+          boardBaseId: "mat",
+          valueKind: "board-space",
+          eligibleTargets: [
+            { boardId: "mat:player-1", spaceId: "r0c0" },
+            { boardId: "mat:player-1", spaceId: "r0c1" },
+          ],
+        },
+      },
+    ]);
+    const tileOffer = boardOffer("play.pickTile", [
+      {
+        key: "selected",
+        kind: "tile",
+        domain: {
+          type: "tileTarget",
+          projection: "resolved",
+          targetKind: "tile",
+          zoneIds: ["bag"],
+          boardIds: [],
+          eligibleTargets: [...boardTileRefs],
+        },
+      },
+    ]);
+
+    const rawBundle = createReducerBundle(boardGame, {
+      botStrategies: defineBots(boardGame, {
+        strategies: [
+          {
+            ...metadata,
+            score: {
+              "play.claimVertex": ({ intersectionId }) =>
+                intersectionId === "v1" ? 5 : 1,
+              "play.claimEdges": ({ edgeIds }) => edgeIds.length * 3,
+              "play.moveBandits": "skip",
+              "play.markMat": ({ spot }) => (spot.spaceId === "r0c1" ? 9 : 2),
+              "play.pickTile": ({ selected }) =>
+                selected === boardTileRefs[1] ? 7 : 1,
+              "play.pickTiles": "skip",
+              "play.pass": () => 0,
+            },
+          },
+        ],
+      }),
+    });
+    expect(
+      rawBundle.decideBot?.({
+        strategyId: metadata.id,
+        frame: boardFrame([vertexOffer]),
+      }),
+    ).toEqual({
+      interactionId: "claimVertex",
+      params: { intersectionId: "v1" },
+    });
+    expect(
+      rawBundle.decideBot?.({
+        strategyId: metadata.id,
+        frame: boardFrame([edgeOffer]),
+      }),
+    ).toEqual({
+      interactionId: "claimEdges",
+      params: { edgeIds: ["e0", "e1"] },
+    });
+    expect(
+      rawBundle.decideBot?.({
+        strategyId: metadata.id,
+        frame: boardFrame([matOffer]),
+      }),
+    ).toEqual({
+      interactionId: "markMat",
+      params: { spot: { boardId: "mat:player-1", spaceId: "r0c1" } },
+    });
+    expect(
+      rawBundle.decideBot?.({
+        strategyId: metadata.id,
+        frame: boardFrame([tileOffer]),
+      }),
+    ).toEqual({
+      interactionId: "pickTile",
+      params: { selected: boardTileRefs[1] },
+    });
+
+    const resolvedBundle = createReducerBundle(boardGame, {
+      botStrategies: defineBots(boardGame, {
+        resolve: {
+          vertex: (view) => view.vertices,
+          edge: (view) => view.edges,
+          space: (view) => view.playerSpaces,
+          tile: (view) => view.tiles,
+        },
+        strategies: [
+          {
+            ...metadata,
+            score: {
+              "play.claimVertex": ({ intersection }) => intersection.weight,
+              "play.claimEdges": ({ edges }) =>
+                edges.reduce((sum, edge) => sum + edge.length, 0),
+              "play.moveBandits": "skip",
+              "play.markMat": ({ spot }) => spot.yield,
+              "play.pickTile": ({ selected }) => selected.power,
+              "play.pickTiles": "skip",
+              "play.pass": () => 0,
+            },
+          },
+        ],
+      }),
+    });
+    expect(
+      resolvedBundle.decideBot?.({
+        strategyId: metadata.id,
+        frame: boardFrame([vertexOffer, edgeOffer, matOffer, tileOffer]),
+      }),
+    ).toEqual({
+      interactionId: "pickTile",
+      params: { selected: boardTileRefs[1] },
+    });
+    expect(
+      resolvedBundle.decideBot?.({
+        strategyId: metadata.id,
+        frame: boardFrame([matOffer]),
+      }),
+    ).toEqual({
+      interactionId: "markMat",
+      params: { spot: { boardId: "mat:player-1", spaceId: "r0c1" } },
+    });
   });
 });

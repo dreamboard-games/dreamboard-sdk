@@ -1,4 +1,5 @@
 import {
+  boardGame,
   game,
   metadata,
   skips,
@@ -19,6 +20,12 @@ defineBots(game, {
         "play.end": ({ view }) => view.shield,
         "play.choose": ({ selectedCard, view }) =>
           selectedCard.value + view.shield,
+        "play.form": ({ cardId, view }) =>
+          (cardId === "ace" ? 10 : 1) + view.shield,
+        "play.choiceList": ({ suits, view }) => suits.length + view.shield,
+        "play.wager": ({ amount, view }) => amount - view.shield,
+        "play.variable": ({ cards }) =>
+          cards.reduce((score, card) => score + card.value, 0),
         "passing.submit": ({ cards }) => {
           // @ts-expect-error Resolved selections are readonly.
           const mutable: (typeof cards)[number][] = cards;
@@ -58,8 +65,27 @@ defineBots(game, {
 defineBots(game, {
   resolve,
   strategies: [
-    // @ts-expect-error A card-shaped field name cannot type a form collector.
-    { ...metadata, score: { ...allSkipped, "play.form": scoreCard } },
+    {
+      ...metadata,
+      // @ts-expect-error Unsupported resourceMap form collector requires an explicit skip.
+      score: { ...allSkipped, "play.resourceForm": scoreCard },
+    },
+  ],
+});
+defineBots(game, {
+  resolve,
+  strategies: [
+    {
+      ...metadata,
+      score: {
+        ...allSkipped,
+        "play.form": ({ cardId }) => {
+          // @ts-expect-error Form choice passes its choice value, not a resolved card object.
+          void cardId.rank;
+          return 1;
+        },
+      },
+    },
   ],
 });
 defineBots(game, {
@@ -67,13 +93,6 @@ defineBots(game, {
   strategies: [
     // @ts-expect-error Selections allowing repeated picks require an explicit skip.
     { ...metadata, score: { ...allSkipped, "play.repeated": scoreCard } },
-  ],
-});
-defineBots(game, {
-  resolve,
-  strategies: [
-    // @ts-expect-error Variable-size selections require an explicit skip.
-    { ...metadata, score: { ...allSkipped, "play.variable": scoreCard } },
   ],
 });
 defineBots(game, {
@@ -127,6 +146,26 @@ defineBots(game, {
       score: {
         ...allSkipped,
         "play.choose": ({ selectedCard }) => selectedCard.value,
+        "play.variable": {
+          *candidates({ eligible, selection }) {
+            yield { cards: eligible.cards.slice(0, selection.cards.max) };
+          },
+          score: ({ cards }) =>
+            cards.reduce((total, card) => total + card.value, 0),
+        },
+        "play.choiceList": {
+          *candidates({ eligible, selection }) {
+            yield { suits: eligible.suits.slice(0, selection.suits.min) };
+          },
+          score: ({ suits }) => suits.length,
+        },
+        "play.wager": {
+          *candidates({ range }) {
+            yield { amount: range.amount.min };
+            yield { amount: range.amount.max };
+          },
+          score: ({ amount }) => amount,
+        },
         "passing.submit": {
           *candidates({ eligible, selection, view }) {
             // @ts-expect-error Eligible cards retain the readonly array type.
@@ -155,7 +194,7 @@ defineBots(game, {
   strategies: [
     {
       ...metadata,
-      // @ts-expect-error Candidate generators require one fixed unordered selection.
+      // @ts-expect-error Candidate generators are unavailable for single-card choices.
       score: { ...allSkipped, "play.choose": invalidCandidateHandler },
     },
   ],
@@ -180,5 +219,50 @@ defineBots(stagedGame, {
   strategies: [
     // @ts-expect-error A committed-step simultaneous submit must be skipped.
     { ...metadata, score: { ...allSkipped, "passing.submit": scoreCard } },
+  ],
+});
+
+// Board and tile targets work without resolvers (raw client values).
+defineBots(boardGame, {
+  strategies: [
+    {
+      ...metadata,
+      score: {
+        "play.claimVertex": ({ intersectionId, view }) =>
+          intersectionId.length + view.bonus,
+        "play.claimEdges": ({ edgeIds }) => edgeIds.length,
+        "play.moveBandits": ({ hexId }) => hexId.length,
+        "play.markMat": ({ spot }) => spot.boardId.length + spot.spaceId.length,
+        "play.pickTile": ({ selected }) => selected.length,
+        "play.pickTiles": ({ tileIds }) => tileIds.length,
+        "play.pass": ({ view }) => -view.bonus,
+      },
+    },
+  ],
+});
+
+// Board and tile targets resolve into rich view objects when resolvers are supplied.
+defineBots(boardGame, {
+  resolve: {
+    vertex: (view) => view.vertices,
+    edge: (view) => view.edges,
+    space: (view) => view.spaces,
+    tile: (view) => view.tiles,
+  },
+  strategies: [
+    {
+      ...metadata,
+      score: {
+        "play.claimVertex": ({ intersection }) => intersection.weight,
+        "play.claimEdges": ({ edges }) =>
+          edges.reduce((sum, edge) => sum + edge.length, 0),
+        "play.moveBandits": ({ hex }) => hex.yield,
+        "play.markMat": "skip",
+        "play.pickTile": ({ selected }) => selected.power,
+        "play.pickTiles": ({ tiles }) =>
+          tiles.reduce((sum, tile) => sum + tile.power, 0),
+        "play.pass": () => 0,
+      },
+    },
   ],
 });

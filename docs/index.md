@@ -6,7 +6,7 @@
 
 ## Reducers
 
-[Model](guides/reducer/model.md) · [Manifest and boards](guides/reducer/manifest-and-boards.md) · [Phases](guides/reducer/phases.md) · [Interactions and steps](guides/reducer/interactions-and-steps.md) · [View](guides/reducer/view.md) · [Testing](guides/reducer/testing.md)
+[Model](guides/reducer/model.md) · [Manifest and boards](guides/reducer/manifest-and-boards.md) · [Phases](guides/reducer/phases.md) · [Interactions and steps](guides/reducer/interactions-and-steps.md) · [View](guides/reducer/view.md) · [Bots](guides/reducer/bots.md) · [Testing](guides/reducer/testing.md)
 
 ## Headless UI
 
