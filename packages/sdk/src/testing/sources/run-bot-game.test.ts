@@ -67,12 +67,17 @@ const miniGame = authoring.assemble({
                   : [
                       { value: "stage", label: "Stage" },
                       { value: "score", label: "Score +1" },
+                      { value: "roll", label: "Roll" },
                     ],
               defaultValue: ({ choices }) => choices[0]?.value,
             }),
           },
-          reduce({ state, tx, q, input }) {
+          reduce({ state, tx, q, input, random }) {
             const { action } = input.params;
+            if (action === "roll") {
+              random.integer({ minInclusive: 1, maxInclusive: 6 });
+              return;
+            }
             if (action === "stage") {
               tx.patchPublicState({ pendingConfirm: true });
               return;
@@ -141,6 +146,12 @@ const bundle = createReducerBundle(miniGame, {
           "play.choose": "skip",
         },
       },
+      {
+        id: "roller",
+        name: "Roller",
+        description: "Advances the RNG each turn.",
+        score: { "play.choose": ({ action }) => (action === "roll" ? 10 : 1) },
+      },
     ],
   }),
 });
@@ -191,4 +202,86 @@ describe("runBotGame", () => {
     expect(result.looped).toBe(false);
     expect(result.steps).toBe(0);
   });
+
+  test("distinguishes otherwise identical states after random draws", async () => {
+    const result = await runBotGame(miniGame, {
+      bundle,
+      strategies: "roller",
+      seed: 1,
+      maxSteps: 2,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.steps).toBe(2);
+    expect(result.looped).toBe(false);
+    expect(result.checkpoint.state.runtime.rng.cursor).toBe(2);
+  });
+
+  test.each([true, false])(
+    "resolves a simultaneous phase that allows resubmission (detectCycles: %s)",
+    async (detectCycles) => {
+      const voteAuthoring = createGame({
+        manifest,
+        state: {
+          public: z.object({}),
+          private: z.object({}),
+          hidden: z.object({}),
+        },
+        phases: { vote: z.object({}) },
+        errors: {},
+      });
+      const voteGame = voteAuthoring.assemble({
+        initial: {
+          public: () => ({}),
+          private: () => ({}),
+          hidden: () => ({}),
+        },
+        initialPhase: "vote",
+        view: voteAuthoring.view(() => ({})),
+        phases: {
+          vote: voteAuthoring.phase("vote").define({
+            kind: "simultaneousPlayer",
+            initialState: () => ({}),
+            actors: ({ q }) => q.player.order(),
+            canResubmit: true,
+            submit: { inputs: {} },
+            resolve({ q, tx }) {
+              tx.endGame({
+                reason: { code: "completed", message: "Everyone voted" },
+                standings: q.player.order().map((playerId) => ({
+                  playerId,
+                  rank: 1,
+                  result: "draw",
+                })),
+              });
+            },
+          }),
+        },
+      });
+      const voteBundle = createReducerBundle(voteGame, {
+        botStrategies: defineBots(voteGame, {
+          strategies: [
+            {
+              id: "voter",
+              name: "Voter",
+              description: "Cast a vote.",
+              score: { "vote.submit": () => 1 },
+            },
+          ],
+        }),
+      });
+      const seats: string[] = [];
+      const result = await runBotGame(voteGame, {
+        bundle: voteBundle,
+        strategies: "voter",
+        seed: 1,
+        maxSteps: 4,
+        detectCycles,
+        onStep: ({ playerId }) => seats.push(playerId),
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.completed).toBe(true);
+      expect(result.looped).toBe(false);
+      expect(seats).toEqual(["player-1", "player-2"]);
+    },
+  );
 });

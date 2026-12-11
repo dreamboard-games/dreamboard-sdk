@@ -5,6 +5,7 @@ import type {
 } from "../../reducer/model.js";
 import type { OptionsOfContract } from "../../reducer/model/extract.js";
 import type { BotDecision, GameOutcome } from "../../shared/runtime-types.js";
+import { digestScenarioJson } from "../canonical.js";
 import { localSource } from "./local-source.js";
 import type { LocalCheckpoint } from "./types.js";
 
@@ -36,7 +37,6 @@ function isStrategyList(
 
 function strategyForSeat(
   strategies: BotSeatStrategies,
-  playerIds: readonly string[],
   playerId: string,
   index: number,
 ): string {
@@ -55,6 +55,16 @@ function strategyForSeat(
     throw new Error(`Missing bot strategy for player '${playerId}'.`);
   }
   return id;
+}
+
+function cycleFingerprint({ state }: LocalCheckpoint): string {
+  const { rng, pending, simultaneous } = state.runtime;
+  return digestScenarioJson({
+    domain: state.domain,
+    pending,
+    simultaneous,
+    rng: { seed: rng.seed, cursor: rng.cursor },
+  });
 }
 
 /**
@@ -94,14 +104,26 @@ export async function runBotGame<
   let steps = 0;
   const seenStates = new Set<string>();
   try {
+    let checkpoint = source.checkpoint();
     if (detectCycles) {
-      seenStates.add(JSON.stringify(source.checkpoint().state.domain));
+      seenStates.add(cycleFingerprint(checkpoint));
     }
-    const roster = source.inspect().players.map((p) => p.playerId);
-    while (steps < maxSteps && !source.checkpoint().terminal) {
+    const roster = source
+      .inspect()
+      .players.map(({ playerId }, index) => ({ playerId, index }));
+    while (steps < maxSteps && !checkpoint.terminal) {
+      const submissions =
+        checkpoint.state.runtime.simultaneous.current?.submissions;
+      // Give every seat a first submission before revisiting a seat that can resubmit.
+      const seats = submissions
+        ? roster.toSorted(
+            (left, right) =>
+              Number(Object.hasOwn(submissions, left.playerId)) -
+              Number(Object.hasOwn(submissions, right.playerId)),
+          )
+        : roster;
       let acted = false;
-      for (let index = 0; index < roster.length; index += 1) {
-        const playerId = roster[index];
+      for (const { playerId, index } of seats) {
         source.switchSeat(playerId);
         const frame = source.inspect().frame;
         if (
@@ -111,12 +133,7 @@ export async function runBotGame<
         ) {
           continue;
         }
-        const strategyId = strategyForSeat(
-          options.strategies,
-          roster,
-          playerId,
-          index,
-        );
+        const strategyId = strategyForSeat(options.strategies, playerId, index);
         const outcome = await source.playBotTurn(strategyId);
         if (!outcome) continue;
         if (!outcome.result.accepted) {
@@ -136,11 +153,11 @@ export async function runBotGame<
           decision: outcome.decision,
         });
         acted = true;
-        if (source.checkpoint().terminal) break;
+        checkpoint = source.checkpoint();
+        if (checkpoint.terminal) break;
         if (detectCycles) {
-          const fingerprint = JSON.stringify(source.checkpoint().state.domain);
+          const fingerprint = cycleFingerprint(checkpoint);
           if (seenStates.has(fingerprint)) {
-            const checkpoint = source.checkpoint();
             return {
               completed: false,
               steps,
@@ -155,7 +172,6 @@ export async function runBotGame<
         break;
       }
       if (!acted) {
-        const checkpoint = source.checkpoint();
         return {
           completed: false,
           steps,
@@ -166,7 +182,6 @@ export async function runBotGame<
         };
       }
     }
-    const checkpoint = source.checkpoint();
     return {
       completed: checkpoint.terminal !== null,
       steps,
