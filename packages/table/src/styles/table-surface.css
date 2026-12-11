@@ -333,6 +333,23 @@
   background: color-mix(in srgb, var(--surface-foreground) 16%, transparent);
 }
 
+.db-table-tab[data-drop-target="true"] {
+  opacity: 1;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--surface-foreground) 45%, transparent);
+}
+
+.db-table-tab[data-drop-over="true"] {
+  opacity: 1;
+  border-style: solid;
+  border-color: var(--turn, var(--brand, currentColor));
+  background: color-mix(
+    in srgb,
+    var(--turn, var(--brand, currentColor)) 22%,
+    transparent
+  );
+}
+
 .db-table-tab-count {
   padding: 0.0625rem 0.375rem;
   border-radius: 999px;

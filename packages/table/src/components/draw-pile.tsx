@@ -41,16 +41,15 @@ import { PileRiffle } from "./pile-riffle";
 import { useCardMotion, type CardBox, type CardPlacement } from "./card-motion";
 
 import type { GameModel as Model } from "../runtime";
-import type { TableAddress, TableDestination, TableCommand } from "../types";
+import type { TableAddress, TableDrawBinding } from "../types";
 import { hostCollisionPadding } from "./host-insets";
 export type DrawPileProps<G = unknown> = TableAddress<G> &
-  TableDestination<G> &
-  TableCommand<G> & {
+  TableDrawBinding<G> & {
     label?: string;
     className?: string;
     children?: ReactNode;
   };
-/** A face-down draw action: tap for its menu or drop its visual copy into a hand. It riffles when shuffled. */
+/** A face-down draw action: tap for its menu or drag its top card onto a destination zone. It riffles when shuffled. */
 export function DrawPile(props: DrawPileProps) {
   const text = useTableMessages();
   const { actionLabel, submitError, unavailableReason } =
@@ -59,6 +58,7 @@ export function DrawPile(props: DrawPileProps) {
     destinationHostId,
     interaction: key,
     params,
+    resolveDropParams,
     destinationZoneId,
     label: labelProp,
     className,
@@ -111,10 +111,34 @@ export function DrawPile(props: DrawPileProps) {
     finish(): void;
   } | null>(null);
   const available = !!draw && !draw.getSubmitProps(params).disabled;
-  const latest = useRef({ draw, params, available, count, snapshot, table });
-  latest.current = { draw, params, available, count, snapshot, table };
+  const latest = useRef({
+    draw,
+    params,
+    resolveDropParams,
+    available,
+    count,
+    snapshot,
+    table,
+  });
+  latest.current = {
+    draw,
+    params,
+    resolveDropParams,
+    available,
+    count,
+    snapshot,
+    table,
+  };
   const highlighted = useRef<HTMLElement | null>(null);
   const snapped = useRef(false);
+  interface DropCandidate {
+    readonly zone: { zoneId: string; hostId: string };
+    readonly element: HTMLElement;
+    readonly params: Parameters<NonNullable<typeof draw>["submit"]>[0];
+    readonly isHand: boolean;
+  }
+  const candidates = useRef<DropCandidate[]>([]);
+  const hovered = useRef<DropCandidate | null>(null);
   const sourceZone = { zoneId, hostId };
   const destinationZone = {
     zoneId: destinationZoneId,
@@ -122,20 +146,131 @@ export function DrawPile(props: DrawPileProps) {
   };
 
   function clearTarget() {
+    for (const candidate of candidates.current) {
+      candidate.element.removeAttribute("data-drop-target");
+      candidate.element.removeAttribute("data-drop-over");
+    }
+    candidates.current = [];
+    hovered.current = null;
     highlighted.current = null;
     snapped.current = false;
     latest.current.table.setDrop(null);
   }
+  function collectCandidates(): DropCandidate[] {
+    const { draw: action, resolveDropParams: resolve } = latest.current;
+    if (!action || !resolve) return [];
+    const root = control.current?.closest("[data-game-ui]");
+    if (!root) return [];
+    const found: DropCandidate[] = [];
+    const seen = new Set<string>();
+    const addCandidate = (
+      element: HTMLElement,
+      targetZoneId: string,
+      targetHostId: string,
+      isHand: boolean,
+    ) => {
+      if (targetZoneId === zoneId && targetHostId === hostId) return;
+      const keyId = `${targetZoneId}\0${targetHostId}`;
+      if (seen.has(keyId)) return;
+      const resolved = resolve({ zoneId: targetZoneId, hostId: targetHostId });
+      if (!resolved) return;
+      if (action.getSubmitProps(resolved).disabled) return;
+      seen.add(keyId);
+      found.push({
+        zone: { zoneId: targetZoneId, hostId: targetHostId },
+        element,
+        params: resolved,
+        isHand,
+      });
+    };
+    for (const element of root.querySelectorAll<HTMLElement>(
+      ".db-table-zone[data-zone-id][data-host-id]",
+    )) {
+      const targetZoneId = element.dataset.zoneId;
+      const targetHostId = element.dataset.hostId;
+      if (!targetZoneId || !targetHostId) continue;
+      addCandidate(
+        element,
+        targetZoneId,
+        targetHostId,
+        element.dataset.display === "hand",
+      );
+    }
+    for (const element of root.querySelectorAll<HTMLElement>(
+      ".db-table-hand-tabs [data-zone-id]",
+    )) {
+      const targetZoneId = element.dataset.zoneId;
+      if (!targetZoneId) continue;
+      addCandidate(element, targetZoneId, destinationHostId, false);
+    }
+    return found;
+  }
   function destination() {
+    const root = control.current?.closest("[data-game-ui]");
+    if (!root) return null;
     return (
-      control.current
-        ?.closest("[data-game-ui]")
-        ?.querySelector<HTMLElement>(
-          `.db-hand[data-zone="${CSS.escape(destinationZoneId)}"][data-zone-host="${CSS.escape(destinationHostId)}"]`,
-        ) ?? null
+      root.querySelector<HTMLElement>(
+        `.db-hand[data-zone="${CSS.escape(destinationZoneId)}"][data-zone-host="${CSS.escape(destinationHostId)}"]`,
+      ) ??
+      root.querySelector<HTMLElement>(
+        `.db-table-zone[data-zone-id="${CSS.escape(destinationZoneId)}"][data-host-id="${CSS.escape(destinationHostId)}"]`,
+      ) ??
+      root.querySelector<HTMLElement>(
+        `.db-table-hand-tabs [data-zone-id="${CSS.escape(destinationZoneId)}"]`,
+      ) ??
+      null
     );
   }
+  function hitCandidate(
+    clientX: number,
+    clientY: number,
+    coarse: boolean,
+  ): { candidate: DropCandidate; point: { x: number; y: number } } | null {
+    const margin = coarse ? 12 : 4;
+    let best: {
+      candidate: DropCandidate;
+      point: { x: number; y: number };
+      area: number;
+    } | null = null;
+    for (const candidate of candidates.current) {
+      const rect = candidate.element.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      const point = candidate.isHand
+        ? magneticDropPoint(
+            { x: clientX, y: clientY },
+            rect,
+            hovered.current === candidate,
+            coarse,
+          )
+        : clientX >= rect.left - margin &&
+            clientX <= rect.right + margin &&
+            clientY >= rect.top - margin &&
+            clientY <= rect.bottom + margin
+          ? { x: clientX, y: clientY }
+          : null;
+      if (!point) continue;
+      const area = rect.width * rect.height;
+      if (!best || area < best.area) best = { candidate, point, area };
+    }
+    return best ? { candidate: best.candidate, point: best.point } : null;
+  }
   function snap(clientX: number, clientY: number, coarse: boolean) {
+    if (candidates.current.length > 0) {
+      const hit = hitCandidate(clientX, clientY, coarse);
+      if (hovered.current && hovered.current !== hit?.candidate) {
+        hovered.current.element.removeAttribute("data-drop-over");
+      }
+      hovered.current = hit?.candidate ?? null;
+      if (hit) {
+        hit.candidate.element.setAttribute("data-drop-over", "true");
+        snapped.current = true;
+        latest.current.table.setDrop(hit.candidate.zone, true);
+        return hit.point;
+      }
+      snapped.current = false;
+      latest.current.table.setDrop(null);
+      return null;
+    }
     const hand = highlighted.current;
     const point = hand
       ? magneticDropPoint(
@@ -211,31 +346,41 @@ export function DrawPile(props: DrawPileProps) {
       rotate: rotate.get(),
     };
   }
-  async function submit(box: CardBox) {
+  async function submit(
+    box: CardBox,
+    targetZone = destinationZone,
+    submitParams = latest.current.params,
+  ) {
     const current = latest.current;
-    if (!current.available || !current.draw) {
+    const canSubmit =
+      !!current.draw && !current.draw.getSubmitProps(submitParams).disabled;
+    if (!canSubmit || !current.draw) {
       returnToPile();
       return;
     }
     setOpen(false);
     setError(null);
     // Empty draws still submit and report errors, but have no physical card to lift.
-    const animated = current.count > 0;
+    const target =
+      current.count > 0 ? current.table.getDrawTarget(targetZone) : null;
+    const animated = current.count > 0 && target !== null;
     if (animated) {
-      const target = current.table.getDrawTarget(destinationZone);
       const landed = moveTo(target, box);
       current.table.stageDraw(
         sourceZone,
-        destinationZone,
+        targetZone,
         () => placement(box),
         target,
         landed,
       );
-      current.table.setDrop(destinationZone, true);
+      current.table.setDrop(targetZone, true);
       setGhost({ box, phase: "pending", snapshot: current.snapshot, landed });
+    } else {
+      clearTarget();
+      setGhost(null);
     }
     try {
-      const result = await current.draw.submit(current.params);
+      const result = await current.draw.submit(submitParams);
       if (!result.accepted) {
         if (animated) {
           current.table.clearDraw();
@@ -299,7 +444,12 @@ export function DrawPile(props: DrawPileProps) {
       {
         hold() {},
         dragStart() {
-          if (!latest.current.available || latest.current.count === 0)
+          if (latest.current.count === 0) return false;
+          const dynamicCandidates = collectCandidates();
+          if (
+            dynamicCandidates.length === 0 &&
+            (!latest.current.available || latest.current.resolveDropParams)
+          )
             return false;
           setOpen(false);
           x.set(box.x);
@@ -313,8 +463,14 @@ export function DrawPile(props: DrawPileProps) {
           );
           feedback.play("card.slide", "medium");
           setGhost({ box, phase: "drag", snapshot });
-          highlighted.current = destination();
-          latest.current.table.setDrop(destinationZone);
+          if (dynamicCandidates.length > 0) {
+            candidates.current = dynamicCandidates;
+            for (const candidate of dynamicCandidates)
+              candidate.element.setAttribute("data-drop-target", "true");
+          } else {
+            highlighted.current = destination();
+            latest.current.table.setDrop(destinationZone);
+          }
           return true;
         },
         dragMove(at) {
@@ -325,6 +481,7 @@ export function DrawPile(props: DrawPileProps) {
         end(kind, at) {
           const over =
             kind === "drag" && snap(at.x, at.y, event.pointerType === "touch");
+          const dropped = hovered.current;
           press.current?.detach();
           press.current = null;
           const touchTap = kind === "tap" && event.pointerType === "touch";
@@ -336,14 +493,21 @@ export function DrawPile(props: DrawPileProps) {
             clearTarget();
             return;
           }
-          if (over)
-            void submit({
-              x: x.get(),
-              y: y.get(),
-              width: box.width,
-              height: box.height,
-            });
-          else returnToPile();
+          if (over) {
+            const targetZone = dropped?.zone ?? destinationZone;
+            const targetParams = dropped?.params ?? latest.current.params;
+            clearTarget();
+            void submit(
+              {
+                x: x.get(),
+                y: y.get(),
+                width: box.width,
+                height: box.height,
+              },
+              targetZone,
+              targetParams,
+            );
+          } else returnToPile();
         },
         cancel(kind) {
           press.current?.detach();

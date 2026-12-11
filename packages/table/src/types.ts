@@ -54,6 +54,16 @@ export type TableCommand<G> = {
     InteractionParams<G, K>
   >;
 }[InteractionKey<G>];
+export type TableDrawBinding<G = unknown> = {
+  [K in InteractionKey<G>]: TableDestination<G> & {
+    interaction: K;
+    /** Optional resolver for dragging a top card onto any valid zone on the table. */
+    resolveDropParams?: (
+      target: TableAddress<G>,
+    ) => InteractionParams<G, K> | null;
+    menu?: ReactNode;
+  } & CommandParams<InteractionParams<G, K>>;
+}[InteractionKey<G>];
 type PickRoute<T> = T extends { interaction: unknown; position: unknown }
   ? Pick<T, Extract<keyof T, "interaction" | "input">>
   : never;
@@ -73,7 +83,7 @@ export interface TableZoneProps<G = unknown> {
   readonly insert?: ReorderBinding<G>;
   readonly selectable?: boolean;
   readonly batchDrag?: CardGestureOptions<G>["drag"];
-  readonly draw?: TableDestination<G> & TableCommand<G> & { menu?: ReactNode };
+  readonly draw?: TableDrawBinding<G>;
   readonly shuffle?: TableCommand<G>;
   readonly count?: number;
   readonly openingBack?: string | null;

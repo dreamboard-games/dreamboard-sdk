@@ -249,7 +249,7 @@ const game = model.assemble({
           zones: ["hand", "deck", "table"],
           piles: ["deck"],
         }),
-        draw: unrestricted.draw({ zones: ["hand", "deck"] }),
+        draw: unrestricted.draw({ zones: ["hand", "deck", "table"] }),
         flip: unrestricted.flip({ zones: ["hand"] }),
       },
     }),
@@ -976,6 +976,133 @@ it("moves selected cards when tapping a valid destination zone", async () => {
       (slot) => slot.zoneId === "table" && slot.hostId === "table",
     );
     expect(tableSlot?.count).toBe(2);
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
+  }
+});
+
+it("drags a top card from DrawPile onto any valid zone when resolveDropParams is set", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, TableZone } = createTable<typeof game>();
+  await source.apply({
+    actor: { seat: 0 },
+    interactionId: "finish",
+    params: {},
+  });
+  const deckZone = {
+    id: "deck",
+    name: "Deck",
+    scope: "shared",
+    visibility: "hidden",
+    layout: { display: "pile" },
+  } as const;
+  const tableZone = {
+    id: "table",
+    name: "Market",
+    scope: "shared",
+    visibility: "public",
+    layout: { display: "row" },
+  } as const;
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <TableZone
+            zone={deckZone}
+            hostId="table"
+            draw={{
+              interaction: "sandbox.draw",
+              destinationZoneId: "hand",
+              destinationHostId: asPlayerId("player-1"),
+              params: {
+                source: freePlaySlotId("deck", "table"),
+                destination: freePlaySlotId("hand", "player-1"),
+              },
+              resolveDropParams: ({ zoneId, hostId }) => ({
+                source: freePlaySlotId("deck", "table"),
+                destination: freePlaySlotId(zoneId, hostId),
+              }),
+            }}
+          />
+          <TableZone zone={tableZone} hostId="table" />
+        </GameProvider>,
+      ),
+    );
+    const pileButton = host.querySelector<HTMLButtonElement>(
+      'button[data-draw-pile="deck"]',
+    )!;
+    const marketZone = host.querySelector<HTMLElement>(
+      '.db-table-zone[data-zone-id="table"]',
+    )!;
+    pileButton.getBoundingClientRect = () => ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 80,
+      bottom: 112,
+      width: 80,
+      height: 112,
+      toJSON: () => ({}),
+    });
+    pileButton.setPointerCapture = () => {};
+    marketZone.getBoundingClientRect = () => ({
+      x: 200,
+      y: 0,
+      left: 200,
+      top: 0,
+      right: 420,
+      bottom: 120,
+      width: 220,
+      height: 120,
+      toJSON: () => ({}),
+    });
+
+    const beforeTable = (
+      source.inspect().frame.view as FreePlayView
+    ).slots.find(
+      (slot) => slot.zoneId === "table" && slot.hostId === "table",
+    )?.count;
+    await act(async () => {
+      pileButton.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          button: 0,
+          pointerId: 1,
+          clientX: 40,
+          clientY: 50,
+        }),
+      );
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          pointerId: 1,
+          clientX: 260,
+          clientY: 60,
+        }),
+      );
+    });
+    expect(marketZone.getAttribute("data-drop-target")).toBe("true");
+    expect(marketZone.getAttribute("data-drop-over")).toBe("true");
+    await act(async () => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          bubbles: true,
+          pointerId: 1,
+          clientX: 260,
+          clientY: 60,
+        }),
+      );
+    });
+    const afterTable = (source.inspect().frame.view as FreePlayView).slots.find(
+      (slot) => slot.zoneId === "table" && slot.hostId === "table",
+    )?.count;
+    expect(afterTable).toBe((beforeTable ?? 0) + 1);
   } finally {
     await act(async () => root.unmount());
     source.dispose();
