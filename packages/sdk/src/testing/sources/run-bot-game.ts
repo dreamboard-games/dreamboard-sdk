@@ -116,7 +116,7 @@ export async function runBotGame<
         checkpoint.state.runtime.simultaneous.current?.submissions;
       // Give every seat a first submission before revisiting a seat that can resubmit.
       const seats = submissions
-        ? roster.toSorted(
+        ? [...roster].sort(
             (left, right) =>
               Number(Object.hasOwn(submissions, left.playerId)) -
               Number(Object.hasOwn(submissions, right.playerId)),
