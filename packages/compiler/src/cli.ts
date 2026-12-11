@@ -11,13 +11,14 @@ import {
   MAX_SOURCE_FILES,
   MAX_SOURCE_FILE_BYTES,
   partitionSourceTree,
+  smokeTestCompiledGame,
   validateCompilerPackagePins,
   SourceValidationError,
   type CompilerDiagnostic,
 } from "./index.js";
 
 const maxWorkingTreeBytes = 128 * 1024 * 1024;
-const usage = "Usage: dreamboard-compile check [--json]";
+const usage = "Usage: dreamboard-compile check [--json] [--no-smoke]";
 const version = z.object({ version: z.string() });
 const compilerVersion = version.parse(
   createRequire(import.meta.url)("../package.json"),
@@ -72,7 +73,7 @@ async function workingTree(root: string) {
   return partitionSourceTree(entries);
 }
 
-async function check() {
+async function check(options: { smoke: boolean }) {
   const root = await realpath(process.cwd());
   const projectRequire = createRequire(path.join(root, "package.json"));
   const installedSdk = version.parse(
@@ -87,11 +88,30 @@ async function check() {
       `Pin @dreamboard-games/sdk to ${DREAMBOARD_SDK_VERSION} and install the project's dependencies.`,
       { path: "package.json" },
     );
-  return compileGameProject({
-    sourceTree: await workingTree(root),
+  const sourceTree = await workingTree(root);
+  const compiled = await compileGameProject({
+    sourceTree,
     nodeModulesDir: path.join(root, "node_modules"),
     profile: "preview",
   });
+  if (compiled.kind !== "compiled" || !options.smoke) return compiled;
+  const runtimeArtifact = compiled.artifacts.find(
+    (artifact) => artifact.path === "dist/app/index.js",
+  );
+  const uiArtifact = compiled.artifacts.find(
+    (artifact) => artifact.path === "dist/ui/bundle.html",
+  );
+  if (!runtimeArtifact || !uiArtifact) return compiled;
+  const smoke = await smokeTestCompiledGame({
+    reducerBytes: runtimeArtifact.bytes,
+    uiHtml: Buffer.from(uiArtifact.bytes).toString("utf8"),
+    manifest: compiled.manifest.manifest,
+    assetPaths: [...sourceTree.assets.keys()],
+  });
+  if (smoke.kind === "failed") {
+    return { kind: "rejected" as const, diagnostics: smoke.diagnostics };
+  }
+  return compiled;
 }
 
 function render(diagnostic: CompilerDiagnostic) {
@@ -109,8 +129,10 @@ function render(diagnostic: CompilerDiagnostic) {
 async function run() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
+    allowNegative: true,
     options: {
       json: { type: "boolean" },
+      smoke: { type: "boolean", default: true },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -120,19 +142,21 @@ async function run() {
   }
   if (positionals.length !== 1 || positionals[0] !== "check")
     throw new Error(usage);
-  const result = await check().catch((error: unknown) => {
-    const source = error instanceof SourceValidationError ? error : undefined;
-    const file = source?.details.path;
-    const diagnostic: CompilerDiagnostic = {
-      type: "project",
-      category: source ? "source_validation" : "configuration",
-      severity: "error",
-      code: source?.code ?? "check_failed",
-      message: error instanceof Error ? error.message : String(error),
-      ...(typeof file === "string" ? { context: { file } } : {}),
-    };
-    return { kind: "rejected" as const, diagnostics: [diagnostic] };
-  });
+  const result = await check({ smoke: values.smoke }).catch(
+    (error: unknown) => {
+      const source = error instanceof SourceValidationError ? error : undefined;
+      const file = source?.details.path;
+      const diagnostic: CompilerDiagnostic = {
+        type: "project",
+        category: source ? "source_validation" : "configuration",
+        severity: "error",
+        code: source?.code ?? "check_failed",
+        message: error instanceof Error ? error.message : String(error),
+        ...(typeof file === "string" ? { context: { file } } : {}),
+      };
+      return { kind: "rejected" as const, diagnostics: [diagnostic] };
+    },
+  );
   const diagnostics = result.kind === "rejected" ? result.diagnostics : [];
   if (values.json)
     console.log(

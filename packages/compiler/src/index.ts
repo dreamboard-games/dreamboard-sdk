@@ -175,3 +175,8 @@ export async function compileGameProject(input: {
 
 export type { TrackerFactory } from "./measure.js";
 export { validateCompilerPackagePins } from "./package-pins.js";
+export {
+  smokeTestCompiledGame,
+  type SmokeTestCompiledGameInput,
+  type UiSmokeResult,
+} from "./smoke.js";
