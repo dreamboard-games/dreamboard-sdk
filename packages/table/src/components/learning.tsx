@@ -1224,10 +1224,12 @@ export function TutorialVignetteFlow({
       className={
         className ? `db-vignette-flow ${className}` : "db-vignette-flow"
       }
-      role="list"
-      aria-label={ariaLabel}
     >
-      <div className="db-vignette-flow-steps">
+      <div
+        className="db-vignette-flow-steps"
+        role="list"
+        aria-label={ariaLabel}
+      >
         {steps.map((item, idx) => (
           <div
             key={idx}
@@ -1253,8 +1255,8 @@ export function TutorialVignetteFlow({
         ))}
       </div>
       {loopLabel && (
-        <div className="db-vignette-flow-loop" aria-hidden="true">
-          <span className="db-vignette-flow-loop-line" />
+        <div className="db-vignette-flow-loop">
+          <span className="db-vignette-flow-loop-line" aria-hidden="true" />
           <span className="db-vignette-flow-loop-tag">{loopLabel}</span>
         </div>
       )}
@@ -1398,8 +1400,8 @@ export function TutorialVignetteMeter({
   ariaLabel?: string;
   className?: string;
 }) {
-  const targetPips = Math.max(0, count);
-  const overflowPips = Math.max(0, overCount);
+  const targetPips = Math.max(0, Math.trunc(count));
+  const overflowPips = Math.max(0, Math.trunc(overCount));
   return (
     <div
       className={
@@ -1408,6 +1410,7 @@ export function TutorialVignetteMeter({
       data-tone={overflowPips > 0 ? "warn" : tone}
       role={ariaLabel ? "img" : undefined}
       aria-label={ariaLabel}
+      style={{ "--db-pip-count": targetPips + overflowPips } as CSSProperties}
     >
       {Array.from({ length: targetPips }, (_, idx) => (
         <span

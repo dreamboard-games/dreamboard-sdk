@@ -738,9 +738,11 @@ describe("TutorialOverlay", () => {
       expect(
         mounted.host.querySelectorAll(".db-vignette-flow-item").length,
       ).toBe(2);
-      expect(
-        mounted.host.querySelector(".db-vignette-flow-loop-tag")?.textContent,
-      ).toBe("↺ 6 rounds");
+      const loopLabel = mounted.host.querySelector(
+        ".db-vignette-flow-loop-tag",
+      );
+      expect(loopLabel?.textContent).toBe("↺ 6 rounds");
+      expect(loopLabel?.closest('[aria-hidden="true"]')).toBeNull();
 
       // Mat & target slot + card motion & callout attributes.
       expect(

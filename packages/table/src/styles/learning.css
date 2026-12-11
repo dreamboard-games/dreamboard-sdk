@@ -1054,6 +1054,7 @@
 
 /* ── Sequential pip / threshold meter ── */
 .db-vignette-meter {
+  --db-pip-fill-slot: calc(46% / var(--db-pip-count));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1079,14 +1080,23 @@
   );
 }
 .db-vignette-pip {
+  /* Fill from 14% to 60%, then hold and reset on the same beat for every pip. */
+  --db-pip-fill-start: calc(14% + var(--db-pip-i) * var(--db-pip-fill-slot));
+  --db-pip-fill-end: calc(var(--db-pip-fill-start) + var(--db-pip-fill-slot));
   width: 1.15rem;
   height: 1.15rem;
   border-radius: 999px;
-  border: 2px solid color-mix(in srgb, var(--card-foreground) 32%, transparent);
-  background: transparent;
-  animation: db-vig-pip-fill var(--db-vignette-loop-duration, 3.6s) ease-in-out
+  border: 2px solid var(--db-pip-color);
+  background: var(--db-pip-color);
+  animation: db-vig-pip-fill var(--db-vignette-loop-duration, 3.6s)
+    linear(
+      0,
+      0 var(--db-pip-fill-start),
+      1 var(--db-pip-fill-end) 82%,
+      0 94%,
+      0
+    )
     infinite;
-  animation-delay: calc(var(--db-pip-i, 0) * 0.48s);
 }
 .db-vignette-pip[data-tone="win"] {
   --db-pip-color: var(--db-tutorial-win, #6ee7b7);
@@ -1515,29 +1525,17 @@
   }
 }
 @keyframes db-vig-pip-fill {
-  0%,
-  14% {
+  from {
     background: transparent;
     border-color: color-mix(in srgb, var(--card-foreground) 32%, transparent);
     transform: scale(0.92);
   }
-  28%,
-  82% {
-    background: var(--db-pip-color, var(--db-tutorial-win, #6ee7b7));
-    border-color: var(--db-pip-color, var(--db-tutorial-win, #6ee7b7));
+  to {
+    background: var(--db-pip-color);
+    border-color: var(--db-pip-color);
     box-shadow: 0 0 12px
-      color-mix(
-        in srgb,
-        var(--db-pip-color, var(--db-tutorial-win, #6ee7b7)) 55%,
-        transparent
-      );
+      color-mix(in srgb, var(--db-pip-color) 55%, transparent);
     transform: scale(1.06);
-  }
-  94%,
-  100% {
-    background: transparent;
-    border-color: color-mix(in srgb, var(--card-foreground) 32%, transparent);
-    transform: scale(0.92);
   }
 }
 
@@ -1606,10 +1604,6 @@
   .db-vignette-flow-node,
   .db-vignette-pip {
     animation: none !important;
-  }
-  .db-vignette-pip {
-    background: var(--db-pip-color, var(--db-tutorial-win, #6ee7b7));
-    border-color: var(--db-pip-color, var(--db-tutorial-win, #6ee7b7));
   }
   .db-vignette-card[data-motion="flip"] .db-vignette-card-frame {
     transform: rotate(90deg) scale(0.84);
