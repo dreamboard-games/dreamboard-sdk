@@ -52,7 +52,13 @@ const preferencesSchema = z
     suppressFrameFeedback: z.boolean().optional(),
   })
   .strict();
-const launchModeSchema = z.enum(["play", "rules", "tutorial"]);
+const launchModeSchema = z.enum([
+  "play",
+  "rules",
+  "tutorial",
+  "controller",
+  "display",
+]);
 export const PluginSessionDescriptorSchema = z
   .object({
     sessionId: z.string().min(1),
@@ -233,6 +239,10 @@ export const HostToPluginPayloadSchema = z.discriminatedUnion("type", [
       session: PluginSessionDescriptorSchema,
     })
     .strict(),
+  z.strictObject({
+    type: z.literal("gameplay.table-frame"),
+    frame: ReducerWireZod.TableFrameSchema,
+  }),
   z
     .object({
       type: z.literal("gameplay.frame"),
@@ -276,6 +286,7 @@ export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
       supportsPresentation: z.literal(true).optional(),
       supportsFeedbackPreferences: z.literal(true).optional(),
       supportsAtomicSeatFollow: z.literal(true).optional(),
+      supportsTable: z.literal(true).optional(),
       ownsTurnFeedback: z.boolean().optional(),
       hasVisualRules: z.boolean().optional(),
       hasTutorial: z.boolean().optional(),

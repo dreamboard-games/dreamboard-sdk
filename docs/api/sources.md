@@ -58,6 +58,35 @@ as its producer. `TableSnapshot<Game>` preserves the inferred `TableViewOf<Game>
 fields at compile time. The wire schema validates JSON, and the author determines
 which values may be shown. There is no command or seat-switching API.
 
+### In an authored game
+
+Use one UI bundle for the usual table, phone and TV. Register a table renderer
+on the existing source. A host that sees `supportsTable` can offer a controller
+layout on any playable seat and launch a separate, read-only display.
+
+```ts
+const source = iframeSource<typeof definition>({
+  onTableFrame({ view }, players) {
+    renderDisplay(view, players, source.resolveAsset);
+  },
+  onPresentationChange({ mode }) {
+    if (mode !== "display") renderSeat(source, mode);
+  },
+});
+```
+
+The host initializes the TV with `mode: "display"`, public player names and
+artwork, then sends `{ type: "gameplay.table-frame", frame }` payloads. The
+renderer gets the latest complete snapshot even when joining midway. Animate
+changes between consecutive frames. A first frame, a reload or a gap in
+versions should show the current board quietly.
+
+A phone in `"controller"` mode receives ordinary seat frames. It can use the
+same hand, card controls and action dock as `"play"`. Changing the layout
+does not grant a seat. The display and seat channels cannot swap roles during
+their lifetimes. The host must separately authorize the display and restrict
+its connection to public frames.
+
 ## Seat sources
 
 Hosts may add `assets` to the `runtime.init` session: image `Blob`s keyed by

@@ -86,6 +86,112 @@ afterEach(() => {
   TestSocket.instances = [];
 });
 describe("iframe source", () => {
+  function tableHost(mode: "display" | "controller", supported = true) {
+    const target = new EventTarget();
+    const parent = {
+      postMessage:
+        vi.fn<(message: PluginToHostEnvelope, origin: string) => void>(),
+    };
+    vi.stubGlobal("window", Object.assign(target, { parent }));
+    const onTableFrame = vi.fn();
+    const source = iframeSource({
+      onTableFrame: supported ? onTableFrame : undefined,
+    });
+    let sequence = 0;
+    const receive = (payload: unknown) =>
+      target.dispatchEvent(
+        Object.assign(new Event("message"), {
+          source: parent,
+          origin: "https://host",
+          data: {
+            protocol: DREAMBOARD_PLUGIN_PROTOCOL,
+            version: DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
+            channelId: "table",
+            sequence: ++sequence,
+            payload,
+          },
+        }),
+      );
+    receive({ type: "runtime.init", session: { ...session, mode } });
+    const sendTable = (version: number, sessionId = session.sessionId) =>
+      receive({
+        type: "gameplay.table-frame",
+        frame: { basis: { sessionId, version }, view: { score: version } },
+      });
+    return { source, onTableFrame, parent, receive, sendTable };
+  }
+
+  it("mounts a display with fixed public player labels, no seat and no action basis", async () => {
+    const { source, onTableFrame, parent, receive, sendTable } =
+      tableHost("display");
+    expect(
+      parent.postMessage.mock.calls.map(([item]) => item.payload),
+    ).toContainEqual(
+      expect.objectContaining({
+        type: "runtime.capabilities",
+        supportsTable: true,
+      }),
+    );
+    expect(source.presentation.get().mode).toBe("display");
+    sendTable(3);
+    receive({ type: "runtime.init", session: { ...session, mode: "display" } });
+    sendTable(2);
+    sendTable(3);
+    expect(onTableFrame).toHaveBeenCalledExactlyOnceWith(
+      {
+        basis: { sessionId: session.sessionId, version: 3 },
+        view: { score: 3 },
+      },
+      session.players,
+    );
+    sendTable(7);
+    expect(onTableFrame).toHaveBeenCalledTimes(2);
+    expect(source.store.get().snapshot).toBeNull();
+    await expect(source.submit("play", {})).rejects.toThrow();
+    expect(
+      parent.postMessage.mock.calls.some(
+        ([item]) => item.payload.type === "interaction.submit",
+      ),
+    ).toBe(false);
+    receive({ type: "gameplay.frame", frame: frame() });
+    expect(source.store.get().connection).toBe("failed");
+    expect(source.store.get().snapshot).toBeNull();
+  });
+
+  it("keeps a controller on the normal player channel", () => {
+    const { source, onTableFrame, receive, sendTable } =
+      tableHost("controller");
+    receive({ type: "gameplay.frame", frame: frame() });
+    expect(source.store.get().snapshot?.me).toBe("alice");
+    expect(source.presentation.get().mode).toBe("controller");
+    sendTable(2);
+    expect(source.store.get().connection).toBe("failed");
+    expect(onTableFrame).not.toHaveBeenCalled();
+  });
+
+  it("refuses unsupported, cross-session and upgraded displays", () => {
+    expect(tableHost("display", false).source.store.get().connection).toBe(
+      "failed",
+    );
+    const tv = tableHost("display");
+    tv.sendTable(4, "wrong-room");
+    expect(tv.source.store.get().connection).toBe("failed");
+    expect(tv.onTableFrame).not.toHaveBeenCalled();
+    const other = tableHost("display");
+    other.receive({
+      type: "runtime.preferences",
+      preferences: { muted: false, haptics: true },
+      mode: "play",
+    });
+    expect(other.source.store.get().connection).toBe("failed");
+    const controller = tableHost("controller");
+    controller.receive({
+      type: "runtime.init",
+      session: { ...session, mode: "display" },
+    });
+    expect(controller.source.store.get().connection).toBe("failed");
+  });
+
   it("lets a trusted host change seats and retires the previous seat's pending command", async () => {
     vi.useFakeTimers();
     const target = new EventTarget();
