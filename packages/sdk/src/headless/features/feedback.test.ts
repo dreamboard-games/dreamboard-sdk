@@ -170,6 +170,28 @@ afterEach(() => {
 });
 
 describe("feedbackFeature", () => {
+  it("waits for a gesture on the receiving phone before vibrating locally", () => {
+    const env = createFakeEnvironment();
+    env.win.matchMedia.mockReturnValue({ matches: true });
+    const userActivation = { hasBeenActive: false };
+    const vibrate = vi.fn();
+    vi.stubGlobal("document", env.doc);
+    vi.stubGlobal("window", env.win);
+    vi.stubGlobal("navigator", { userActivation, vibrate });
+    const game = createGameInstance()({
+      source: env.source,
+      features: (core) => ({ feedback: feedbackFeature(core) }),
+    });
+    const disable = game.feedback.enable();
+    game.feedback.playFrame(undefined, "light");
+    expect(vibrate).not.toHaveBeenCalled();
+    userActivation.hasBeenActive = true;
+    game.feedback.playFrame(undefined, "light");
+    expect(vibrate).toHaveBeenCalledOnce();
+    disable();
+    game.dispose();
+  });
+
   it("pre-decodes built-in samples on unlock and routes sample playback through calibrated gain", async () => {
     const audio = createFakeAudioContext();
     const env = createFakeEnvironment();
