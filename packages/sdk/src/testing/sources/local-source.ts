@@ -35,6 +35,7 @@ import {
   resolveScenarioCommandParams,
   resolveScenarioSeatRef,
 } from "../scenario-player-refs.js";
+import type { TableSnapshot } from "../../headless/sources/table.js";
 import type { LocalCheckpoint, LocalSource } from "./types.js";
 
 const checkpointSchema = z
@@ -384,6 +385,15 @@ export function createLocalProvider<
     inspect() {
       assertOpen();
       return store.get().snapshot!;
+    },
+    inspectTable() {
+      assertOpen();
+      if (!runtime.projectTable) return null;
+      const frame = runtime.projectTable({
+        state: checkpoint.state,
+        referenceBasis: { sessionId: session.sessionId, version: revision },
+      });
+      return immutableCopy(frame) as TableSnapshot<Game>;
     },
     async explore({ maxEvaluations }) {
       assertOpen();

@@ -525,13 +525,14 @@ export type GameAuthoring<Contract extends ContractWithPhases> = {
   ): ViewDefinition<BoundState<Contract>, BoundManifest<Contract>, Projection>;
   /** Compile-time only. Reading any member at runtime throws. */
   readonly types: ContractTypes<Contract>;
-  /** Assemble the final game definition from phases and the seat view. */
+  /** Assemble phases, the seat view and an optional public table view. */
   assemble<
     Definitions extends PhaseMapOf<Contract>,
     View extends ViewOfContract<Contract>,
+    Public extends ViewData = never,
   >(
-    definition: ReducerGameDefinitionInput<Contract, Definitions, View>,
-  ): ReducerGameDefinition<Contract, Definitions, View>;
+    definition: ReducerGameDefinitionInput<Contract, Definitions, View, Public>,
+  ): ReducerGameDefinition<Contract, Definitions, View, Public>;
   phase<Name extends keyof Contract["phases"] & string>(
     name: Name,
   ): PhaseAuthoring<Contract, Contract["phases"][Name]>;

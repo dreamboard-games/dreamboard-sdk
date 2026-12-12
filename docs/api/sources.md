@@ -3,6 +3,11 @@
 <!-- api: root iframeSource -->
 <!-- api: root hostSource -->
 <!-- api: root staticSource -->
+<!-- api: root tableSource -->
+<!-- api: root TableFrame -->
+<!-- api: root TableFrameSchema -->
+<!-- api: root TableSnapshot -->
+<!-- api: root TableViewOf -->
 <!-- api: root SourceState -->
 <!-- api: root SourceRequest -->
 <!-- api: root SourceSnapshot -->
@@ -18,9 +23,42 @@
 | root    | `iframeSource({ timeoutMs?, followHostSeat? })`                     | Parent-window host channel                   |
 | root    | `hostSource({ url, session, playerId, getCredential, timeoutMs? })` | Canonical websocket host                     |
 | root    | `staticSource(snapshot)`                                            | Validated read-only selected-seat frame      |
+| root    | `tableSource<Game>(sessionId)`                                      | Read-only public table frames                |
 | testing | `localSource(definition, options)`                                  | Local authoritative reducer                  |
 | testing | `scenarioSource(definition, scenario, { at, as })`                  | Named scenario checkpoint                    |
 | testing | `createTestSource(snapshot)`                                        | Deterministic request/frame ordering fixture |
+
+## Shared display
+
+A [table view](../guides/reducer/view.md) is opt-in. A host calls
+`bundle.projectTable({ state, referenceBasis })` on committed state if the method
+exists. The returned `TableFrame` contains only `basis: { sessionId, version }`
+and the game's public `view`. Send that frame on its own. Do not send the
+checkpoint, command history, player credential or a seat snapshot to the display.
+
+```ts
+import { tableSource } from "@dreamboard-games/sdk";
+import type definition from "../app/game";
+
+const table = tableSource<typeof definition>(sessionId);
+const subscription = table.store.subscribe(() => {
+  const snapshot = table.store.get();
+  if (snapshot) renderTable(snapshot.view);
+});
+table.receive(frame);
+// On unmount
+subscription.unsubscribe();
+```
+
+The initial snapshot is `null`. Each `receive` validates the envelope with
+`TableFrameSchema` and rejects malformed or cross-session frames. A newer
+version replaces the whole snapshot, including after a reconnect. Older and
+duplicate deliveries have no effect. Pair the display with the same game build
+as its producer. `TableSnapshot<Game>` preserves the inferred `TableViewOf<Game>`
+fields at compile time. The wire schema validates JSON, and the author determines
+which values may be shown. There is no command or seat-switching API.
+
+## Seat sources
 
 Hosts may add `assets` to the `runtime.init` session: image `Blob`s keyed by
 manifest path. Sources turn them into object URLs once, replace matching card

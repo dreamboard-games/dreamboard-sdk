@@ -102,6 +102,10 @@ export type SeatProjectionBundle = z.infer<
   typeof Schemas.SeatProjectionBundleSchema
 >;
 export type ProjectRequest = z.infer<typeof Schemas.ProjectRequestSchema>;
+export type ProjectTableRequest = z.infer<
+  typeof Schemas.ProjectTableRequestSchema
+>;
+export type TableFrame = z.infer<typeof Schemas.TableFrameSchema>;
 export type RuntimePendingInteraction = z.infer<
   typeof Schemas.RuntimePendingInteractionSchema
 >;
