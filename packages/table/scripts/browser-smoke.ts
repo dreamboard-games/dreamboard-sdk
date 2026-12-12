@@ -354,6 +354,18 @@ try {
         await expect(back).toHaveAccessibleName("Face-down card");
         await expect(back.locator("img")).toBeVisible();
         await expect(back).not.toHaveClass(/db-card-back/);
+        const fireball = page.getByRole("button", { name: "Inspect Fireball" });
+        await expect(fireball.locator("img")).toHaveCSS(
+          "filter",
+          /drop-shadow/,
+        );
+        await fireball.click();
+        const dialog = page.getByRole("dialog", { name: "Card inspection" });
+        await expect(dialog.locator("img")).toHaveCSS("filter", "none");
+        await dialog
+          .getByRole("button", { name: "Close card inspection" })
+          .click();
+        await expect(fireball).toBeFocused();
       }
       if (story.id.endsWith("--seats")) {
         const ada = page.getByRole("region", { name: "Ada Lovelace (you)" });

@@ -773,6 +773,11 @@
     left: 0;
     transform-origin: 0 0;
   }
+  /* WebKit rasterizes a filtered image at the small table size before
+     enlarging it. Keep the shadow on the table and the full detail here. */
+  .db-card-preview-face .db-image-card > img {
+    filter: none;
+  }
   .db-card-preview-hold {
     position: fixed;
     inset: 0;
