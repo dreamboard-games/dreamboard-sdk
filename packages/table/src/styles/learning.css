@@ -54,21 +54,33 @@
   z-index: 30;
   width: 100%;
   box-sizing: border-box;
-  padding: 0.45rem 0.6rem;
+  padding: 8px;
   background: color-mix(in srgb, var(--card) 96%, transparent);
   color: var(--card-foreground);
   border-bottom: 1px solid var(--border);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
 }
 .db-tutorial-coach-inner {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto var(
+      --db-host-close-inset,
+      0px
+    );
+  align-items: start;
   max-inline-size: 48rem;
   margin-inline: auto;
 }
+.db-tutorial-coach-inner > .db-tutorial-icon-btn {
+  width: 44px;
+}
+.db-tutorial-coach-inner button {
+  min-height: 44px;
+}
+.db-tutorial-coach-inner > .db-tutorial-actions {
+  grid-area: 1 / 3;
+  padding-inline-start: 8px;
+}
 .db-tutorial-copy {
-  flex: 1 1 0;
   min-width: 0;
   cursor: pointer;
 }
@@ -312,6 +324,8 @@
   gap: 0.5rem;
   width: 100%;
   max-inline-size: 46rem;
+  box-sizing: border-box;
+  padding-inline-end: var(--db-host-close-inset, 0px);
   margin-inline: auto;
   flex: none;
 }
@@ -1540,11 +1554,24 @@
 }
 
 @media (max-width: 640px) {
-  .db-tutorial-chapter-pill {
+  .db-tutorial-heading + .db-tutorial-chapter-pill {
     display: none;
   }
-  .db-tutorial-coach {
-    padding: 0.38rem 0.45rem;
+  /* Keep all navigation on one line. The prompt uses the full second row,
+     including the space below the host's dismiss button. */
+  .db-tutorial-coach-inner {
+    align-items: center;
+    row-gap: 6px;
+  }
+  .db-tutorial-copy {
+    display: contents;
+  }
+  .db-tutorial-copy > .db-tutorial-topbar {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+  .db-tutorial-copy > :is(.db-stage-banner, .db-tutorial-typewriter) {
+    grid-column: 1 / -1;
   }
   .db-tutorial-dialogue-box {
     padding: 0.55rem 0.7rem;
