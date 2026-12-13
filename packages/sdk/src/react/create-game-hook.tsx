@@ -22,6 +22,7 @@ import {
   type GestureGame,
   type GestureSession,
 } from "./gesture.js";
+import type { GestureOptions } from "../headless/gesture.js";
 import type { SeatCardId, IdOf, ZoneHostId, Card } from "../headless/model.js";
 import type { ZoneVisibility } from "../shared/domain/contracts.js";
 import type {
@@ -62,6 +63,8 @@ export interface SelectionOptions<Value> {
 export interface CardGestureOptions<Game> {
   /** "visual" picks up one card without targets, interaction drafts or submissions. Release returns it. */
   readonly drag: false | "visual" | TargetOptions<Game>;
+  /** Fixed cards can lift in any direction. Default vertical pulls leave horizontal scrolling available. */
+  readonly dragDirection?: GestureOptions["dragDirection"];
 }
 
 /** An area that runs this interaction with whichever card is dropped on it. */
@@ -342,6 +345,7 @@ export function createGameHook<Game, Source extends GameSource = GameSource>() {
       );
       return {
         props: session.cardProps(cardId, control, routes, {
+          dragDirection: options.dragDirection,
           dragging,
           inspecting,
         }),

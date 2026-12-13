@@ -160,6 +160,7 @@ function TableZone() {
           key={card.id}
           cardId={card.id}
           drag={{ interaction: "play.move" }}
+          dragDirection="any"
           renderCard={face}
         />
       ))}
