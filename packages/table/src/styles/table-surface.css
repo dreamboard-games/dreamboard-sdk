@@ -591,6 +591,8 @@
   .db-table-dock {
     display: flex;
     flex-direction: column;
+    /* Reset the short layout's end alignment so a resized fan can shrink. */
+    align-items: stretch;
     padding-inline: 0;
   }
 
