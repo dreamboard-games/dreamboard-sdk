@@ -305,7 +305,7 @@ export function TutorialOverlay({
   showPromptDots?: boolean;
   /** Allow tapping anywhere over live-table `explain` steps to advance, with a bottom tap cue and muted inactive footer actions (default false). */
   liveExplainTapToContinue?: boolean;
-  /** Pass an emblem/icon node, or `null` to omit the header icon. Defaults to a lightbulb icon. */
+  /** Optional chapter emblem. A custom heading gets a lightbulb unless set to null. */
   titleIcon?: ReactNode | null;
   labels?: TutorialLabels;
 }) {
@@ -673,8 +673,10 @@ export function TutorialOverlay({
     [spotlight, targetIds],
   );
 
+  // A chapter already names the lesson. Keep explicit headings and emblems.
+  const heading = customLabels?.heading ?? (chapter ? "" : labels.heading);
   const headerIcon =
-    titleIcon === null ? null : (titleIcon ?? <DefaultLightbulbIcon />);
+    titleIcon === undefined && heading ? <DefaultLightbulbIcon /> : titleIcon;
 
   const chapterBannerNode = activeBanner && (
     <div
@@ -775,14 +777,14 @@ export function TutorialOverlay({
     );
   }
 
-  const showTitleGroup = Boolean(headerIcon || labels.heading || chapter);
+  const showTitleGroup = Boolean(headerIcon || heading || chapter);
   const dialogueHeader = (showTitleGroup || lesson.chapters.length > 1) && (
     <div className="db-tutorial-topbar">
       {showTitleGroup && (
         <div className="db-tutorial-title-group">
           {headerIcon}
-          {labels.heading && (
-            <strong className="db-tutorial-heading">{labels.heading}</strong>
+          {heading && (
+            <strong className="db-tutorial-heading">{heading}</strong>
           )}
           {chapter && (
             <span className="db-tutorial-chapter-pill">{chapter.title}</span>

@@ -466,6 +466,7 @@
 
 /* The viewer's seat and turn controls share one row above a full-width hand. */
 .db-table-player-bar {
+  min-block-size: var(--db-player-bar-min-height, 0px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -552,7 +553,10 @@
 @container (height < 44rem) or (aspect-ratio > 4 / 3) {
   .db-table-dock {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) minmax(
+        var(--db-turn-controls-min-width, auto),
+        auto
+      );
     column-gap: 0.75rem;
     align-items: end;
     padding-inline: max(0.75rem, env(safe-area-inset-left))
