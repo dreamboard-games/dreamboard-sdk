@@ -70,9 +70,6 @@
   max-inline-size: 48rem;
   margin-inline: auto;
 }
-.db-tutorial-coach-inner > .db-tutorial-icon-btn {
-  width: 44px;
-}
 .db-tutorial-coach-inner button {
   min-height: 44px;
 }
@@ -221,11 +218,14 @@
     background-color 150ms ease,
     opacity 150ms ease;
 }
+/* A quiet 32px control with a full-size touch target, like the host's Close. */
 .db-tutorial-icon-btn {
-  width: 2.4rem;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
   flex: none;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--secondary) 92%, transparent);
+  border: 0;
+  background: transparent;
   color: var(--secondary-foreground);
 }
 .db-tutorial-icon-btn:disabled {
@@ -233,8 +233,16 @@
   cursor: default;
 }
 .db-tutorial-chevron {
-  width: 1.15rem;
-  height: 1.15rem;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+}
+.db-tutorial-icon-btn:hover:not(:disabled) .db-tutorial-chevron {
+  border-color: currentColor;
 }
 .db-tutorial-skip-btn {
   padding-inline: 0.7rem;

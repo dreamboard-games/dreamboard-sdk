@@ -122,6 +122,10 @@ try {
         await expect(coach.getByText("How to play")).toHaveCount(0);
         const controls = coach.locator("button");
         await expect(controls).toHaveCount(3);
+        await expect(coach.locator(".db-tutorial-chevron")).toHaveCSS(
+          "width",
+          "32px",
+        );
         const positions = await controls.evaluateAll((buttons) =>
           buttons.map((button) => {
             const { y, height } = button.getBoundingClientRect();
@@ -145,7 +149,10 @@ try {
         ).toBeVisible();
         await coach.getByRole("button", { name: "Continue" }).click();
         await expect(banner).toHaveCount(0);
-        await coach.getByRole("button", { name: "Back", exact: true }).click();
+        // The padding around the compact icon is still tappable.
+        await coach.getByRole("button", { name: "Back", exact: true }).click({
+          position: { x: 3, y: 22 },
+        });
         await expect(banner).toBeVisible();
         await coach.getByRole("button", { name: "Continue" }).click();
         await coach.getByRole("button", { name: "Replay tutorial" }).click();
