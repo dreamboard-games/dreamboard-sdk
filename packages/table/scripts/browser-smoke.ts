@@ -232,6 +232,18 @@ try {
             .locator("button[data-card] [data-card-type][data-card-state]")
             .first(),
         ).toBeVisible();
+        if (name === "desktop") {
+          // A mounted fan carries a measured width across the grid-to-column switch.
+          const first = hand.locator("button[data-card]").first();
+          await page.setViewportSize({ width: 320, height: 568 });
+          await expect(first).toBeInViewport();
+          await expect(table.locator(".db-table-hand-row")).toHaveCSS(
+            "width",
+            "320px",
+          );
+          await page.setViewportSize({ width, height });
+          await expect(first).toBeInViewport();
+        }
       }
       if (touch && story.id.startsWith("table-card-browsing--"))
         await proveCardBrowsing(
