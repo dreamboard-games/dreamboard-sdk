@@ -39,13 +39,12 @@ import {
 import { motion } from "motion/react";
 import { createPortal } from "react-dom";
 
-export interface CardControlProps<G = unknown> {
+export interface CardControlProps<G = unknown> extends CardGestureOptions<G> {
   cardId: SeatCardId<G>;
   tapMode?: CardTapMode;
   /** Click-only reference cards stay outside gameplay gestures and shortcuts. */
   clickOnly?: boolean;
   secondTapSubmits?: boolean;
-  drag: CardGestureOptions<G>["drag"];
   renderCard(card: TableCard<G>, state: CardState): ReactNode;
   /**
    * Draws the inspected face. Leave out table markers such as damage or
@@ -86,6 +85,7 @@ export function CardControl({
   clickOnly = false,
   secondTapSubmits = false,
   drag,
+  dragDirection,
   renderCard,
   renderPreview = (card) => renderCard(card, "idle"),
   getCardLabel,
@@ -108,7 +108,7 @@ export function CardControl({
   const presentation = useCardPresentation(cardId);
   const card = presentation.card;
   const browsing = useCardBrowsingContext();
-  const gesture = useCardGesture(cardId, { drag });
+  const gesture = useCardGesture(cardId, { drag, dragDirection });
   const overlay = useDragOverlay();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [inspecting, setInspecting] = useState(false);

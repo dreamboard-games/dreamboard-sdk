@@ -17,6 +17,8 @@ A hold, Alt/Option or the menu's Inspect opens `renderPreview(card)`, which defa
 
 Use `drag={false}` for table cards that only tap and inspect. Use `drag={{}}` for automatic eligible routes, or `drag={{ interaction: "play.discard" }}` for a specific route. Inspection-only controls allow native scrolling in both directions. `Hand` uses this same control with automatic drag routes and provides the fan/arrival layout through its `children` slot.
 
+On a fixed hand that already fits, add `dragDirection="any"` to let players pull an edge card diagonally into the middle. The default waits for a vertical pull so sideways swipes can scroll or browse. Keep the default on scrolling and scrubbable rows. A card with `drag={false}` still allows native scrolling.
+
 Pass `moreActions` to add actions after the card's own in its menu, such as the
 actions of the face-up pile it tops. Use Base UI menu items for these entries.
 
