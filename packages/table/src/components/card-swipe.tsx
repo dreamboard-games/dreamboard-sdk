@@ -39,6 +39,7 @@ export interface CardSwipeResult {
     onPointerDown(event: PointerEvent<HTMLElement>): void;
     onPointerMove(event: PointerEvent<HTMLElement>): void;
     onPointerUp(event: PointerEvent<HTMLElement>): void;
+    onPointerCancel(): void;
     onLostPointerCapture(): void;
     onClick(event: MouseEvent<HTMLElement>): void;
   };
@@ -117,6 +118,10 @@ export function useCardSwipe({
       },
       onPointerUp(event) {
         track(event, true);
+      },
+      onPointerCancel() {
+        originRef.current = null;
+        setGhost(null);
       },
       onLostPointerCapture() {
         originRef.current = null;
