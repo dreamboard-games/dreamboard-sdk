@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { StageBanner } from "./presentation";
+import { useHostCorners } from "./host-insets";
 import {
   getTutorialStep,
   type TutorialDefinition,
@@ -24,6 +25,7 @@ export function RuleSheet({
   title: string;
   children: ReactNode;
 }) {
+  useHostCorners(true);
   return (
     <article className="db-rule-sheet" aria-label={title} tabIndex={0}>
       <header>
@@ -309,6 +311,7 @@ export function TutorialOverlay({
   titleIcon?: ReactNode | null;
   labels?: TutorialLabels;
 }) {
+  useHostCorners(true);
   const labels = useMemo(
     () => ({ ...defaultTutorialLabels, ...customLabels }),
     [customLabels],
@@ -778,7 +781,11 @@ export function TutorialOverlay({
   }
 
   const showTitleGroup = Boolean(headerIcon || heading || chapter);
-  const dialogueHeader = (showTitleGroup || lesson.chapters.length > 1) && (
+  const showChapterDots = lesson.chapters.length > 1;
+  const showStepDots =
+    !showChapterDots && Boolean(chapter && chapter.steps.length > 1);
+  const hasProgressDots = showChapterDots || showStepDots;
+  const dialogueHeader = (showTitleGroup || hasProgressDots) && (
     <div className="db-tutorial-topbar">
       {showTitleGroup && (
         <div className="db-tutorial-title-group">
@@ -791,7 +798,7 @@ export function TutorialOverlay({
           )}
         </div>
       )}
-      {lesson.chapters.length > 1 && (
+      {showChapterDots && (
         <div
           className="db-tutorial-chapter-dots"
           aria-label={`Chapter ${progress.chapterIndex + 1} of ${lesson.chapters.length}`}
@@ -804,6 +811,26 @@ export function TutorialOverlay({
                 idx < progress.chapterIndex
                   ? "done"
                   : idx === progress.chapterIndex
+                    ? "active"
+                    : "upcoming"
+              }
+            />
+          ))}
+        </div>
+      )}
+      {showStepDots && chapter && (
+        <div
+          className="db-tutorial-chapter-dots"
+          aria-label={`Step ${progress.stepIndex + 1} of ${chapter.steps.length}`}
+        >
+          {chapter.steps.map((_, idx) => (
+            <span
+              key={idx}
+              className="db-tutorial-dot"
+              data-state={
+                idx < progress.stepIndex
+                  ? "done"
+                  : idx === progress.stepIndex
                     ? "active"
                     : "upcoming"
               }

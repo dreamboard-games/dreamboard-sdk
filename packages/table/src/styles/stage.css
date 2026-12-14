@@ -20,7 +20,7 @@
   padding-top: env(safe-area-inset-top);
 }
 :root[data-db-stage-corners][data-db-host-corners]
-  .db-table-stage[data-layout="docked"]
+  .db-table-stage[data-layout="docked"]:not(:has(> .db-tutorial-coach))
   > .db-flight-boundary
   > .db-table-table
   > .db-table-table-top {
