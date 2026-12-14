@@ -173,6 +173,7 @@ aside[aria-label="Local development"] {
   background: radial-gradient(ellipse at 50% 44%, #326e58, #194c40 75%);
 }
 .hearts-room .db-table-table-top {
+  container-type: inline-size;
   height: auto;
   overflow: visible;
   padding: 0.4rem clamp(0.6rem, 3vw, 2.5rem);
@@ -203,6 +204,19 @@ aside[aria-label="Local development"] {
 }
 .hearts-hud span {
   font-variant-numeric: tabular-nums;
+}
+@container (width < 17rem) {
+  .hearts-hud {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0;
+  }
+  .hearts-hud h1 {
+    font-size: 1.1rem;
+  }
+  .hearts-hud button {
+    grid-area: 1 / 2 / 3;
+  }
 }
 .hearts-room .db-opponent-strip {
   height: auto;
