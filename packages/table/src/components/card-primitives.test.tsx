@@ -226,6 +226,41 @@ test("useCardSwipe distinguishes clean taps from directional swipes and renders 
     });
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledTimes(1);
+
+    // Browser pointercancel clears an in-flight swipe ghost cleanly without committing.
+    await act(async () => {
+      button.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 4,
+          clientX: 100,
+          clientY: 200,
+        }),
+      );
+      button.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 4,
+          clientX: 100,
+          clientY: 140,
+        }),
+      );
+    });
+    expect(document.querySelector(".db-card-swipe-ghost")).not.toBeNull();
+    await act(async () => {
+      button.dispatchEvent(
+        new PointerEvent("pointercancel", {
+          bubbles: true,
+          pointerId: 4,
+        }),
+      );
+    });
+    expect(document.querySelector(".db-card-swipe-ghost")).toBeNull();
+    expect(onCommit).toHaveBeenCalledTimes(1);
   } finally {
     act(() => root.unmount());
     host.remove();
