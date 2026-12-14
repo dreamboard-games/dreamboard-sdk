@@ -20,6 +20,8 @@ export interface ReducerBundleContract {
   ): MaybePromise<Wire.InitializeResult>;
   dispatch(input: Wire.DispatchRequest): MaybePromise<Wire.DispatchResult>;
   project(input: Wire.ProjectRequest): Wire.SeatProjectionBundle;
+  /** Opt-in, read-only table display. Never substitute a player view. */
+  projectTable?(input: Wire.ProjectTableRequest): Wire.TableFrame;
 }
 
 const callable = z.custom<(...args: never[]) => unknown>(
@@ -32,6 +34,7 @@ const bundleSchema = z
     initialize: callable,
     dispatch: callable,
     project: callable,
+    projectTable: callable.optional(),
     botStrategies: BotStrategyCatalogSchema.optional(),
     decideBot: callable.optional(),
   })

@@ -148,6 +148,12 @@ export type IdOf<G, K extends string> = G extends {
 export type ViewOf<G> = [ViewOfDefinition<G>] extends [never]
   ? unknown
   : ViewOfDefinition<G>;
+/** The game's public display data, or never for a game without a table view. */
+export type TableViewOf<G> = G extends {
+  tableView?: (...args: never[]) => infer Projection;
+}
+  ? Projection
+  : never;
 export type AssetKeyOf<G> = unknown extends G
   ? never
   : G extends { contract: { manifest: infer M } }

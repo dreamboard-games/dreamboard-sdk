@@ -8,6 +8,7 @@ import {
   type TutorialAction,
   type TutorialSetup,
 } from "../shared/tutorial.js";
+import type { LocalSource } from "./sources/types.js";
 import { createLocalProvider } from "./sources/local-source.js";
 import { createReducerTestingRuntime } from "./reducer-runtime.js";
 import { materializeTutorialInitialization } from "../reducer/manifest/tutorial-initialization.js";
@@ -18,10 +19,10 @@ export async function verifyTutorial<
   const Game extends AnyReducerGameDefinition<Contract>,
 >(game: Game & { readonly contract: Contract }, input: unknown): Promise<void> {
   const { chapters } = defineTutorial(input);
-  let source: ReturnType<typeof createLocalProvider> | undefined;
+  let source: LocalSource<Game> | undefined;
 
   async function run(
-    active: ReturnType<typeof createLocalProvider>,
+    active: LocalSource<Game>,
     action: TutorialAction,
     where: string,
   ) {
@@ -47,7 +48,7 @@ export async function verifyTutorial<
     );
     const runtime = createReducerTestingRuntime(game);
     const initial = await runtime.initialize(initialize);
-    const next = createLocalProvider(
+    const next = createLocalProvider<Contract, Game>(
       game,
       runtime,
       initialize.playerIds,

@@ -401,7 +401,10 @@ class ScenarioReplayImplementation<Game> implements ScenarioReplay<Game> {
       view: structuredClone(
         selectedPlayerId
           ? (projection.seats[selectedPlayerId]?.view ?? null)
-          : null,
+          : (this.bundle.projectTable?.({
+              state: this.reducerState,
+              referenceBasis: this.referenceBasis(),
+            }).view ?? null),
       ),
       scheduler: {
         phase: flow.currentPhase ?? "",

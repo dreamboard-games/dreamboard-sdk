@@ -12,11 +12,13 @@ import { HostToPluginEnvelopeSchema } from "../../shared/protocol/schema.js";
 import { hydrateCompactGameplayFrame } from "../../shared/protocol/compact-frame.js";
 import type { PluginToHostPayload } from "../../shared/protocol/protocol.js";
 import { createSourceLifecycle } from "./lifecycle.js";
+import { tableSource, type TableSnapshot } from "./table.js";
 import type { CommandSource, PresentationStatus } from "./types.js";
 
 import { createStore } from "@tanstack/store";
 import type {
   PluginPreferences,
+  PluginPlayerSummary,
   PluginLaunchMode,
 } from "../../shared/protocol/frame.js";
 
@@ -26,13 +28,18 @@ export interface PluginPresentation {
 }
 
 /** Pins its parent window, origin and channel at the first valid initialization. */
-export function iframeSource(
+export function iframeSource<Game = unknown>(
   options: {
     timeoutMs?: number;
     ownsTurnFeedback?: boolean;
     hasVisualRules?: boolean;
     hasTutorial?: boolean;
     onTutorialProgress?(progress: TutorialProgress): void;
+    /** Opt in to display and controller presentation. The display gets no seat frames. */
+    onTableFrame?(
+      snapshot: TableSnapshot<Game>,
+      players: readonly PluginPlayerSummary[],
+    ): void;
     onPresentationChange?(state: PluginPresentation): void;
     /** Trusted pass-and-play hosts may change seats without replacing the iframe. */
     followHostSeat?: boolean;
@@ -54,6 +61,7 @@ export function iframeSource(
   const target = window;
   const parent = target.parent;
   let channel: { id: string; origin: string } | null = null;
+  let table: ReturnType<typeof tableSource<Game>> | undefined;
   let pendingRenderError: Error | null = null;
   let negotiated = false;
   let desiredAmbient: AmbientCommand | null | undefined = undefined;
@@ -127,6 +135,7 @@ export function iframeSource(
       return;
     }
     const envelope = parsed.data;
+    const initialized = channel !== null;
     if (!channel) {
       if (envelope.payload.type !== "runtime.init") return;
       channel = { id: envelope.channelId, origin: event.origin };
@@ -144,6 +153,26 @@ export function iframeSource(
         reportRenderError(pendingRenderError);
         pendingRenderError = null;
         return;
+      }
+      const display = payload.session.mode === "display";
+      if (initialized && display !== Boolean(table)) {
+        lifecycle.fail(
+          new Error("Cannot switch between a player and a display."),
+        );
+        return;
+      }
+      if (display && !table) {
+        const render = options.onTableFrame;
+        if (!render) {
+          reportRenderError(new Error("This game has no table display."));
+          return;
+        }
+        const { sessionId, players } = payload.session;
+        const displaySource = tableSource<Game>(sessionId);
+        displaySource.store.subscribe(() =>
+          render(displaySource.store.get()!, players),
+        );
+        table = displaySource;
       }
       lifecycle.session(payload.session);
       if (isOpen()) {
@@ -171,6 +200,15 @@ export function iframeSource(
             supportsFeedbackPreferences: true,
             supportsAtomicSeatFollow: true,
           });
+        if (options.onTableFrame)
+          send({
+            ...capabilities,
+            supportsFeedbackPreferences: true,
+            ...(options.followHostSeat && {
+              supportsAtomicSeatFollow: true as const,
+            }),
+            supportsTable: true,
+          });
         if (payload.session.preferences || payload.session.mode)
           update(payload.session.preferences, payload.session.mode);
         send({ type: "runtime.ready" });
@@ -183,6 +221,23 @@ export function iframeSource(
           lastSentAmbient = desiredAmbient;
         }
       }
+    } else if (payload.type === "gameplay.table-frame") {
+      if (!table)
+        return lifecycle.fail(new Error("Table frame sent to a player."));
+      try {
+        table.receive(payload.frame);
+      } catch (error) {
+        reportRenderError(
+          error instanceof Error ? error : new Error("Invalid table frame."),
+        );
+        return;
+      }
+    } else if (
+      table &&
+      (payload.type === "gameplay.frame" ||
+        payload.type === "gameplay.compact-frame")
+    ) {
+      return lifecycle.fail(new Error("Seat frame sent to a display."));
     } else if (payload.type === "gameplay.frame")
       lifecycle.frame(payload.frame, payload.acknowledgedClientActionId);
     else if (payload.type === "gameplay.compact-frame")
@@ -197,6 +252,10 @@ export function iframeSource(
     )
       options.onTutorialProgress?.(payload);
     else if (payload.type === "runtime.preferences" && isOpen()) {
+      if (payload.mode && (payload.mode === "display") !== Boolean(table))
+        return lifecycle.fail(
+          new Error("Cannot switch between a player and a display."),
+        );
       negotiated = true;
       update(payload.preferences, payload.mode);
     } else if (payload.type === "interaction.result") lifecycle.result(payload);

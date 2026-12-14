@@ -71,6 +71,8 @@ export type {
   ZoneHandlesSnapshot,
 } from "./shared/protocol/frame.js";
 export type { RuntimeJson } from "./shared/runtime-json.js";
+export { TableFrameSchema } from "./shared/runtime-schema.js";
+export type { TableFrame } from "./shared/runtime-types.js";
 export type {
   ActionSetVersionInput,
   HostToPluginEnvelope,

@@ -9,6 +9,7 @@ import type {
   GameOutcome,
   ReducerSessionState,
 } from "../../shared/runtime-types.js";
+import type { TableSnapshot } from "../../headless/sources/table.js";
 import type { ScenarioCommandOf } from "../definitions.js";
 
 /** JSON round-trippable tooling checkpoint. Private state stays in testing. */
@@ -30,6 +31,8 @@ export interface LocalSource<Game>
   /** Parses untrusted checkpoint JSON before replacing state. */
   restore(checkpoint: unknown): void;
   inspect(): SourceSnapshot;
+  /** Project only the committed public table, independently of the selected player. */
+  inspectTable(): TableSnapshot<Game> | null;
   explore(options: {
     maxEvaluations: number;
   }): Promise<readonly ScenarioCommandOf<Game>[]>;

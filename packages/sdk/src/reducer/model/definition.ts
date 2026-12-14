@@ -201,6 +201,11 @@ export type ViewOfContract<
   Projection
 >;
 
+/** Trusted reducer projection for a shared screen. No seat identity or private references. */
+type TableView<Contract, Projection extends ViewData> = (
+  context: Pick<Parameters<ViewOfContract<Contract>>[0], "state" | "q">,
+) => Projection;
+
 type PhasesOfDefinition<Definition> = Definition extends {
   phases: infer Definitions extends Record<string, unknown>;
 }
@@ -283,6 +288,7 @@ export type ReducerGameDefinitionInput<
   Contract extends ReducerGameContractLike,
   Definitions extends PhaseMapOf<Contract>,
   View extends ViewOfContract<Contract>,
+  Public extends ViewData = ViewData,
 > = {
   initial?: InitialStateCallbacks<Contract>;
   initialPhase?: PhaseNameOfContract<Contract>;
@@ -290,6 +296,8 @@ export type ReducerGameDefinitionInput<
   phases: Definitions &
     Record<Exclude<keyof Definitions, PhaseNameOfContract<Contract>>, never>;
   view: View;
+  /** Only the returned fields are published to a read-only display. */
+  tableView?: TableView<Contract, Public>;
 };
 
 /** Assembled definition accepted by reducer runtime consumers. */
@@ -297,6 +305,7 @@ export type ReducerGameDefinition<
   Contract extends ReducerGameContractLike,
   Definitions extends PhaseMapOf<Contract>,
   View extends ViewOfContract<Contract>,
+  Public extends ViewData = ViewData,
 > = {
   readonly [validatedReducerDefinition]: true;
   contract: Contract;
@@ -304,6 +313,7 @@ export type ReducerGameDefinition<
   initialPhase?: PhaseNameOfContract<Contract>;
   phases: Definitions;
   view: View;
+  tableView?: TableView<Contract, Public>;
 };
 
 export type AnyReducerGameDefinition<

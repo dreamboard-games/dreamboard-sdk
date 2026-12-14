@@ -30,7 +30,7 @@ codes. The returned value is three things at once:
   `.Queries`, `.Tx` (phantom carriers; reading them at runtime throws),
 - the **factory namespace**: `game.phase(name)`, `phase.define`,
   `phase.interaction`, `phase.inputs.*`, `game.view`,
-- the **assembler**: `game.assemble({ initial, initialPhase, phases, view })`.
+- the **assembler**: `game.assemble({ initial, initialPhase, phases, view })` with optional `tableView`.
 
 Mutation callbacks (`enter`, `reduce`, `resolve`) receive an open transaction
 `tx`. Mutate through it and finish with a bare `return` (accept), or with
@@ -173,6 +173,7 @@ export default game.assemble({
     hand: q.zone("hand", playerId),
     current: state.publicState.currentPlayerId,
   })),
+  tableView: ({ state }) => ({ current: state.publicState.currentPlayerId }),
 });
 ```
 
@@ -416,10 +417,23 @@ receive their input domains. Use ordinary form choices for responses and explici
 rules plus transaction resource mutations for affordability. Prompt collectors,
 implicit costs, guidance metadata, and phase zone declarations are removed.
 
-A game authors one `view` for each requested seat. Public and private fields
-compose in that function; the transport never uses a seat view as a spectator
-payload. Shared static boards come from compiled definitions; per-player boards
-are instantiated for the actual roster.
+A game authors one `view` for each requested seat. Shared static boards come
+from compiled definitions and per-player boards use the actual roster.
+
+For a shared screen, add `tableView({ state, q })` to the assembly. Return only
+public fields such as the current turn, face-up cards and scores. The function
+runs in the trusted reducer and can see secrets. Never spread an entire state or
+seat view into its result. The host still plays through a normal seat. The screen
+has no seat, actions or effect on the player count.
+
+A host that supports this capability sends the result of
+`bundle.projectTable({ state, referenceBasis })` to a read-only endpoint.
+`tableSource<typeof definition>(sessionId)` on the display takes each full frame
+via `receive(frame)` and publishes it through `store.get()` and
+`store.subscribe(listener)`. Test the exact payload with `localSource` and
+`inspectTable()`. Games that omit `tableView` have no `projectTable` method,
+and `inspectTable()` returns `null`. The SDK does not pair devices or authorize
+room connections.
 
 Use `memoize((input: SomeImmutableObject) => result)` for shared pure calculations.
 It caches by object identity with a WeakMap, including `undefined` results. Pass

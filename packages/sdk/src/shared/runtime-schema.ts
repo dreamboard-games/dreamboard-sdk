@@ -427,3 +427,13 @@ export const ProjectRequestSchema = z.strictObject({
   state: ReducerSessionStateSchema,
   playerIds: PlayerRosterSchema,
 });
+
+export const ProjectTableRequestSchema = ProjectRequestSchema.omit({
+  playerIds: true,
+});
+
+/** A read-only display receives neither an action basis nor a seat projection. */
+export const TableFrameSchema = z.strictObject({
+  basis: ReferenceBasisSchema,
+  view: AuthoredViewSchema,
+});

@@ -1,5 +1,7 @@
 import { createBotCapability } from "./bot-strategies";
 import type * as Wire from "../../shared/runtime-types";
+import { TableFrameSchema } from "../../shared/runtime-schema";
+import { createStateQueries } from "../table-queries";
 import { REDUCER_CONTRACT_VERSION } from "../../shared/worker-contract";
 import type { GameEvent, GameOutcome } from "../../shared/domain/results";
 import type {
@@ -17,6 +19,7 @@ import type { ReducerBundle, ReducerBundleOptions } from "./types";
 import {
   createTrustedRuntimeScope,
   type TrustedInput,
+  type TrustedManifest,
   type TrustedSessionState,
 } from "./trusted/runtime-scope";
 import { createInteractionResolver } from "./trusted/interaction-resolver";
@@ -135,9 +138,27 @@ export function createReducerBundle<
   const lifecycle = createLifecycleRunner(scope);
   const executor = createReducerExecutor(scope, interactions, lifecycle);
   const projection = createProjectionBuilder(scope, interactions);
+  const { tableView } = definition;
   let submissionCounter = 0;
   return {
-    ...createBotCapability(options.botStrategies),
+    ...createBotCapability<typeof definition>(options.botStrategies),
+    ...(tableView && {
+      projectTable({ state, referenceBasis }: Wire.ProjectTableRequest) {
+        const domain = scope.toDomainState(
+          scope.toCombinedState(parseState(state)),
+        );
+        return TableFrameSchema.parse({
+          basis: referenceBasis,
+          view: tableView({
+            state: domain,
+            q: createStateQueries<typeof domain, TrustedManifest<Contract>>(
+              domain,
+              scope.manifest,
+            ),
+          }),
+        });
+      },
+    }),
     reducerContractVersion: REDUCER_CONTRACT_VERSION,
     async initialize({ table, playerIds, rngSeed, options }) {
       const parsed = codec.parseInitialTable(table, playerIds);

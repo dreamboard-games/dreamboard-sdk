@@ -103,6 +103,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "SimultaneousPhaseSnapshotSchema",
   "SubmitInteractionCommandSchema",
   "SystemActionEventSchema",
+  "TableFrameSchema",
   "TutorialChapterSchema",
   "TutorialDefinitionSchema",
   "TutorialProgressSchema",
@@ -167,6 +168,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "resolveTutorialTargetIds",
   "shortcutsFeature",
   "staticSource",
+  "tableSource",
 ]
 `;
 

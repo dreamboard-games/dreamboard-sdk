@@ -9,6 +9,7 @@ import type {
   PluginGameplayFrame,
   PluginSessionDescriptor,
 } from "./frame.js";
+import type { TableFrame } from "../runtime-types.js";
 import type { RuntimeJson } from "../runtime-json.js";
 import type { CompactGameplayFrame } from "./compact-frame.js";
 
@@ -53,6 +54,7 @@ export type HostToPluginPayload =
       readonly preferences: PluginPreferences;
       readonly mode?: PluginLaunchMode;
     }
+  | { readonly type: "gameplay.table-frame"; readonly frame: TableFrame }
   | {
       readonly type: "gameplay.frame";
       readonly frame: PluginGameplayFrame;
@@ -75,6 +77,7 @@ export type PluginToHostPayload =
       readonly supportsPresentation?: true;
       readonly supportsFeedbackPreferences?: true;
       readonly supportsAtomicSeatFollow?: true;
+      readonly supportsTable?: true;
       readonly ownsTurnFeedback?: boolean;
       readonly hasVisualRules?: boolean;
       readonly hasTutorial?: boolean;

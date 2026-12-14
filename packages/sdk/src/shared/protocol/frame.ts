@@ -18,7 +18,9 @@ export interface PluginPlayerSummary {
   readonly color?: string;
 }
 
-export type PluginLaunchMode = "play" | "rules" | "tutorial";
+/** A controller is a normal playable seat. A display is permanently read-only. */
+export type PluginLaunchMode =
+  "play" | "rules" | "tutorial" | "controller" | "display";
 export interface PluginPreferences {
   readonly muted: boolean;
   readonly volume?: number;
