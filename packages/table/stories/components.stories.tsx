@@ -4,6 +4,7 @@ import { Button } from "../src/ui/button";
 import {
   Card,
   CardBack,
+  CardPreview,
   PlayingCard,
   ImageCard,
   Pile,
@@ -61,10 +62,34 @@ const face = (fill: string, label: string) =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350"><rect width="250" height="350" rx="14" fill="${fill}"/><text x="125" y="185" font-size="36" text-anchor="middle" fill="#fff" font-family="sans-serif">${label}</text></svg>`,
   )}`;
+function InspectableImageCard() {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const card = <ImageCard src={face("#7552a2", "Fireball")} alt="Fireball" />;
+  return (
+    <>
+      <button
+        className="story-action"
+        aria-label="Inspect Fireball"
+        onClick={(event) => setAnchor(event.currentTarget)}
+      >
+        {card}
+      </button>
+      {anchor && (
+        <CardPreview
+          via="action"
+          anchor={anchor}
+          onClose={() => setAnchor(null)}
+        >
+          {card}
+        </CardPreview>
+      )}
+    </>
+  );
+}
 export const ImageCards: Story = {
   render: () => (
     <div className="story-row story-table">
-      <ImageCard src={face("#7552a2", "Fireball")} alt="Fireball" />
+      <InspectableImageCard />
       <ImageCard
         src={face("#28734e", "Knight")}
         alt="Knight"

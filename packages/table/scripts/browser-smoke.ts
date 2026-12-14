@@ -1,3 +1,4 @@
+import { expectStableBounds } from "./layout-proof.ts";
 import { proveFreePlayLocale } from "./free-play-locale-proof.ts";
 import {
   proveLiveTableControls,
@@ -117,6 +118,25 @@ try {
       if (story.id === "table-tablestage--tutorial-banner") {
         const coach = page.getByRole("region", { name: "Learn the table" });
         const banner = coach.locator(".db-stage-banner");
+        await expect(coach.getByText("First move")).toBeVisible();
+        await expect(coach.getByText("How to play")).toHaveCount(0);
+        const controls = coach.locator("button");
+        await expect(controls).toHaveCount(3);
+        await expect(coach.locator(".db-tutorial-chevron")).toHaveCSS(
+          "width",
+          "32px",
+        );
+        const positions = await controls.evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const { y, height } = button.getBoundingClientRect();
+            return [y, height];
+          }),
+        );
+        expect(positions).toEqual([
+          [8, 44],
+          [8, 44],
+          [8, 44],
+        ]);
         await expect(banner).toHaveText("Round oneYou lead");
         await expect(banner).toHaveAttribute("data-tone", "win");
         await expect(banner).toBeInViewport({ ratio: 1 });
@@ -129,7 +149,10 @@ try {
         ).toBeVisible();
         await coach.getByRole("button", { name: "Continue" }).click();
         await expect(banner).toHaveCount(0);
-        await coach.getByRole("button", { name: "Back", exact: true }).click();
+        // The padding around the compact icon is still tappable.
+        await coach.getByRole("button", { name: "Back", exact: true }).click({
+          position: { x: 3, y: 22 },
+        });
         await expect(banner).toBeVisible();
         await coach.getByRole("button", { name: "Continue" }).click();
         await coach.getByRole("button", { name: "Replay tutorial" }).click();
@@ -188,26 +211,26 @@ try {
         await expect(
           dock.getByRole("button", { name: "Play", exact: true }),
         ).toBeDisabled();
-        const before = await dock.boundingBox();
-        const heart = page
-          .locator('.db-stage-hand [data-value^="hearts-"]')
-          .first();
-        const id = await heart.getAttribute("data-value");
-        await heart.click();
-        await expect(heart).toHaveAttribute("aria-pressed", "true");
-        await expect(page.getByRole("menu")).toHaveCount(0);
-        await dock.getByRole("button", { name: "Inspect card" }).click();
-        await expect(
-          page.getByRole("dialog", { name: "Card inspection" }),
-        ).toBeVisible();
-        await page
-          .getByRole("button", { name: "Close card inspection" })
-          .click();
-        await dock.getByRole("button", { name: "Play", exact: true }).click();
-        await expect(
-          page.getByRole("region", { name: "Played cards" }),
-        ).toContainText(id!);
-        expect(await dock.boundingBox()).toEqual(before);
+        await expectStableBounds(dock, async () => {
+          const heart = page
+            .locator('.db-stage-hand [data-value^="hearts-"]')
+            .first();
+          const id = await heart.getAttribute("data-value");
+          await heart.click();
+          await expect(heart).toHaveAttribute("aria-pressed", "true");
+          await expect(page.getByRole("menu")).toHaveCount(0);
+          await dock.getByRole("button", { name: "Inspect card" }).click();
+          await expect(
+            page.getByRole("dialog", { name: "Card inspection" }),
+          ).toBeVisible();
+          await page
+            .getByRole("button", { name: "Close card inspection" })
+            .click();
+          await dock.getByRole("button", { name: "Play", exact: true }).click();
+          await expect(
+            page.getByRole("region", { name: "Played cards" }),
+          ).toContainText(id!);
+        });
         expect(
           await page.evaluate(
             () =>
@@ -232,6 +255,34 @@ try {
             .locator("button[data-card] [data-card-type][data-card-state]")
             .first(),
         ).toBeVisible();
+        if (name === "phone") {
+          const bar = table.locator(".db-table-player-bar");
+          await bar.evaluate((el) =>
+            el.style.setProperty("--db-player-bar-min-height", "88px"),
+          );
+          await expect(bar).toHaveCSS("height", "88px");
+          await expectStableBounds(bar, async () => {
+            const controls = table.locator(".db-table-turn-controls");
+            await controls.evaluate((el) => (el.style.display = "none"));
+            await expect(controls).toBeHidden();
+            await controls.evaluate((el) => el.style.removeProperty("display"));
+          });
+          await bar.evaluate((el) =>
+            el.style.removeProperty("--db-player-bar-min-height"),
+          );
+        }
+        if (name === "desktop") {
+          // A mounted fan carries a measured width across the grid-to-column switch.
+          const first = hand.locator("button[data-card]").first();
+          await page.setViewportSize({ width: 320, height: 568 });
+          await expect(first).toBeInViewport();
+          await expect(table.locator(".db-table-hand-row")).toHaveCSS(
+            "width",
+            "320px",
+          );
+          await page.setViewportSize({ width, height });
+          await expect(first).toBeInViewport();
+        }
       }
       if (touch && story.id.startsWith("table-card-browsing--"))
         await proveCardBrowsing(
@@ -354,6 +405,18 @@ try {
         await expect(back).toHaveAccessibleName("Face-down card");
         await expect(back.locator("img")).toBeVisible();
         await expect(back).not.toHaveClass(/db-card-back/);
+        const fireball = page.getByRole("button", { name: "Inspect Fireball" });
+        await expect(fireball.locator("img")).toHaveCSS(
+          "filter",
+          /drop-shadow/,
+        );
+        await fireball.click();
+        const dialog = page.getByRole("dialog", { name: "Card inspection" });
+        await expect(dialog.locator("img")).toHaveCSS("filter", "none");
+        await dialog
+          .getByRole("button", { name: "Close card inspection" })
+          .click();
+        await expect(fireball).toBeFocused();
       }
       if (story.id.endsWith("--seats")) {
         const ada = page.getByRole("region", { name: "Ada Lovelace (you)" });

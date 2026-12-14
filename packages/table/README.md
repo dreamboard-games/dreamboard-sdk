@@ -85,6 +85,29 @@ The `@dreamboard-games/table/free-play` entrypoint supplies manual tabletop acti
 
 Read the [component reference](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/docs/table) for gesture behavior, props and styling. The [reference games](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/examples/reference-games) show a trick-taking hand and a hex board with typed placement targets.
 
+## Keep controls still during a turn
+
+Keep the same `ActionDock` mounted when an action is pending. Disable the
+button or change its contents while the move resolves. For a custom `TableDock`,
+reserve space for controls that disappear. By default the controls size to
+their contents. Both minimums allow larger content to grow.
+
+```css
+.race {
+  --db-player-bar-min-height: 4rem; /* controls above the hand */
+  --db-turn-controls-min-width: 8rem; /* controls beside the hand */
+}
+```
+
+When testing a roll or a card play, sample the dock's bounding rectangle on each
+animation frame from press through settlement. Check the stationary dock, leaving
+the animated pieces free to move. Checking only the two endpoints misses a
+collapsed row that returns before the animation ends.
+
+`TutorialOverlay` uses the chapter name by default. Set `labels.heading` for a
+custom heading. When a host supplies Close, pass `showSkip={false}`. The host
+can reserve its corner with `--db-host-close-inset` on the frame root.
+
 ## Localize table controls
 
 Table controls default to English. Wrap your table in `TableLocaleProvider` to display Dreamboard controls, dialogs, and accessible labels in Japanese. Pass the viewer's locale separately to `describeFreePlayMove` when announcing the latest move.

@@ -472,7 +472,11 @@ export function feedbackFeature<G>(
       window.matchMedia("(pointer: coarse)").matches
     ) {
       const source = game.getOptions().source;
-      if (!source.playHaptic?.(haptic))
+      // Other players can advance the turn before this phone is touched.
+      if (
+        !source.playHaptic?.(haptic) &&
+        navigator.userActivation?.hasBeenActive !== false
+      )
         navigator.vibrate?.(hapticPatterns[haptic]);
     }
     const context = audio;

@@ -16,6 +16,7 @@ import {
 import {
   createGestureRecognizer,
   type GestureRecognizer,
+  type GestureOptions,
 } from "../headless/gesture.js";
 import { snapDrop, type Box, type SnapArea } from "../headless/drop-snap.js";
 import { isSameDropTarget } from "../headless/drop-targets.js";
@@ -211,6 +212,10 @@ const CARD_STYLE: CSSProperties = Object.freeze({
   userSelect: "none",
   WebkitUserSelect: "none",
   WebkitTouchCallout: "none",
+});
+const FREE_DRAG_STYLE: CSSProperties = Object.freeze({
+  ...CARD_STYLE,
+  touchAction: "none",
 });
 const INSPECTION_STYLE: CSSProperties = Object.freeze({
   ...CARD_STYLE,
@@ -817,6 +822,7 @@ export function createGestureSession(game: GestureGame) {
     cardId: string,
     element: Element,
     options: false | "visual" | RuntimeTargetOptions,
+    dragDirection: GestureOptions["dragDirection"],
   ) {
     if (disposed || press || event.button !== 0) return;
     const pending = store.get().drag;
@@ -996,7 +1002,7 @@ export function createGestureSession(game: GestureGame) {
           }
         },
       },
-      { scrub: scrubbing },
+      { scrub: scrubbing, dragDirection },
     );
     const move = (next: globalThis.PointerEvent) => recognizer.move(next);
     const up = (next: globalThis.PointerEvent) => recognizer.up(next);
@@ -1040,7 +1046,11 @@ export function createGestureSession(game: GestureGame) {
     cardId: string,
     control: string,
     options: false | "visual" | RuntimeTargetOptions,
-    flags: { dragging: boolean; inspecting: "hold" | "hover" | null },
+    flags: {
+      dragDirection: GestureOptions["dragDirection"];
+      dragging: boolean;
+      inspecting: "hold" | "hover" | null;
+    },
   ): CardGestureProps {
     return {
       onPointerDown(event) {
@@ -1049,7 +1059,13 @@ export function createGestureSession(game: GestureGame) {
           alt = event.altKey;
           inspectWithAlt();
         }
-        start(event.nativeEvent, cardId, event.currentTarget, options);
+        start(
+          event.nativeEvent,
+          cardId,
+          event.currentTarget,
+          options,
+          flags.dragDirection,
+        );
       },
       onFocus(event) {
         focused = event.currentTarget.matches(":focus-visible")
@@ -1072,7 +1088,12 @@ export function createGestureSession(game: GestureGame) {
           event.preventDefault();
       },
       onDragStart: (event) => event.preventDefault(),
-      style: options === false ? INSPECTION_STYLE : CARD_STYLE,
+      style:
+        options === false
+          ? INSPECTION_STYLE
+          : flags.dragDirection === "any"
+            ? FREE_DRAG_STYLE
+            : CARD_STYLE,
       "data-dragging": flags.dragging || undefined,
       "data-inspecting": flags.inspecting ?? undefined,
       "data-card-gesture": cardId,
