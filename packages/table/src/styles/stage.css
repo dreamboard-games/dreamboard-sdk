@@ -10,6 +10,23 @@
     env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
+:root[data-db-stage-corners] {
+  --db-host-controls: corners;
+}
+/* Only move the scrolling header between the controls when the host
+   accepts the request. Other hosts may reserve the whole top edge. */
+:root[data-db-stage-corners][data-db-host-corners]
+  .db-table-stage[data-layout="docked"] {
+  padding-top: env(safe-area-inset-top);
+}
+:root[data-db-stage-corners][data-db-host-corners]
+  .db-table-stage[data-layout="docked"]
+  > .db-flight-boundary
+  > .db-table-table
+  > .db-table-table-top {
+  min-height: var(--db-host-inset-top, 0px);
+  margin-inline: var(--db-host-inset-top, 0px);
+}
 .db-table-stage[data-layout="full-bleed"] {
   padding: 0;
 }
