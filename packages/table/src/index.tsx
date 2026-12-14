@@ -150,3 +150,5 @@ export * from "./components/learning";
 export * from "./components/table-stage";
 export * from "./components/presentation";
 export * from "./components/card-flight";
+export * from "./components/card-reader";
+export * from "./components/card-swipe";

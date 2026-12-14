@@ -72,6 +72,108 @@ test("only a docked header requests host corners and authored policies take prec
   expect(corners()).toBe(false);
 });
 
+test("TutorialOverlay and RuleSheet share refcounted host corners and single-chapter step dots", async () => {
+  const { createTable, RuleSheet, TableStage, TutorialOverlay } =
+    await import("./index");
+  const { defineTutorial } = await import("@dreamboard-games/sdk");
+  const { GameProvider } = createTable<unknown>();
+  const source = stageSource();
+  const lesson = defineTutorial({
+    title: "Quickstart",
+    chapters: [
+      {
+        id: "first-turn",
+        title: "First turn",
+        setup: { players: 2, learnerSeat: 1, seed: 1, actions: [] },
+        steps: [
+          {
+            kind: "explain",
+            prompts: [{ text: "Step one" }],
+          },
+          {
+            kind: "explain",
+            prompts: [{ text: "Step two" }],
+          },
+          {
+            kind: "explain",
+            prompts: [{ text: "Step three" }],
+          },
+        ],
+      },
+    ],
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const html = document.documentElement;
+  const corners = () => html.hasAttribute("data-db-stage-corners");
+  try {
+    // RuleSheet requests corners on its own.
+    await act(async () =>
+      root.render(<RuleSheet title="Rules">Body</RuleSheet>),
+    );
+    expect(corners()).toBe(true);
+
+    // TutorialOverlay + docked TableStage share a refcount so dropping the header keeps corners alive.
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <TableStage layout="docked" top={<span>Header</span>}>
+            <TutorialOverlay
+              lesson={lesson}
+              progress={{
+                chapterIndex: 0,
+                stepIndex: 1,
+                complete: false,
+                canGoBack: true,
+              }}
+              onNext={() => {}}
+              onPrev={() => {}}
+              onExit={() => {}}
+              onReplay={() => {}}
+            />
+          </TableStage>
+        </GameProvider>,
+      ),
+    );
+    expect(corners()).toBe(true);
+    const dots = host.querySelector(".db-tutorial-chapter-dots");
+    expect(dots?.getAttribute("aria-label")).toBe("Step 2 of 3");
+    const states = Array.from(host.querySelectorAll(".db-tutorial-dot")).map(
+      (dot) => dot.getAttribute("data-state"),
+    );
+    expect(states).toEqual(["done", "active", "upcoming"]);
+
+    // Switching TableStage to full-bleed releases TableStage's claim, while TutorialOverlay keeps corners.
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <TableStage layout="full-bleed">
+            <TutorialOverlay
+              lesson={lesson}
+              progress={{
+                chapterIndex: 0,
+                stepIndex: 1,
+                complete: false,
+                canGoBack: true,
+              }}
+              onNext={() => {}}
+              onPrev={() => {}}
+              onExit={() => {}}
+              onReplay={() => {}}
+            />
+          </TableStage>
+        </GameProvider>,
+      ),
+    );
+    expect(corners()).toBe(true);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+  expect(corners()).toBe(false);
+});
+
 test("a quiet follow-up frame lets the running moment finish on the live board", async () => {
   vi.useFakeTimers();
   const { createTable, usePresentation } = await import("./index");

@@ -1008,3 +1008,142 @@ button.db-table-zone-label::after {
 .db-table-game .db-table-zone:has(.db-card-browse) .db-zone-refill {
   right: 6.5rem;
 }
+
+/* ── Browseable CardReaderSheet ── */
+.db-card-reader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.25rem 0.5rem;
+}
+.db-card-reader-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.4rem, 1.5vw, 0.85rem);
+  width: 100%;
+}
+.db-card-reader-face {
+  width: min(
+    22rem,
+    calc((100dvh - 15rem - var(--db-host-inset-top, 0px)) * 0.71)
+  );
+  min-width: 0;
+  display: grid;
+  place-items: center;
+}
+.db-card-reader-face > * {
+  width: 100%;
+}
+.db-card-reader-nav {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: inherit;
+  cursor: pointer;
+}
+.db-card-reader-nav:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.db-card-reader-nav:focus-visible,
+.db-card-reader-action:focus-visible {
+  outline: 2px solid var(--ring, currentColor);
+  outline-offset: 2px;
+}
+.db-card-reader-nav svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.db-card-reader-count {
+  font-size: 0.875rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.db-card-reader-action {
+  width: min(100%, 21rem);
+  min-height: 2.75rem;
+  padding: 0.65rem 1.1rem;
+  border: 1px solid
+    color-mix(in srgb, var(--primary, var(--ring)) 70%, transparent);
+  border-radius: var(--radius-control, 0.65rem);
+  background: var(--primary, var(--ring));
+  color: var(--primary-foreground, #0f172a);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.db-card-reader-unavailable {
+  font-size: 0.85rem;
+  opacity: 0.72;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .db-card-reader:has(.db-card-reader-action, .db-card-reader-count) {
+    grid-template-columns: minmax(0, 1fr) 36%;
+    grid-template-rows: 1fr 1fr;
+    align-items: center;
+  }
+  .db-card-reader-stage {
+    grid-row: 1 / 3;
+  }
+  .db-card-reader-face {
+    width: min(
+      17rem,
+      calc((100dvh - 7rem - var(--db-host-inset-top, 0px)) * 0.71)
+    );
+  }
+  .db-card-reader-count {
+    align-self: end;
+  }
+  .db-card-reader-action,
+  .db-card-reader-unavailable {
+    align-self: start;
+  }
+}
+
+/* ── Directional swipe gesture & ghost ── */
+[data-swipe] {
+  touch-action: pan-x pinch-zoom;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.db-card-swipe-ghost {
+  position: fixed;
+  z-index: 80;
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  pointer-events: none;
+  opacity: 0.92;
+  transform: scale(1.04);
+  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.42));
+  transition: transform 120ms ease;
+}
+.db-card-swipe-ghost[data-ready] {
+  transform: scale(1.08);
+}
+.db-card-swipe-label {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgb(15 16 16 / 0.86);
+  color: #faf8f5;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.db-card-swipe-ghost[data-ready] .db-card-swipe-label {
+  background: var(--primary, var(--ring));
+  color: var(--primary-foreground, #0f172a);
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-card-swipe-ghost {
+    transition: none;
+  }
+}

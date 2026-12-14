@@ -11,6 +11,10 @@
   background: var(--background);
   color: var(--foreground);
 }
+:root[data-db-stage-corners][data-db-host-corners] .db-rule-sheet {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-inline: max(1rem, var(--db-host-inset-top, 0px));
+}
 .db-rule-sheet > * {
   max-inline-size: 42rem;
   margin-inline: auto;
@@ -55,10 +59,17 @@
   width: 100%;
   box-sizing: border-box;
   padding: 8px;
-  background: color-mix(in srgb, var(--card) 96%, transparent);
-  color: var(--card-foreground);
-  border-bottom: 1px solid var(--border);
+  background: var(
+    --db-tutorial-surface,
+    color-mix(in srgb, var(--card) 96%, transparent)
+  );
+  color: var(--db-tutorial-foreground, var(--card-foreground));
+  border-bottom: 1px solid var(--db-tutorial-border, var(--border));
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+}
+:root[data-db-stage-corners][data-db-host-corners] .db-tutorial-coach {
+  min-height: var(--db-host-inset-top, 0px);
+  padding-inline: max(8px, var(--db-host-inset-top, 0px));
 }
 .db-tutorial-coach-inner {
   display: grid;
@@ -70,6 +81,9 @@
   max-inline-size: 48rem;
   margin-inline: auto;
 }
+:root[data-db-stage-corners][data-db-host-corners] .db-tutorial-coach-inner {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+}
 .db-tutorial-coach-inner button {
   min-height: 44px;
 }
@@ -78,6 +92,10 @@
   padding-inline-start: 8px;
 }
 .db-tutorial-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
   min-width: 0;
   cursor: pointer;
 }
@@ -109,12 +127,14 @@
   white-space: nowrap;
 }
 .db-tutorial-chapter-pill {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.08rem 0.48rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.52rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ring) 16%, transparent);
-  color: var(--card-foreground);
+  color: var(--db-tutorial-foreground, var(--card-foreground));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -129,7 +149,11 @@
   width: 0.42rem;
   height: 0.42rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--card-foreground) 22%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--db-tutorial-foreground, var(--card-foreground)) 24%,
+    transparent
+  );
   transition:
     transform 180ms ease,
     background-color 180ms ease,
@@ -310,6 +334,9 @@
   color: var(--card-foreground);
   animation: db-tutorial-fade-in 200ms ease-out both;
 }
+:root[data-db-stage-corners][data-db-host-corners] .db-tutorial-stage-overlay {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
 .db-tutorial-stage-overlay[data-mode="vignette"] {
   animation: none;
   background: radial-gradient(
@@ -337,14 +364,25 @@
   margin-inline: auto;
   flex: none;
 }
+:root[data-db-stage-corners][data-db-host-corners] .db-tutorial-chrome {
+  padding-inline: var(--db-host-inset-top, 0px);
+}
 .db-tutorial-dialogue-box {
   flex: 1 1 0;
   min-width: 0;
   padding: 0.65rem 0.9rem;
   border-radius: var(--radius-surface, 0.85rem);
-  border: 1px solid color-mix(in srgb, var(--ring) 32%, var(--border));
-  background: color-mix(in srgb, var(--card) 96%, transparent);
-  color: var(--card-foreground);
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--ring) 32%,
+      var(--db-tutorial-border, var(--border))
+    );
+  background: var(
+    --db-tutorial-surface,
+    color-mix(in srgb, var(--card) 96%, transparent)
+  );
+  color: var(--db-tutorial-foreground, var(--card-foreground));
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
 }
 .db-tutorial-stage-center {
