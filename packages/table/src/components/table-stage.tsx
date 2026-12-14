@@ -3,6 +3,7 @@ import { Drawer } from "@base-ui/react/drawer";
 import {
   createContext,
   useContext,
+  useLayoutEffect,
   useState,
   type ReactElement,
   type ReactNode,
@@ -72,6 +73,16 @@ export function TableStage({
 }) {
   const game = useGame();
   useAmbientMusic(ambient);
+  const dockedHeader = layout === "docked" && Boolean(top);
+  useLayoutEffect(() => {
+    if (!dockedHeader) return;
+    const root = document.documentElement;
+    // Games that declare their own policy also own their header spacing.
+    if (getComputedStyle(root).getPropertyValue("--db-host-controls").trim())
+      return;
+    root.setAttribute("data-db-stage-corners", "");
+    return () => root.removeAttribute("data-db-stage-corners");
+  }, [dockedHeader]);
   const snapshot = game.snapshot;
   const source = game.getOptions().source;
   const [state, setState] = useState<{

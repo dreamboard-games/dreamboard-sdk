@@ -28,6 +28,26 @@ async function activate(locator: Locator, touch: boolean) {
   }
 }
 
+test("Scorecard fits between floating host controls on a narrow phone", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/?scenario=complete&at=opening&as=player-1");
+  const scorecard = page.getByRole("button", { name: "Scorecard" });
+  await expect(scorecard).toBeVisible();
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-db-host-corners", "");
+    root.style.setProperty("--db-host-inset-top", "44px");
+  });
+  const bounds = await scorecard.boundingBox();
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320 - 44);
+  await scorecard.tap();
+  await expect(page.getByRole("dialog", { name: "Scorecard" })).toBeVisible();
+});
+
 test("a complete hand uses real selected-seat commands, sealed passes and legal card play", async ({
   page,
   isMobile,

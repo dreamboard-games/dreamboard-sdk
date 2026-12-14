@@ -85,6 +85,12 @@ The `@dreamboard-games/table/free-play` entrypoint supplies manual tabletop acti
 
 Read the [component reference](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/docs/table) for gesture behavior, props and styling. The [reference games](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/examples/reference-games) show a trick-taking hand and a hex board with typed placement targets.
 
+## Share the top row with Playtest controls
+
+On hosts that support floating controls, a docked `TableStage` with a `top` header automatically leaves room for Studio and mute. Put your headings and buttons in `top`. The header shares the first row and the host keeps a 44 × 44 px square in each top corner. Full-bleed stages and screens without a header keep the separate host row by default.
+
+If a custom overlay needs either corner, set `:root { --db-host-controls: row; }` in your stylesheet. An explicit `--db-host-controls: corners` declaration means your game handles both corners itself using `--db-host-inset-top`. Test the busiest header and every overlay on a narrow phone.
+
 ## Keep controls still during a turn
 
 Keep the same `ActionDock` mounted when an action is pending. Disable the

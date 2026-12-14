@@ -207,6 +207,28 @@ try {
         ).toContainText("hearts-");
       }
       if (story.id === "table-tablestage--direct-play") {
+        const header = page.locator(".db-table-table-top");
+        await expect(header).toBeVisible();
+        const before = await header.boundingBox();
+        const policy = await page.evaluate(() => {
+          const root = document.documentElement;
+          const controls = getComputedStyle(root)
+            .getPropertyValue("--db-host-controls")
+            .trim();
+          root.style.setProperty("--db-host-inset-top", "44px");
+          return controls;
+        });
+        expect(policy).toBe("corners");
+        const band = await header.boundingBox();
+        expect(band!.y).toBe(before!.y + 44);
+        await page.evaluate(() =>
+          document.documentElement.setAttribute("data-db-host-corners", ""),
+        );
+        const shared = await header.boundingBox();
+        expect(shared!.y).toBe(before!.y);
+        expect(shared!.x).toBeGreaterThanOrEqual(44);
+        expect(shared!.x + shared!.width).toBeLessThanOrEqual(width - 44);
+        expect(shared!.height).toBeGreaterThanOrEqual(44);
         const dock = page.locator(".db-stage-actions");
         await expect(
           dock.getByRole("button", { name: "Play", exact: true }),

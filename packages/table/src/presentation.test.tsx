@@ -11,11 +11,8 @@ beforeAll(() => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-test("a quiet follow-up frame lets the running moment finish on the live board", async () => {
-  vi.useFakeTimers();
-  const { createTable, usePresentation } = await import("./index");
-  const { GameProvider } = createTable<unknown>();
-  const source = createTestSource({
+function stageSource() {
+  return createTestSource({
     me: "alice",
     players: [{ playerId: "alice", displayName: "Alice" }],
     version: 1,
@@ -32,6 +29,54 @@ test("a quiet follow-up frame lets the running moment finish on the live board",
       zones: {},
     },
   });
+}
+
+test("only a docked header requests host corners and authored policies take precedence", async () => {
+  const { createTable, TableStage } = await import("./index");
+  const { GameProvider } = createTable<unknown>();
+  const source = stageSource();
+  const root = createRoot(document.createElement("div"));
+  const html = document.documentElement;
+  const show = (layout: "docked" | "full-bleed", header: boolean) =>
+    act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <TableStage layout={layout} top={header && <button>Rules</button>}>
+            Table
+          </TableStage>
+        </GameProvider>,
+      ),
+    );
+  const corners = () => html.hasAttribute("data-db-stage-corners");
+  try {
+    await show("docked", false);
+    expect(corners()).toBe(false);
+    await show("docked", true);
+    expect(corners()).toBe(true);
+    await show("full-bleed", true);
+    expect(corners()).toBe(false);
+    for (const policy of ["corners", "row"]) {
+      html.style.setProperty("--db-host-controls", policy);
+      await show("docked", true);
+      expect(corners()).toBe(false);
+      await show("docked", false);
+      expect(html.style.getPropertyValue("--db-host-controls")).toBe(policy);
+    }
+    html.style.removeProperty("--db-host-controls");
+    await show("docked", true);
+    expect(corners()).toBe(true);
+  } finally {
+    act(() => root.unmount());
+    html.style.removeProperty("--db-host-controls");
+  }
+  expect(corners()).toBe(false);
+});
+
+test("a quiet follow-up frame lets the running moment finish on the live board", async () => {
+  vi.useFakeTimers();
+  const { createTable, usePresentation } = await import("./index");
+  const { GameProvider } = createTable<unknown>();
+  const source = stageSource();
   // Only the step into trick 2 is a moment; trick 3 arrives while it plays.
   const plan = (previous: number, next: number): PresentationBeat<number>[] =>
     next === 2
@@ -75,23 +120,7 @@ test("a blocking ribbon locks full-bleed controls until dismissed", async () => 
   const { createTable, usePresentation, StageBanner, TableStage } =
     await import("./index");
   const { GameProvider } = createTable<unknown>();
-  const source = createTestSource({
-    me: "alice",
-    players: [{ playerId: "alice", displayName: "Alice" }],
-    version: 1,
-    frame: {
-      players: ["alice"],
-      events: [],
-      view: {},
-      flow: {
-        currentPhase: "play",
-        activePlayers: ["alice"],
-        simultaneousPhase: null,
-      },
-      availableInteractions: [],
-      zones: {},
-    },
-  });
+  const source = stageSource();
   const plan = (_prev: number, next: number): PresentationBeat<number>[] =>
     next === 2
       ? [
