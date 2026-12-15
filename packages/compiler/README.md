@@ -26,3 +26,13 @@ From a game Git working tree, run `pnpm install --frozen-lockfile` to install it
 using the current working files, including new files Git would include. Use
 `--json` for diagnostics with the compiler and SDK versions. A rejected game
 returns exit code 1. The local evaluator executes game code in a child process.
+
+After local checks pass, the CLI requests `https://api.dreamboard.games/api/version`
+with a two-second timeout. It sends no project files, paths, credentials or
+package versions. Use `--no-hosted` to skip the request entirely.
+
+An older local SDK fails with `SDK_VERSION_OUTDATED`. Pin the SDK, compiler
+and table (if used) to the reported hosted version, run `pnpm install`, then
+rerun `pnpm check` and fix any compatibility errors. A newer local SDK or an
+unavailable version service produces a warning and preserves local success.
+The CLI never edits your dependencies. A deployment can still occur after the check.

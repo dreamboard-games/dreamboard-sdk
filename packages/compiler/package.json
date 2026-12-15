@@ -1,6 +1,6 @@
 {
   "name": "@dreamboard-games/compiler",
-  "version": "0.5.0-alpha.63",
+  "version": "0.5.0-alpha.64",
   "description": "Compile Dreamboard game sources into reducer and UI bundles.",
   "type": "module",
   "engines": {
@@ -33,6 +33,7 @@
     "eslint": "9.39.5",
     "happy-dom": "20.14.5",
     "postcss": "8.5.19",
+    "semver": "7.8.4",
     "sharp": "0.34.5",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
@@ -43,6 +44,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/eslint": "9.6.1",
+    "@types/semver": "7.8.0",
     "vitest": "catalog:"
   },
   "publishConfig": {

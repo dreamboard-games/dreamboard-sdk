@@ -286,6 +286,9 @@ importers:
       postcss:
         specifier: 8.5.19
         version: 8.5.19
+      semver:
+        specifier: 7.8.4
+        version: 7.8.4
       sharp:
         specifier: 0.34.5
         version: 0.34.5
@@ -311,6 +314,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.0
+      '@types/semver':
+        specifier: 7.8.0
+        version: 7.8.0
       vitest:
         specifier: 'catalog:'
         version: 5.0.2(@types/node@24.19.0)(happy-dom@20.14.5)(vite@8.3.1(@types/node@24.19.0)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -455,10 +461,10 @@ importers:
   templates/game:
     dependencies:
       '@dreamboard-games/sdk':
-        specifier: 0.5.0-alpha.63
+        specifier: 0.5.0-alpha.64
         version: link:../../packages/sdk
       '@dreamboard-games/table':
-        specifier: 0.5.0-alpha.63
+        specifier: 0.5.0-alpha.64
         version: link:../../packages/table
       '@tanstack/react-store':
         specifier: 0.11.1
@@ -2014,6 +2020,9 @@ packages:
 
   '@types/resolve@1.20.6':
     resolution: {integrity: sha512-A4STmOXPhMUtHH+S6ymgE2GiBSMqf4oTvcQZMcHzokuTLVYzXTB8ttjcgxOVaAp2lGwEdzZ0J+cRbbeevQj1UQ==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/whatwg-mimetype@3.0.2':
     resolution: {integrity: sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA==}
@@ -4876,6 +4885,8 @@ snapshots:
       csstype: 3.2.3
 
   '@types/resolve@1.20.6': {}
+
+  '@types/semver@7.8.0': {}
 
   '@types/whatwg-mimetype@3.0.2': {}
 

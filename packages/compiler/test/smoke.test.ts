@@ -277,7 +277,7 @@ export default {
   });
 }, 30_000);
 
-test("CLI runs the smoke gate by default and supports --no-smoke", async () => {
+test("CLI checks the hosted SDK after local checks and supports offline checks", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "dreamboard-cli-smoke-"));
   try {
     await cp(path.join(template, "app"), path.join(dir, "app"), {
@@ -315,10 +315,22 @@ test("CLI runs the smoke gate by default and supports --no-smoke", async () => {
     execFileSync("git", ["init", "--quiet"], { cwd: dir });
 
     const cliBin = path.join(compilerRoot, "dist/cli.js");
-    const failed = spawnSync(process.execPath, [cliBin, "check", "--json"], {
-      cwd: dir,
-      encoding: "utf8",
-    });
+    const deployment =
+      'globalThis.fetch = async () => Response.json({ uiSdkVersion: "99.0.0" });';
+    const check = (...flags: string[]) =>
+      spawnSync(
+        process.execPath,
+        [
+          "--import",
+          "data:text/javascript," + encodeURIComponent(deployment),
+          cliBin,
+          "check",
+          "--json",
+          ...flags,
+        ],
+        { cwd: dir, encoding: "utf8" },
+      );
+    const failed = check();
     expect(failed.status).toBe(1);
     expect(JSON.parse(failed.stdout)).toMatchObject({
       status: "rejected",
@@ -330,11 +342,14 @@ test("CLI runs the smoke gate by default and supports --no-smoke", async () => {
       ],
     });
 
-    const skipped = spawnSync(
-      process.execPath,
-      [cliBin, "check", "--json", "--no-smoke"],
-      { cwd: dir, encoding: "utf8" },
-    );
+    const outdated = check("--no-smoke");
+    expect(outdated.status).toBe(1);
+    expect(JSON.parse(outdated.stdout)).toMatchObject({
+      status: "rejected",
+      diagnostics: [{ code: "SDK_VERSION_OUTDATED", severity: "error" }],
+    });
+
+    const skipped = check("--no-smoke", "--no-hosted");
     expect(skipped.status).toBe(0);
     expect(JSON.parse(skipped.stdout)).toMatchObject({
       status: "compiled",
