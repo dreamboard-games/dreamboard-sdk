@@ -93,6 +93,14 @@ function useBindings() {
   return hooks;
 }
 export type Game = unknown;
+export type RuntimeGame = import("@dreamboard-games/sdk").GameInstance<
+  Game,
+  TableFeatures<Game>
+>;
+export const GameInstanceContext = createContext<RuntimeGame | null>(null);
+export function useOptionalGame(): RuntimeGame | null {
+  return useContext(GameInstanceContext);
+}
 export type GameModel = TableModel<Game>;
 export type GameCard = TableCard<Game>;
 export type GamePlayer = Player<Game>;
@@ -101,10 +109,7 @@ export type InteractionKey = string;
 export type CardId = SeatCardId<Game>;
 export type ShortcutZoneTarget = SDKZoneTarget<Game>;
 export type CardDrag = CardGestureOptions<Game>["drag"];
-export function useGame(): import("@dreamboard-games/sdk").GameInstance<
-  Game,
-  TableFeatures<Game>
->;
+export function useGame(): RuntimeGame;
 export function useGame<V>(
   selector: (model: GameModel) => V,
   options?: SelectionOptions<V>,

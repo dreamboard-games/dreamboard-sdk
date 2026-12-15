@@ -1129,6 +1129,13 @@ button.db-table-zone-label::after {
 .db-card-swipe-ghost[data-ready] {
   transform: scale(1.08);
 }
+.db-card-swipe-ghost[data-settling] {
+  opacity: 1;
+  transform: none;
+}
+.db-card-swipe-face {
+  width: 100%;
+}
 .db-card-swipe-label {
   padding: 0.2rem 0.65rem;
   border-radius: 999px;
