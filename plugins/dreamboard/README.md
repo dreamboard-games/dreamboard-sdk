@@ -58,7 +58,8 @@ Claude uses `.claude-plugin/marketplace.json` and the plugin's Claude manifest.
 
 ### Antigravity
 
-Add Dreamboard as a remote Streamable HTTP MCP server in Antigravity's MCP settings:
+Add Dreamboard to `~/.gemini/config/mcp_config.json` (or inspect active servers via
+**Additional Options (...) > MCP Servers**):
 
 ```json
 {
@@ -70,10 +71,14 @@ Add Dreamboard as a remote Streamable HTTP MCP server in Antigravity's MCP setti
 }
 ```
 
-Install the [Dreamboard skill](skills/dreamboard/SKILL.md) into your workspace or user
-skills directory (`.agents/skills/dreamboard/SKILL.md`) so Antigravity loads the same
-tabletop authoring guidance alongside the remote tools. Do not add API keys or tokens
-to the configuration. Complete the browser OAuth sign-in when prompted.
+To install both the remote MCP server and the skill as one native Antigravity plugin,
+place this `plugins/dreamboard/` directory under `.agents/plugins/dreamboard/` (workspace)
+or `~/.gemini/config/plugins/dreamboard/` (global). It includes `plugin.json`,
+`mcp_config.json`, and `skills/dreamboard/SKILL.md`. If you only want the skill alongside
+a global MCP entry, place [SKILL.md](skills/dreamboard/SKILL.md) at
+`.agents/skills/dreamboard/SKILL.md` or `~/.gemini/config/skills/dreamboard/SKILL.md`.
+Do not add API keys or tokens to the configuration. Complete the browser OAuth sign-in
+when prompted.
 
 ### Gemini CLI and VS Code
 

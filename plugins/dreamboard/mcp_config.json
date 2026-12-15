@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "dreamboard": {
+      "url": "https://api.dreamboard.games/mcp"
+    }
+  }
+}

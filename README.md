@@ -35,7 +35,7 @@ codex plugin add dreamboard@dreamboard-games
 
 ### Antigravity, Gemini CLI, and VS Code
 
-Add Dreamboard as a remote Streamable HTTP MCP server and complete browser OAuth sign-in when prompted:
+For **Antigravity**, add Dreamboard to `~/.gemini/config/mcp_config.json` (or via **Additional Options (...) > MCP Servers**), and complete browser OAuth sign-in when prompted:
 
 ```json
 {
@@ -47,7 +47,7 @@ Add Dreamboard as a remote Streamable HTTP MCP server and complete browser OAuth
 }
 ```
 
-For Antigravity, you can also install the [Dreamboard agent skill](plugins/dreamboard/skills/dreamboard/SKILL.md) into your workspace or user skills directory. For Gemini CLI (`httpUrl`) and VS Code (`.vscode/mcp.json`), see [plugins/dreamboard/README.md](plugins/dreamboard/README.md).
+You can also load `plugins/dreamboard/` as a native Antigravity plugin under `.agents/plugins/dreamboard/` or `~/.gemini/config/plugins/dreamboard/` (includes `plugin.json`, `mcp_config.json`, and `skills/dreamboard/SKILL.md`), or install only the [Dreamboard agent skill](plugins/dreamboard/skills/dreamboard/SKILL.md) under `.agents/skills/dreamboard/SKILL.md`. For Gemini CLI (`httpUrl`) and VS Code (`.vscode/mcp.json`), see [plugins/dreamboard/README.md](plugins/dreamboard/README.md).
 
 ### ChatGPT and Claude
 
