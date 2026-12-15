@@ -1,6 +1,6 @@
 # Dreamboard plugin
 
-Turn a game idea into a playable prototype with Codex, Claude Code, or Cursor and
+Turn a game idea into a playable prototype with Codex, Claude Code, Antigravity, ChatGPT, or Claude and
 [Dreamboard Studio](https://dreamboard.games). Choose a template, create and review
 cards, write rules, set up a playtest table, and print a test deck. For custom game
 rules and interfaces, develop the code, run checks, verify the build and playtest
@@ -8,16 +8,20 @@ the result.
 
 Dreamboard is free to start. Create an account and sync a project to work on it
 with your agent, or connect an existing project. Current allowances and plan
-details are available in Studio and the [service terms](https://dreamboard.games/paid-services).
+details are available in Studio, [pricing.md](https://dreamboard.games/pricing.md),
+and the [service terms](https://dreamboard.games/paid-services).
 
 ## The Dreamboard MCP server
 
 Tabletop designers can use an AI assistant to edit the same saved cards, reusable layouts,
 rulebook and table setup they open in Studio. Start with a handful of cards, inspect the
 rendered faces, then decide whether to print a deck, play with friends, or implement
-rules in game code. Start with the [Dreamboard MCP guide](https://dreamboard.games/mcp)
-or see the [six prototype workflows](examples.md) and the
-[tool reference](tools.md) for prompts and the outputs to expect.
+rules in game code. The server is published on the
+[Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=games.dreamboard/studio)
+(`games.dreamboard/studio`) and [Glama](https://glama.ai/mcp/connectors/games.dreamboard/studio).
+Start with the [Dreamboard MCP guide](https://dreamboard.games/mcp), the
+[six prototype workflows](examples.md), or the [tool reference](tools.md) for prompts
+and expected outputs.
 
 ## Install
 
@@ -52,11 +56,9 @@ Review the plugin and choose its installation scope. Older clients can run
 
 Claude uses `.claude-plugin/marketplace.json` and the plugin's Claude manifest.
 
-### Cursor
+### Antigravity
 
-The repository includes `.cursor-plugin/marketplace.json` and a Cursor plugin
-manifest for marketplace distribution. Until it is available in Cursor's public
-marketplace, add this remote server in Cursor's MCP settings:
+Add Dreamboard as a remote Streamable HTTP MCP server in Antigravity's MCP settings:
 
 ```json
 {
@@ -68,15 +70,10 @@ marketplace, add this remote server in Cursor's MCP settings:
 }
 ```
 
-Install the [Dreamboard skill](skills/dreamboard/SKILL.md) into your agent's skill
-directory as described in Cursor's skills documentation. This uses the same
-server and instructions as the packaged plugin. Do not add API keys or tokens
-to the configuration. Complete the browser sign-in when prompted.
-
-The setup cards in Studio's **Settings → MCP → Connect your tools** provide these
-instructions and an **Add MCP to Cursor** install link. That shortcut installs the
-connection only; install the skill separately or use the full plugin once listed.
-A setup click is not proof of a connection: complete Dreamboard sign-in and consent.
+Install the [Dreamboard skill](skills/dreamboard/SKILL.md) into your workspace or user
+skills directory (`.agents/skills/dreamboard/SKILL.md`) so Antigravity loads the same
+tabletop authoring guidance alongside the remote tools. Do not add API keys or tokens
+to the configuration. Complete the browser OAuth sign-in when prompted.
 
 ### Gemini CLI and VS Code
 
@@ -169,5 +166,4 @@ host against a deployed test backend before release. Local manifest validation
 does not prove OAuth or Git permissions.
 
 Format references: [Codex plugins](https://developers.openai.com/plugins/build/plugins),
-[Claude plugins](https://code.claude.com/docs/en/discover-plugins),
-[Cursor plugins](https://cursor.com/docs/plugins).
+[Claude plugins](https://code.claude.com/docs/en/discover-plugins).
