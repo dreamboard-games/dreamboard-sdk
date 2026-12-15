@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { DREAMBOARD_SDK_VERSION } from "@dreamboard-games/sdk";
+import { checkHostedSdk } from "./hosted-sdk.js";
 import {
   compileGameProject,
   MAX_SOURCE_FILES,
@@ -18,7 +19,8 @@ import {
 } from "./index.js";
 
 const maxWorkingTreeBytes = 128 * 1024 * 1024;
-const usage = "Usage: dreamboard-compile check [--json] [--no-smoke]";
+const usage =
+  "Usage: dreamboard-compile check [--json] [--no-smoke] [--no-hosted]";
 const version = z.object({ version: z.string() });
 const compilerVersion = version.parse(
   createRequire(import.meta.url)("../package.json"),
@@ -133,6 +135,7 @@ async function run() {
     options: {
       json: { type: "boolean" },
       smoke: { type: "boolean", default: true },
+      hosted: { type: "boolean", default: true },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -157,11 +160,17 @@ async function run() {
       return { kind: "rejected" as const, diagnostics: [diagnostic] };
     },
   );
-  const diagnostics = result.kind === "rejected" ? result.diagnostics : [];
+  const hosted =
+    result.kind === "compiled" && values.hosted
+      ? await checkHostedSdk(DREAMBOARD_SDK_VERSION)
+      : undefined;
+  const diagnostics =
+    result.kind === "rejected" ? result.diagnostics : hosted ? [hosted] : [];
+  const status = hosted?.severity === "error" ? "rejected" : result.kind;
   if (values.json)
     console.log(
       JSON.stringify({
-        status: result.kind,
+        status,
         compilerVersion,
         sdkVersion: DREAMBOARD_SDK_VERSION,
         diagnostics,
@@ -171,10 +180,11 @@ async function run() {
     console.log(
       `Dreamboard compiler ${compilerVersion} · SDK ${DREAMBOARD_SDK_VERSION}`,
     );
-    for (const issue of diagnostics) console.error(render(issue));
-    if (result.kind === "compiled") console.log("Game compiled successfully.");
+    for (const issue of diagnostics)
+      console.error(`${issue.severity}: ${render(issue)}`);
+    if (status === "compiled") console.log("Game compiled successfully.");
   }
-  if (result.kind === "rejected") process.exitCode = 1;
+  if (status === "rejected") process.exitCode = 1;
 }
 
 run().catch((error: unknown) => {

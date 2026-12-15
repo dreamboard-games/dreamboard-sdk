@@ -609,7 +609,7 @@ async function verifyPackedPackage(
       run("git", ["init", "--quiet"], { cwd: consumer });
       const output = run(
         "pnpm",
-        ["exec", "dreamboard-compile", "check", "--json"],
+        ["exec", "dreamboard-compile", "check", "--json", "--no-hosted"],
         { cwd: consumer, capture: true },
       );
       z.object({
@@ -620,7 +620,7 @@ async function verifyPackedPackage(
       await writeFile(path.join(consumer, "invalid.bin"), Buffer.from([0xff]));
       const rejected = spawnSync(
         "pnpm",
-        ["exec", "dreamboard-compile", "check", "--json"],
+        ["exec", "dreamboard-compile", "check", "--json", "--no-hosted"],
         {
           cwd: consumer,
           encoding: "utf8",
