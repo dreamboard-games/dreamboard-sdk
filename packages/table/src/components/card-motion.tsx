@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useGame, useDragOverlay } from "../runtime";
+import { GameInstanceContext, useGame, useDragOverlay } from "../runtime";
 import { trackDrawRequest, type DrawRequest } from "./draw-request";
 
 import type { GameCard as Card } from "../runtime";
@@ -90,93 +90,103 @@ export function CardMotionProvider({ children }: { children: ReactNode }) {
   }, [snapshot]);
   return (
     <MotionConfig reducedMotion="user">
-      <CardMotionContext.Provider
-        value={{
-          stageDraw(from, to, placement, target, landed) {
-            pending.current = { from, to, placement, target, snapshot, landed };
-          },
-          clearDraw() {
-            pending.current = null;
-            setDrop(null);
-          },
-          registerHand(zone, target) {
-            const hosts =
-              hands.current.get(zone.zoneId) ??
-              new Map<Card["hostId"], () => CardPlacement>();
-            hosts.set(zone.hostId, target);
-            hands.current.set(zone.zoneId, hosts);
-            return () => {
-              if (hosts.get(zone.hostId) === target) hosts.delete(zone.hostId);
-              if (hosts.size === 0) hands.current.delete(zone.zoneId);
-            };
-          },
-          getDrawTarget(zone) {
-            const target = hands.current.get(zone.zoneId)?.get(zone.hostId);
-            if (target) return target();
-            const root = gameUIRef.current;
-            if (!root) return null;
-            const zoneEl =
-              root.querySelector<HTMLElement>(
-                `.db-table-zone[data-zone-id="${CSS.escape(zone.zoneId)}"][data-host-id="${CSS.escape(zone.hostId)}"]`,
-              ) ??
-              root.querySelector<HTMLElement>(
-                `[data-zone-id="${CSS.escape(zone.zoneId)}"][data-host-id="${CSS.escape(zone.hostId)}"]`,
-              );
-            if (!zoneEl) return null;
-            const rect = zoneEl.getBoundingClientRect();
-            if (rect.width === 0 && rect.height === 0) return null;
-            const width = Math.min(rect.width, 84);
-            const height = Math.min(rect.height, width * 1.4);
-            return {
-              x: rect.x + (rect.width - width) / 2,
-              y: rect.y + (rect.height - height) / 2,
-              width,
-              height,
-              rotate: 0,
-            };
-          },
-          // In the acknowledging frame the projected card occupies its reserved slot.
-          // Removing the gap after paint would fly the card toward a phantom extra slot.
-          drop:
-            pending.current?.clientActionId &&
-            pending.current.clientActionId === snapshot?.causedBy
-              ? null
-              : drop,
-          setDrop(zone, over = false) {
-            setDrop((current) =>
-              zone === null
+      <GameInstanceContext value={game}>
+        <CardMotionContext.Provider
+          value={{
+            stageDraw(from, to, placement, target, landed) {
+              pending.current = {
+                from,
+                to,
+                placement,
+                target,
+                snapshot,
+                landed,
+              };
+            },
+            clearDraw() {
+              pending.current = null;
+              setDrop(null);
+            },
+            registerHand(zone, target) {
+              const hosts =
+                hands.current.get(zone.zoneId) ??
+                new Map<Card["hostId"], () => CardPlacement>();
+              hosts.set(zone.hostId, target);
+              hands.current.set(zone.zoneId, hosts);
+              return () => {
+                if (hosts.get(zone.hostId) === target)
+                  hosts.delete(zone.hostId);
+                if (hosts.size === 0) hands.current.delete(zone.zoneId);
+              };
+            },
+            getDrawTarget(zone) {
+              const target = hands.current.get(zone.zoneId)?.get(zone.hostId);
+              if (target) return target();
+              const root = gameUIRef.current;
+              if (!root) return null;
+              const zoneEl =
+                root.querySelector<HTMLElement>(
+                  `.db-table-zone[data-zone-id="${CSS.escape(zone.zoneId)}"][data-host-id="${CSS.escape(zone.hostId)}"]`,
+                ) ??
+                root.querySelector<HTMLElement>(
+                  `[data-zone-id="${CSS.escape(zone.zoneId)}"][data-host-id="${CSS.escape(zone.hostId)}"]`,
+                );
+              if (!zoneEl) return null;
+              const rect = zoneEl.getBoundingClientRect();
+              if (rect.width === 0 && rect.height === 0) return null;
+              const width = Math.min(rect.width, 84);
+              const height = Math.min(rect.height, width * 1.4);
+              return {
+                x: rect.x + (rect.width - width) / 2,
+                y: rect.y + (rect.height - height) / 2,
+                width,
+                height,
+                rotate: 0,
+              };
+            },
+            // In the acknowledging frame the projected card occupies its reserved slot.
+            // Removing the gap after paint would fly the card toward a phantom extra slot.
+            drop:
+              pending.current?.clientActionId &&
+              pending.current.clientActionId === snapshot?.causedBy
                 ? null
-                : current &&
-                    sameZone(current.zone, zone) &&
-                    current.over === over
-                  ? current
-                  : { zone, over },
-            );
-          },
-          getDrawOrigin(from, to) {
-            const origin = pending.current;
-            if (
-              !origin ||
-              !sameZone(origin.from, from) ||
-              !sameZone(origin.to, to) ||
-              origin.snapshot?.me !== snapshot?.me ||
-              !origin.clientActionId ||
-              origin.clientActionId !== snapshot?.causedBy
-            )
-              return null;
-            return {
-              from: origin.placement(),
-              to: origin.target,
-              landed: origin.landed,
-            };
-          },
-        }}
-      >
-        <DropFeedback />
-        <div ref={gameUIRef} data-game-ui className="contents">
-          {children}
-        </div>
-      </CardMotionContext.Provider>
+                : drop,
+            setDrop(zone, over = false) {
+              setDrop((current) =>
+                zone === null
+                  ? null
+                  : current &&
+                      sameZone(current.zone, zone) &&
+                      current.over === over
+                    ? current
+                    : { zone, over },
+              );
+            },
+            getDrawOrigin(from, to) {
+              const origin = pending.current;
+              if (
+                !origin ||
+                !sameZone(origin.from, from) ||
+                !sameZone(origin.to, to) ||
+                origin.snapshot?.me !== snapshot?.me ||
+                !origin.clientActionId ||
+                origin.clientActionId !== snapshot?.causedBy
+              )
+                return null;
+              return {
+                from: origin.placement(),
+                to: origin.target,
+                landed: origin.landed,
+              };
+            },
+          }}
+        >
+          <DropFeedback />
+          <div ref={gameUIRef} data-game-ui className="contents">
+            {children}
+          </div>
+        </CardMotionContext.Provider>
+      </GameInstanceContext>
     </MotionConfig>
   );
 }

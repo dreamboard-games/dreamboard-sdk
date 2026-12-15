@@ -93,7 +93,7 @@ If a custom overlay needs either corner, set `:root { --db-host-controls: row; }
 
 ## Browseable card inspection and directional swipes
 
-Use `CardReaderSheet` to let players tap any card, read it enlarged inside `TableSheet`, step through sibling cards with arrows or keyboard keys, and optionally trigger one action. Use `useCardSwipe` with `CardSwipeGhost` for target-free vertical card swipes (such as staging into a local tray, opening a review tray, or swiping up to play on mobile) while preserving clean taps for inspection.
+Use `CardReaderSheet` to let players tap any card, read it enlarged inside `TableSheet`, step through sibling cards with arrows or keyboard keys, and optionally trigger one action. Use `useCardSwipe` with `CardSwipeGhost` for target-free vertical card swipes (such as staging into a local tray, opening a review tray, or swiping up to play on mobile) while preserving clean taps for inspection; pass `cardId` to `CardSwipeGhost` so `CardFlightLayer` launches directly from the release spot while submitted plays settle.
 
 ## Keep controls still during a turn
 
