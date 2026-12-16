@@ -319,7 +319,7 @@ describe("Free Play dice, tokens, and card play slots", () => {
       });
       await flush();
 
-      // 1. Roll all shared dice from the tray strip.
+      // Roll all shared dice from the tray strip.
       const rollBtn = host.querySelector<HTMLButtonElement>(
         'button[aria-label="Roll all dice"]',
       );
@@ -334,33 +334,54 @@ describe("Free Play dice, tokens, and card play slots", () => {
         rolledDice.every((die) => die.value !== null && die.rollCount === 1),
       ).toBe(true);
 
-      // 2. Tap-select the first die in the tray and tap the "Dice 5" card slot.
-      const dieItem = host.querySelector<HTMLLIElement>(
-        ".db-free-play-tray-item",
-      );
-      expect(dieItem).not.toBeNull();
-      await act(async () => {
-        dieItem!.dispatchEvent(
-          new PointerEvent("pointerdown", {
-            bubbles: true,
-            button: 0,
-            clientX: 10,
-            clientY: 10,
-            pointerId: 1,
-          }),
-        );
-        window.dispatchEvent(
-          new PointerEvent("pointerup", {
-            bubbles: true,
-            button: 0,
-            clientX: 10,
-            clientY: 10,
-            pointerId: 1,
-          }),
-        );
-      });
-      await flush();
+      // Native keyboard/assistive activation has no preceding pointer events.
+      const dieButton = host.querySelector<HTMLButtonElement>(
+        '[data-kind="dice"] button.db-die',
+      )!;
+      const tokenButton = host.querySelector<HTMLButtonElement>(
+        'button[aria-label="Wound"]',
+      )!;
+      for (const button of [dieButton, tokenButton]) {
+        button.focus();
+        expect(document.activeElement).toBe(button);
+        expect(button.getAttribute("aria-pressed")).toBe("false");
+        await act(async () => button.click());
+        expect(button.getAttribute("aria-pressed")).toBe("true");
+        if (button === dieButton) {
+          expect(
+            host.querySelector('[aria-label="Adjust Hero d6"]'),
+          ).not.toBeNull();
+        }
+        const target = button === dieButton ? "dice-5" : "damage";
+        expect(
+          host.querySelector<HTMLElement>(`[data-slot-id="${target}"]`)
+            ?.tabIndex,
+        ).toBe(0);
+        await act(async () => button.click());
+        expect(button.getAttribute("aria-pressed")).toBe("false");
+      }
 
+      // A pointer tap followed by its browser click toggles selection only once.
+      async function tap(button: HTMLButtonElement) {
+        const pointer = {
+          bubbles: true,
+          button: 0,
+          clientX: 10,
+          clientY: 10,
+          pointerId: 1,
+        };
+        await act(async () => {
+          button.dispatchEvent(new PointerEvent("pointerdown", pointer));
+          button.dispatchEvent(new PointerEvent("pointerup", pointer));
+        });
+        await act(async () => {
+          button.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, detail: 1 }),
+          );
+        });
+        expect(button.getAttribute("aria-pressed")).toBe("true");
+      }
+      await tap(dieButton);
       const diceSlot = host.querySelector<HTMLElement>(
         '[data-slot-id="dice-5"]',
       );
@@ -373,33 +394,7 @@ describe("Free Play dice, tokens, and card play slots", () => {
         viewRef.current?.cardSlotContents?.goblin?.["dice-5"]?.occupants,
       ).toEqual([{ kind: "die", id: "hero-d6-1" }]);
 
-      // 3. Tap-select the Wound token and tap the "Damage" card slot.
-      const tokenBtn = host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Wound"]',
-      );
-      expect(tokenBtn).not.toBeNull();
-      await act(async () => {
-        tokenBtn!.dispatchEvent(
-          new PointerEvent("pointerdown", {
-            bubbles: true,
-            button: 0,
-            clientX: 15,
-            clientY: 15,
-            pointerId: 2,
-          }),
-        );
-        window.dispatchEvent(
-          new PointerEvent("pointerup", {
-            bubbles: true,
-            button: 0,
-            clientX: 15,
-            clientY: 15,
-            pointerId: 2,
-          }),
-        );
-      });
-      await flush();
-
+      await tap(tokenButton);
       const damageSlot = host.querySelector<HTMLElement>(
         '[data-slot-id="damage"]',
       );
@@ -412,7 +407,7 @@ describe("Free Play dice, tokens, and card play slots", () => {
         viewRef.current?.cardSlotContents?.goblin?.damage?.occupants,
       ).toEqual([{ kind: "piece", id: "wound" }]);
 
-      // 4. Discard the goblin card -> both the die and token auto-return to their trays!
+      // Discarding the host card returns both components to their trays.
       await act(async () => {
         await source.submit("move", {
           cardIds: ["goblin"],

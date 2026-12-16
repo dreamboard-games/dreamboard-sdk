@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -377,6 +378,11 @@ export function FreePlayComponentsProvider({
   );
 }
 
+// Pointer-up already handled the tap or drop. Keep native keyboard and assistive clicks.
+function ignorePointerClick(event: ReactMouseEvent) {
+  if (event.detail > 0) event.stopPropagation();
+}
+
 function TrayStrip({
   dice,
   tokens,
@@ -397,6 +403,17 @@ function TrayStrip({
   const placedCount =
     dice.length - trayDice.length + (tokens.length - trayTokens.length);
   if (dice.length === 0 && tokens.length === 0) return null;
+
+  function traySelection(kind: "die" | "piece", id: string) {
+    const isSelected =
+      interactive && ctx?.selected?.kind === kind && ctx.selected.id === id;
+    const toggle =
+      interactive && ctx
+        ? () =>
+            ctx.select(isSelected ? null : { kind, id, fromCardSlot: false })
+        : undefined;
+    return { isSelected, toggle };
+  }
 
   const firstTrayLoc = trayDice[0]?.location;
   const rollTrayId =
@@ -438,10 +455,7 @@ function TrayStrip({
           ) : null}
           <ul className="db-free-play-tray-items" aria-label="Dice">
             {trayDice.map((die) => {
-              const isSelected =
-                interactive &&
-                ctx?.selected?.kind === "die" &&
-                ctx.selected.id === die.id;
+              const { isSelected, toggle } = traySelection("die", die.id);
               const isDragging =
                 ctx?.dragging?.kind === "die" && ctx.dragging.id === die.id;
               const accentStyle = die.color
@@ -452,9 +466,10 @@ function TrayStrip({
                   key={die.id}
                   className="db-free-play-tray-item"
                   data-dragging={isDragging || undefined}
+                  onClickCapture={ignorePointerClick}
                   style={accentStyle}
                   onPointerDown={
-                    interactive && ctx
+                    toggle && ctx
                       ? (event) =>
                           ctx.startPointerTrack(
                             event,
@@ -467,16 +482,7 @@ function TrayStrip({
                               color: die.color,
                               fromCardSlot: false,
                             },
-                            () =>
-                              ctx.select(
-                                isSelected
-                                  ? null
-                                  : {
-                                      kind: "die",
-                                      id: die.id,
-                                      fromCardSlot: false,
-                                    },
-                              ),
+                            toggle,
                           )
                       : undefined
                   }
@@ -492,7 +498,9 @@ function TrayStrip({
                     value={die.value}
                     sides={die.sides}
                     rollKey={die.rollCount}
-                    label={`${die.name}${die.value ? `: ${die.value}` : ""}`}
+                    label={die.name}
+                    onRoll={toggle}
+                    aria-pressed={isSelected}
                     selected={isSelected}
                     size="sm"
                     disabled={!interactive}
@@ -558,10 +566,7 @@ function TrayStrip({
         <div className="db-free-play-tray-group" data-kind="tokens">
           <ul className="db-free-play-tray-items" aria-label="Tokens">
             {trayTokens.map((token) => {
-              const isSelected =
-                interactive &&
-                ctx?.selected?.kind === "piece" &&
-                ctx.selected.id === token.id;
+              const { isSelected, toggle } = traySelection("piece", token.id);
               const isDragging =
                 ctx?.dragging?.kind === "piece" && ctx.dragging.id === token.id;
               return (
@@ -569,15 +574,17 @@ function TrayStrip({
                   key={token.id}
                   className="db-free-play-tray-item"
                   data-dragging={isDragging || undefined}
+                  onClickCapture={ignorePointerClick}
                 >
                   <button
                     type="button"
                     className="db-free-play-token-btn"
                     aria-label={token.name}
+                    onClick={toggle}
                     aria-pressed={isSelected}
                     disabled={!interactive}
                     onPointerDown={
-                      interactive && ctx
+                      toggle && ctx
                         ? (event) =>
                             ctx.startPointerTrack(
                               event,
@@ -589,16 +596,7 @@ function TrayStrip({
                                 color: token.color,
                                 fromCardSlot: false,
                               },
-                              () =>
-                                ctx.select(
-                                  isSelected
-                                    ? null
-                                    : {
-                                        kind: "piece",
-                                        id: token.id,
-                                        fromCardSlot: false,
-                                      },
-                                ),
+                              toggle,
                             )
                         : undefined
                     }
