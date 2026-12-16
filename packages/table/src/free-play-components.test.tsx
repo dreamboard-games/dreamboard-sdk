@@ -523,12 +523,48 @@ describe("Free Play dice, tokens, and card play slots", () => {
       expect(
         viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.value,
       ).toBe(placedBefore < 6 ? placedBefore + 1 : placedBefore - 1);
-      // Dismiss selection cleanly before placing token.
+
+      // Clicking a return-ready empty tray socket with real pointerdown/pointerup/click returns the die.
+      const returnSocket = host.querySelector<HTMLElement>(
+        '.db-free-play-tray-socket[data-return-ready="true"]',
+      )!;
+      expect(returnSocket).not.toBeNull();
       await act(async () => {
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        returnSocket.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            button: 0,
+            pointerId: 9,
+          }),
+        );
+        returnSocket.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            button: 0,
+            pointerId: 9,
+          }),
+        );
+        returnSocket.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, detail: 1 }),
         );
       });
+      await flush();
+      expect(
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.location,
+      ).toEqual({ kind: "tray", zoneId: "dice-tray", hostId: "table" });
+
+      // Re-place hero-d6-1 onto the card slot so discard auto-return verifies both die and token.
+      const restoredDieButton = host.querySelector<HTMLButtonElement>(
+        '[data-free-play-component-id="hero-d6-1"] button.db-die',
+      )!;
+      await tap(restoredDieButton);
+      await act(async () => {
+        host.querySelector<HTMLElement>('[data-slot-id="dice-5"]')!.click();
+      });
+      await flush();
+      expect(
+        viewRef.current?.cardSlotContents?.goblin?.["dice-5"]?.occupants,
+      ).toEqual([{ kind: "die", id: "hero-d6-1" }]);
 
       await tap(tokenButton);
       const damageSlot = host.querySelector<HTMLElement>(

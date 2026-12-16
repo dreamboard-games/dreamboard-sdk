@@ -440,6 +440,7 @@ function FloatingComponentMenu({
       if (target.closest?.("[data-free-play-popover]")) return;
       if (target.closest?.("[data-free-play-component-id]")) return;
       if (target.closest?.("[data-free-play-card-slot]")) return;
+      if (target.closest?.('[data-return-ready="true"]')) return;
       onClose();
     }
     window.addEventListener("pointerdown", onOutsidePointerDown, true);
