@@ -11,6 +11,7 @@ import { localSource } from "@dreamboard-games/sdk/testing";
 import { createTable } from "./index";
 import {
   applyFreePlaySetup,
+  freePlayCardSlotTargetId,
   freePlayComponentTools,
   freePlaySlotId,
   freePlayStateSchema,
@@ -35,7 +36,7 @@ afterAll(async () => {
   Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 });
 
-function buildFreePlayDiceGame() {
+function buildFreePlayDiceGame(privateZone?: "deck" | "reserve") {
   const manifest = defineTopologyManifest({
     players: { minPlayers: 1, maxPlayers: 2 },
     cardSets: [
@@ -108,6 +109,12 @@ function buildFreePlayDiceGame() {
     ],
     zones: [
       { id: "deck", name: "Deck", scope: "shared", visibility: "hidden" },
+      {
+        id: "reserve",
+        name: "Reserve",
+        scope: "perPlayer",
+        visibility: "ownerOnly",
+      },
       { id: "table", name: "Table", scope: "shared", visibility: "public" },
       { id: "discard", name: "Discard", scope: "shared", visibility: "public" },
       {
@@ -168,6 +175,26 @@ function buildFreePlayDiceGame() {
             applyFreePlaySetup(context.tx, {});
             const first = context.tx.q.player.order()[0];
             if (first) context.tx.setActivePlayers([first]);
+            if (privateZone && first) {
+              const dieId = contract.ids.dieId.parse("hero-d6-1");
+              context.tx.setDieValue({ dieId, value: 5 });
+              for (const componentId of [
+                dieId,
+                contract.ids.pieceId.parse("wound"),
+              ]) {
+                if (privateZone === "deck") {
+                  context.tx.moveComponentToZone({
+                    componentId,
+                    to: { zoneId: "deck" },
+                  });
+                } else {
+                  context.tx.moveComponentToZone({
+                    componentId,
+                    to: { zoneId: "reserve", hostId: first },
+                  });
+                }
+              }
+            }
           }
         },
         interactions: {
@@ -191,6 +218,55 @@ async function flush() {
 }
 
 describe("Free Play dice, tokens, and card play slots", () => {
+  test.each(["deck", "reserve"] as const)(
+    "filters dice and tokens in %s by seat, including action choices",
+    async (zone) => {
+      const { game } = buildFreePlayDiceGame(zone);
+      const source = await localSource(game, { players: 2, seed: 7 });
+      try {
+        const view = () => source.inspect().frame.view as FreePlayView;
+        if (zone === "reserve") {
+          expect(view().dice).toContainEqual(
+            expect.objectContaining({ id: "hero-d6-1", value: 5 }),
+          );
+          expect(view().tokens?.map((token) => token.id)).toEqual(["wound"]);
+        } else {
+          expect(view().dice?.map((die) => die.id)).toEqual(["hero-d6-2"]);
+          expect(view().tokens).toBeUndefined();
+          expect(
+            await source.submit("rollDie", { dieId: "hero-d6-1" }),
+          ).toMatchObject({ accepted: false });
+          expect(
+            await source.submit("setDieValue", {
+              dieId: "hero-d6-1",
+              value: 4,
+            }),
+          ).toMatchObject({ accepted: false });
+          expect(
+            await source.submit("placeComponent", {
+              componentId: "wound",
+              target: freePlayCardSlotTargetId(
+                "card-slots",
+                "goblin",
+                "damage",
+              ),
+            }),
+          ).toMatchObject({ accepted: false });
+          expect(
+            await source.submit("rollTray", {
+              tray: freePlaySlotId("deck", "table"),
+            }),
+          ).toMatchObject({ accepted: false });
+        }
+        source.switchSeat("player-2");
+        expect(view().dice?.map((die) => die.id)).toEqual(["hero-d6-2"]);
+        expect(view().tokens).toBeUndefined();
+      } finally {
+        source.dispose();
+      }
+    },
+  );
+
   test("rolls dice, places dice and tokens onto card slots, and auto-returns them when host card is discarded", async () => {
     const { game, layout } = buildFreePlayDiceGame();
     const table = createTable<typeof game>();

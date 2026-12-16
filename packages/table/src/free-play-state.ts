@@ -168,44 +168,61 @@ function readStringProperty(
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function isCardVisibleTo(
-  table: PhysicalState["table"],
+function zoneVisibleTo(
   manifest: Manifest,
-  cardId: string,
+  zoneId: string,
+  owner: string | null,
   playerId: string,
 ): boolean {
-  const loc = table.componentLocations[cardId];
-  if (!loc || loc.type !== "InZone") return false;
-  const def = manifest.zoneDefinitions[loc.zoneId];
-  if (!def) return false;
-  if (def.visibility === "hidden") return false;
-  if (def.visibility === "ownerOnly" && loc.hostId !== playerId) return false;
-  const vis = table.visibility[cardId];
-  return !vis || vis.faceUp || Boolean(vis.visibleTo?.includes(playerId));
+  const visibility = manifest.zoneDefinitions[zoneId]?.visibility;
+  return (
+    visibility === "public" ||
+    (visibility === "ownerOnly" && owner === playerId)
+  );
 }
 
-function resolveComponentLocation(
+export function visibleCardSlot(
+  table: PhysicalState["table"],
+  manifest: Manifest,
+  zoneId: string,
+  hostId: string,
+  playerId: string,
+) {
+  const parsed = parseCardSlotHostId(hostId);
+  if (
+    !parsed ||
+    !zoneVisibleTo(manifest, zoneId, table.ownerOfCard[parsed.cardId], playerId)
+  )
+    return null;
+  const loc = table.componentLocations[parsed.cardId];
+  if (
+    loc?.type !== "InZone" ||
+    !zoneVisibleTo(manifest, loc.zoneId, loc.hostId, playerId)
+  )
+    return null;
+  const vis = table.visibility[parsed.cardId];
+  return !vis || vis.faceUp || vis.visibleTo?.includes(playerId)
+    ? parsed
+    : null;
+}
+
+export function resolveComponentLocation(
   table: PhysicalState["table"],
   manifest: Manifest,
   componentId: string,
   playerId: string,
 ): FreePlayComponentLocation | null {
   const loc = table.componentLocations[componentId];
-  if (!loc || loc.type === "Detached") return { kind: "detached" };
-  if (loc.type !== "InZone") return { kind: "detached" };
-  const def = manifest.zoneDefinitions[loc.zoneId];
+  if (loc?.type !== "InZone") return { kind: "detached" };
+  const { zoneId, hostId } = loc;
+  const def = manifest.zoneDefinitions[zoneId];
   if (def && "attachedTo" in def && "cardSet" in def.attachedTo) {
-    const parsed = parseCardSlotHostId(loc.hostId);
-    if (!parsed) return { kind: "detached" };
-    if (!isCardVisibleTo(table, manifest, parsed.cardId, playerId)) return null;
-    return {
-      kind: "cardSlot",
-      zoneId: loc.zoneId,
-      cardId: parsed.cardId,
-      slotId: parsed.slotId,
-    };
+    const slot = visibleCardSlot(table, manifest, zoneId, hostId, playerId);
+    return slot ? { kind: "cardSlot", zoneId, ...slot } : null;
   }
-  return { kind: "tray", zoneId: loc.zoneId, hostId: loc.hostId };
+  return zoneVisibleTo(manifest, zoneId, hostId, playerId)
+    ? { kind: "tray", zoneId, hostId }
+    : null;
 }
 
 export function freePlayView({
@@ -246,13 +263,9 @@ export function freePlayView({
   );
   const markers = Object.fromEntries(
     slots
-      .filter((slot) => {
-        const visibility = manifest.zoneDefinitions[slot.zoneId].visibility;
-        return (
-          visibility === "public" ||
-          (visibility === "ownerOnly" && slot.hostId === playerId)
-        );
-      })
+      .filter((slot) =>
+        zoneVisibleTo(manifest, slot.zoneId, slot.hostId, playerId),
+      )
       .map((slot) => [
         slot.id,
         table.zones[slot.zoneId][slot.hostId].map(
@@ -315,9 +328,8 @@ export function freePlayView({
     if (!("attachedTo" in definition) || !("cardSet" in definition.attachedTo))
       continue;
     for (const [hostId, ids] of Object.entries(table.zones[zoneId] ?? {})) {
-      const parsed = parseCardSlotHostId(hostId);
+      const parsed = visibleCardSlot(table, manifest, zoneId, hostId, playerId);
       if (!parsed) continue;
-      if (!isCardVisibleTo(table, manifest, parsed.cardId, playerId)) continue;
       const bySlot = (cardSlotContents[parsed.cardId] ??= {});
       const occupants: FreePlaySlotOccupant[] = ids.map((id) => ({
         kind: Object.hasOwn(table.dice, id)
