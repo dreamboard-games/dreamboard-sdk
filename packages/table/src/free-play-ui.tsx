@@ -7,11 +7,18 @@ import type { AnyCard } from "@dreamboard-games/sdk";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import { ChevronDown, Minus, Plus, X } from "lucide-react";
+import { motion } from "motion/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ActionContents, ActionMenuItem } from "./components/action-menu-item";
 import { hostCollisionPadding } from "./components/host-insets";
 import { Seat } from "./components/seat";
-import { Card, CardBack, type CardState } from "./components/card";
+import {
+  Card,
+  CardBack,
+  cardSpring,
+  useMoving,
+  type CardState,
+} from "./components/card";
 import { ImageCard } from "./components/image-card";
 import { useGame } from "./runtime";
 import type { TableZoneProps, ZoneLayout } from "./types";
@@ -160,15 +167,20 @@ export function FreePlayCardFace({
   children?: ReactNode;
 }) {
   const text = useTableMessages();
+  const moving = useMoving();
   const marker =
     view?.markers[freePlaySlotId(card.zone, card.hostId)]?.[card.index];
+  const hasSlots = Boolean(card.view?.slots?.length);
+  const hasMarkers = Boolean(marker?.exhausted || marker?.damage);
+  const wrapped = hasMarkers || hasSlots;
+  const innerLayout = wrapped ? false : layout;
   const face =
     children ??
     (!card.view ? (
       <CardBack
         image={card.backImage}
         data-card-state={state}
-        layout={layout}
+        layout={innerLayout}
       />
     ) : card.view.frontImage ? (
       <ImageCard
@@ -176,19 +188,24 @@ export function FreePlayCardFace({
         src={card.view.frontImage}
         alt={card.view.name ?? text.card}
         state={state}
-        layout={layout}
+        layout={innerLayout}
       />
     ) : (
-      <Card data-card-type={card.view.cardType} state={state} layout={layout}>
+      <Card
+        data-card-type={card.view.cardType}
+        state={state}
+        layout={innerLayout}
+      >
         {card.view.name ?? text.card}
       </Card>
     ));
-  const hasSlots = Boolean(card.view?.slots?.length);
-  const hasMarkers = Boolean(marker?.exhausted || marker?.damage);
-  if (!hasMarkers && !hasSlots) return face;
+  if (!wrapped) return face;
   return (
-    <div
+    <motion.div
       className="db-free-play-card"
+      layout={layout}
+      transition={cardSpring}
+      {...moving}
       data-exhausted={marker?.exhausted || undefined}
     >
       {face}
@@ -201,7 +218,7 @@ export function FreePlayCardFace({
           )}
         </span>
       ) : null}
-    </div>
+    </motion.div>
   );
 }
 
@@ -397,18 +414,27 @@ export function FreePlaySeat({
       })}
     </span>
   ) : undefined;
-  const playerTray = (
-    <FreePlayPlayerTray playerId={player.id} view={view} interactive={you} />
-  );
-  const hasPlayerComponents = Boolean(
-    view?.dice?.some((die) => die.ownerId === player.id) ||
-    view?.tokens?.some((token) => token.ownerId === player.id),
-  );
+  // Opponent dice/tokens live inside their top seat card (wide single row).
+  // The viewer's own personal tray sits in the bottom dock via GameTable `playerTray`.
+  const hasOpponentComponents =
+    !you &&
+    Boolean(
+      view?.dice?.some((die) => die.ownerId === player.id) ||
+      view?.tokens?.some((token) => token.ownerId === player.id),
+    );
+  const opponentTray = hasOpponentComponents ? (
+    <FreePlayPlayerTray
+      playerId={player.id}
+      view={view}
+      interactive={false}
+      compact
+    />
+  ) : null;
   const scoreWithTray =
-    score || hasPlayerComponents ? (
+    score || opponentTray ? (
       <>
         {score}
-        {hasPlayerComponents ? playerTray : null}
+        {opponentTray}
       </>
     ) : undefined;
   const seats = [1, 2, 3, 4, 5, 6] as const;

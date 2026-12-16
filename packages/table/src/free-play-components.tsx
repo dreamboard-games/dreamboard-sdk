@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,9 +13,11 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Dices, RotateCcw } from "lucide-react";
+import { motion } from "motion/react";
+import { Dices, Minus, Plus, RotateCcw } from "lucide-react";
 import type { AnyCard, CardSlotComponentKind } from "@dreamboard-games/sdk";
-import { Die, DieSilhouette } from "./components/dice";
+import { cardPickup, cardSettle, useSnapTick } from "./components/card";
+import { Die } from "./components/dice";
 import { freePlayCardSlotTargetId, freePlaySlotId } from "./free-play-slot";
 import type {
   FreePlayDieView,
@@ -37,13 +40,24 @@ type DraggedComponent = {
   readonly tilt: number;
 };
 
+type SlotRect = {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+};
+
 type HoveredSlot = {
   readonly zoneId: string;
   readonly cardId: string;
   readonly slotId: string;
+  readonly rect: SlotRect;
+  readonly fitWidth: number;
+  readonly fitHeight: number;
+  readonly rotation: number;
 };
 
-type SelectedComponent = {
+type ComponentRef = {
   readonly kind: "die" | "piece";
   readonly id: string;
   readonly fromCardSlot: boolean;
@@ -53,8 +67,9 @@ interface FreePlayComponentContextValue {
   readonly dragging: DraggedComponent | null;
   readonly hoveredSlot: HoveredSlot | null;
   readonly overTray: boolean;
-  readonly selected: SelectedComponent | null;
-  select(next: SelectedComponent | null): void;
+  readonly selected: ComponentRef | null;
+  select(next: ComponentRef | null): void;
+  setHovered(next: ComponentRef | null): void;
   startPointerTrack(
     event: ReactPointerEvent<HTMLElement>,
     item: Omit<DraggedComponent, "x" | "y" | "tilt">,
@@ -67,27 +82,112 @@ interface FreePlayComponentContextValue {
 const FreePlayComponentsContext =
   createContext<FreePlayComponentContextValue | null>(null);
 
-function findHoveredSlot(
+function isLightHexColor(color: string): boolean {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!match) return true;
+  const raw = match[1];
+  const hex =
+    raw.length === 3
+      ? `${raw[0]}${raw[0]}${raw[1]}${raw[1]}${raw[2]}${raw[2]}`
+      : raw;
+  const r = Number.parseInt(hex.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(hex.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(hex.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.62;
+}
+
+function dieColorStyle(color?: string): CSSProperties | undefined {
+  if (!color) return undefined;
+  const light = isLightHexColor(color);
+  return {
+    "--db-die-bg": color,
+    "--db-die-stroke": light
+      ? `color-mix(in srgb, ${color} 68%, #475569)`
+      : `color-mix(in srgb, ${color} 72%, #000000)`,
+    "--db-die-ink": light ? "#192b35" : "#ffffff",
+    "--db-die-accent": color,
+  } as CSSProperties;
+}
+
+function findNearestCompatibleSlot(
   clientX: number,
   clientY: number,
   kind: "die" | "piece",
+  draggingId: string,
+  currentSnapped: HoveredSlot | null,
 ): HoveredSlot | null {
-  if (typeof document.elementsFromPoint !== "function") return null;
-  const elements = document.elementsFromPoint(clientX, clientY);
-  for (const el of elements) {
-    const slotEl = el.closest?.<HTMLElement>("[data-free-play-card-slot]");
-    if (!slotEl) continue;
+  if (typeof document.querySelectorAll !== "function") return null;
+  const slots = document.querySelectorAll<HTMLElement>(
+    "[data-free-play-card-slot]",
+  );
+  let best: { slot: HoveredSlot; edgeDist: number; centerDist: number } | null =
+    null;
+
+  for (const slotEl of slots) {
     const accepts = slotEl.dataset.slotAccepts;
     if (accepts && !accepts.split(",").includes(kind)) continue;
-    if (slotEl.dataset.slotFull === "true") continue;
+    const occupantIds = slotEl.dataset.slotOccupantIds?.split(",") ?? [];
+    if (
+      slotEl.dataset.slotFull === "true" &&
+      !occupantIds.includes(draggingId)
+    ) {
+      continue;
+    }
     const zoneId = slotEl.dataset.slotZoneId;
     const cardId = slotEl.dataset.slotCardId;
     const slotId = slotEl.dataset.slotId;
-    if (zoneId && cardId && slotId) {
-      return { zoneId, cardId, slotId };
+    if (!zoneId || !cardId || !slotId) continue;
+
+    const rect = slotEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const fitWidth = slotEl.offsetWidth || rect.width;
+    const fitHeight = slotEl.offsetHeight || rect.height;
+    const rotation = Number(slotEl.dataset.slotRotation ?? 0) || 0;
+
+    const dx = Math.max(rect.left - clientX, 0, clientX - rect.right);
+    const dy = Math.max(rect.top - clientY, 0, clientY - rect.bottom);
+    const edgeDist = Math.hypot(dx, dy);
+
+    const isCurrent =
+      currentSnapped !== null &&
+      currentSnapped.cardId === cardId &&
+      currentSnapped.slotId === slotId;
+    const captureRadius =
+      Math.max(24, Math.min(fitWidth, fitHeight) * 0.65) + (isCurrent ? 10 : 0);
+
+    if (edgeDist > captureRadius) continue;
+
+    const centerDist = Math.hypot(
+      clientX - (rect.left + rect.width / 2),
+      clientY - (rect.top + rect.height / 2),
+    );
+    if (
+      !best ||
+      edgeDist < best.edgeDist - 0.5 ||
+      (Math.abs(edgeDist - best.edgeDist) <= 0.5 &&
+        centerDist < best.centerDist)
+    ) {
+      best = {
+        slot: {
+          zoneId,
+          cardId,
+          slotId,
+          rect: {
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height,
+          },
+          fitWidth,
+          fitHeight,
+          rotation,
+        },
+        edgeDist,
+        centerDist,
+      };
     }
   }
-  return null;
+  return best?.slot ?? null;
 }
 
 function isOverTray(clientX: number, clientY: number): boolean {
@@ -95,6 +195,17 @@ function isOverTray(clientX: number, clientY: number): boolean {
   return document
     .elementsFromPoint(clientX, clientY)
     .some((el) => Boolean(el.closest?.("[data-free-play-tray]")));
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    target.isContentEditable
+  );
 }
 
 function submitInteraction(
@@ -156,17 +267,312 @@ export function FreePlayTokenChip({
   );
 }
 
-/** Shared drag & tap-to-place coordinator for Free Play dice, tokens, and card slots. */
+function ComponentDragGhost({
+  dragging,
+  liveDie,
+  snappedSlot,
+}: {
+  readonly dragging: DraggedComponent;
+  readonly liveDie?: FreePlayDieView;
+  readonly snappedSlot: HoveredSlot | null;
+}) {
+  const snapped = snappedSlot !== null;
+  useSnapTick(snapped);
+
+  const baseSize = dragging.kind === "die" ? 36 : 30;
+  const fitSize = snappedSlot
+    ? dragging.kind === "die"
+      ? Math.max(20, Math.min(snappedSlot.fitWidth, snappedSlot.fitHeight))
+      : Math.max(
+          18,
+          Math.min(snappedSlot.fitWidth, snappedSlot.fitHeight, 35.2),
+        )
+    : baseSize;
+
+  const targetX = snappedSlot
+    ? snappedSlot.rect.left + snappedSlot.rect.width / 2
+    : dragging.x;
+  const targetY = snappedSlot
+    ? snappedSlot.rect.top + snappedSlot.rect.height / 2
+    : dragging.y;
+
+  const dieValue = liveDie ? liveDie.value : (dragging.value ?? null);
+  const dieSides = liveDie ? liveDie.sides : (dragging.sides ?? 6);
+  const dieRollKey = liveDie?.rollCount;
+  const dieColor = liveDie?.color ?? dragging.color;
+
+  return createPortal(
+    <motion.div
+      className="db-free-play-drag-ghost"
+      data-drag-snapped={snapped || undefined}
+      aria-hidden="true"
+      initial={{ x: dragging.x, y: dragging.y }}
+      animate={{ x: targetX, y: targetY }}
+      transition={
+        snapped ? { duration: 0.12, ease: [0.2, 0.8, 0.2, 1] } : { duration: 0 }
+      }
+      style={{
+        left: 0,
+        top: 0,
+        ...dieColorStyle(dieColor),
+      }}
+    >
+      <div className="db-free-play-drag-ghost-center">
+        <motion.div
+          className="db-free-play-drag-ghost-body"
+          initial={{ scale: 1, rotate: 0, width: baseSize, height: baseSize }}
+          animate={{
+            scale: snapped ? 1 : 1.34,
+            rotate: snapped ? snappedSlot.rotation : dragging.tilt,
+            width: fitSize,
+            height: fitSize,
+          }}
+          transition={snapped ? cardSettle : cardPickup}
+        >
+          {dragging.kind === "die" ? (
+            <span className="db-free-play-drag-die">
+              <Die
+                value={dieValue}
+                sides={dieSides}
+                rollKey={dieRollKey}
+                label={dragging.name}
+                style={dieColorStyle(dieColor)}
+              />
+            </span>
+          ) : (
+            <FreePlayTokenChip
+              name={dragging.name}
+              icon={dragging.icon}
+              color={dragging.color}
+              size="slot"
+            />
+          )}
+        </motion.div>
+      </div>
+    </motion.div>,
+    document.body,
+  );
+}
+
+function FloatingComponentMenu({
+  selected,
+  die,
+  token,
+  onStepDie,
+  onRollDie,
+  onReturn,
+  onClose,
+}: {
+  readonly selected: ComponentRef;
+  readonly die?: FreePlayDieView;
+  readonly token?: FreePlayTokenView;
+  readonly onStepDie: (die: FreePlayDieView, delta: number) => void;
+  readonly onRollDie: (dieId: string) => void;
+  readonly onReturn: (componentId: string) => void;
+  readonly onClose: () => void;
+}) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{
+    left: number;
+    top: number;
+    placement: "above" | "below";
+  } | null>(null);
+
+  const shouldShow =
+    (selected.kind === "die" && Boolean(die)) ||
+    (selected.kind === "piece" && selected.fromCardSlot && Boolean(token));
+
+  useLayoutEffect(() => {
+    if (!shouldShow) {
+      setCoords(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const escaped =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(selected.id)
+          : selected.id.replace(/"/g, '\\"');
+      const anchor = document.querySelector<HTMLElement>(
+        `[data-free-play-component-id="${escaped}"]`,
+      );
+      if (!anchor) {
+        setCoords(null);
+        return;
+      }
+      const rect = anchor.getBoundingClientRect();
+      const rectLeft = Number.isFinite(rect.left) ? rect.left : 0;
+      const rectTop = Number.isFinite(rect.top) ? rect.top : 0;
+      const rectWidth = Number.isFinite(rect.width) ? rect.width : 0;
+      const rectHeight = Number.isFinite(rect.height) ? rect.height : 0;
+      const menuWidth = menuRef.current?.offsetWidth || 180;
+      const padding = 10;
+      const vw = window.innerWidth || 1024;
+      const rawLeft = rectLeft + rectWidth / 2;
+      const minLeft = Math.min(vw / 2, menuWidth / 2 + padding);
+      const maxLeft = Math.max(vw / 2, vw - menuWidth / 2 - padding);
+      const left = Math.max(minLeft, Math.min(maxLeft, rawLeft));
+      const placement = rectTop < 72 ? "below" : "above";
+      const top =
+        placement === "above" ? rectTop - 10 : rectTop + rectHeight + 10;
+      setCoords({ left, top, placement });
+    };
+
+    updatePosition();
+    const raf =
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame(updatePosition)
+        : 0;
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [shouldShow, selected.id, die?.value, die?.location.kind]);
+
+  useEffect(() => {
+    if (!shouldShow) return;
+    function onOutsidePointerDown(event: PointerEvent) {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest?.("[data-free-play-popover]")) return;
+      if (target.closest?.("[data-free-play-component-id]")) return;
+      if (target.closest?.("[data-free-play-card-slot]")) return;
+      if (target.closest?.('[data-return-ready="true"]')) return;
+      onClose();
+    }
+    window.addEventListener("pointerdown", onOutsidePointerDown, true);
+    return () =>
+      window.removeEventListener("pointerdown", onOutsidePointerDown, true);
+  }, [shouldShow, onClose]);
+
+  if (!shouldShow || typeof document === "undefined") return null;
+
+  const style: CSSProperties = coords
+    ? {
+        left: coords.left,
+        top: coords.top,
+      }
+    : {
+        left: -9999,
+        top: -9999,
+        opacity: 0,
+      };
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      className="db-free-play-popover"
+      data-free-play-popover="true"
+      data-placement={coords?.placement ?? "above"}
+      role="group"
+      aria-label={
+        die
+          ? `Adjust ${die.name}`
+          : token
+            ? `Actions for ${token.name}`
+            : undefined
+      }
+      style={style}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      {die ? (
+        <>
+          <button
+            type="button"
+            className="db-free-play-popover-btn"
+            aria-label="Decrease die value"
+            title="Decrease value (− / ↓)"
+            disabled={(die.value ?? 1) <= 1}
+            onClick={() => onStepDie(die, -1)}
+          >
+            <Minus aria-hidden="true" size={14} />
+          </button>
+          <span
+            className="db-free-play-popover-value"
+            aria-label={`Current value ${die.value ?? "unrolled"} of ${die.sides}`}
+          >
+            {die.value ?? "—"}
+          </span>
+          <button
+            type="button"
+            className="db-free-play-popover-btn"
+            aria-label="Increase die value"
+            title="Increase value (+ / ↑)"
+            disabled={(die.value ?? 0) >= die.sides}
+            onClick={() => onStepDie(die, 1)}
+          >
+            <Plus aria-hidden="true" size={14} />
+          </button>
+          <span className="db-free-play-popover-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="db-free-play-popover-btn db-free-play-popover-action"
+            aria-label={`Roll ${die.name}`}
+            title="Roll die (R)"
+            onClick={() => onRollDie(die.id)}
+          >
+            <Dices aria-hidden="true" size={14} />
+            <span>Roll</span>
+            <kbd className="db-free-play-popover-kbd" aria-hidden="true">
+              R
+            </kbd>
+          </button>
+          {selected.fromCardSlot ? (
+            <>
+              <span className="db-free-play-popover-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className="db-free-play-popover-btn db-free-play-popover-action"
+                aria-label={`Return ${die.name} to tray`}
+                title="Return to tray (Backspace)"
+                onClick={() => onReturn(die.id)}
+              >
+                <RotateCcw aria-hidden="true" size={13} />
+                <span>Return</span>
+              </button>
+            </>
+          ) : null}
+        </>
+      ) : token && selected.fromCardSlot ? (
+        <button
+          type="button"
+          className="db-free-play-popover-btn db-free-play-popover-action"
+          aria-label={`Return ${token.name} to tray`}
+          title="Return to tray (Backspace)"
+          onClick={() => onReturn(token.id)}
+        >
+          <RotateCcw aria-hidden="true" size={13} />
+          <span>Return</span>
+        </button>
+      ) : null}
+    </div>,
+    document.body,
+  );
+}
+
+/** Shared drag, snap, popover, and keyboard coordinator for Free Play dice, tokens, and card slots. */
 export function FreePlayComponentsProvider({
   children,
 }: {
   readonly children: ReactNode;
 }) {
   const game = useGame();
+  const freePlayView = (game.view as Partial<FreePlayView> | null) ?? null;
+  const dice = freePlayView?.dice ?? [];
+  const tokens = freePlayView?.tokens ?? [];
+  const meId = game.me?.id ?? null;
+
   const [dragging, setDragging] = useState<DraggedComponent | null>(null);
   const [hoveredSlot, setHoveredSlot] = useState<HoveredSlot | null>(null);
   const [overTray, setOverTray] = useState(false);
-  const [selected, setSelected] = useState<SelectedComponent | null>(null);
+  const [selected, setSelected] = useState<ComponentRef | null>(null);
+  const hoveredRef = useRef<ComponentRef | null>(null);
+  const hoveredSlotRef = useRef<HoveredSlot | null>(null);
+  hoveredSlotRef.current = hoveredSlot;
+
   const dragRef = useRef<{
     item: Omit<DraggedComponent, "x" | "y" | "tilt">;
     startX: number;
@@ -178,14 +584,37 @@ export function FreePlayComponentsProvider({
   } | null>(null);
 
   const playCue = useCallback(
-    (cue: "piece.slide" | "piece.hop" | "moment.settle") => {
+    (
+      cue: "dice.pickup" | "dice.place" | "button.tap" | "piece.hop",
+      step = 0,
+    ) => {
       try {
-        game.feedback.playFrame(cue);
+        game.feedback.playFrame(cue, undefined, step);
       } catch {
         // Audio feedback is optional in headless tests.
       }
     },
     [game.feedback],
+  );
+
+  const stepDieValue = useCallback(
+    (die: FreePlayDieView, delta: number) => {
+      const next = Math.max(1, Math.min(die.sides, (die.value ?? 1) + delta));
+      if (next === die.value) return;
+      const ok = submitInteraction(game, "setDieValue", {
+        dieId: die.id,
+        value: next,
+      });
+      if (ok) playCue("button.tap");
+    },
+    [game, playCue],
+  );
+
+  const rollDie = useCallback(
+    (dieId: string) => {
+      submitInteraction(game, "rollDie", { dieId });
+    },
+    [game],
   );
 
   const placeInSlot = useCallback(
@@ -195,7 +624,7 @@ export function FreePlayComponentsProvider({
         target: freePlayCardSlotTargetId(zoneId, cardId, slotId),
       });
       if (ok) {
-        playCue("moment.settle");
+        playCue("dice.place");
         setSelected(null);
       }
     },
@@ -206,7 +635,7 @@ export function FreePlayComponentsProvider({
     (componentId: string) => {
       const ok = submitInteraction(game, "returnComponent", { componentId });
       if (ok) {
-        playCue("piece.hop");
+        playCue("dice.place", 1);
         setSelected(null);
       }
     },
@@ -221,13 +650,106 @@ export function FreePlayComponentsProvider({
     [selected, placeInSlot],
   );
 
+  const setHovered = useCallback((next: ComponentRef | null) => {
+    hoveredRef.current = next;
+  }, []);
+
+  // Keep selected state synced if the component moves between tray and card slot (e.g. card discarded).
+  useEffect(() => {
+    if (!selected) return;
+    if (selected.kind === "die") {
+      const die = dice.find((d) => d.id === selected.id);
+      if (!die) {
+        setSelected(null);
+        return;
+      }
+      const inSlot = die.location.kind === "cardSlot";
+      if (inSlot !== selected.fromCardSlot) {
+        setSelected({ ...selected, fromCardSlot: inSlot });
+      }
+    } else {
+      const token = tokens.find((t) => t.id === selected.id);
+      if (!token) {
+        setSelected(null);
+        return;
+      }
+      const inSlot = token.location.kind === "cardSlot";
+      if (inSlot !== selected.fromCardSlot) {
+        setSelected({ ...selected, fromCardSlot: inSlot });
+      }
+    }
+  }, [dice, tokens, selected]);
+
+  // Global keyboard shortcuts for hovered or selected dice & placed components.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setSelected(null);
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isEditableTarget(event.target)
+      ) {
+        return;
+      }
+      if (event.key === "Escape") {
+        if (dragRef.current) {
+          dragRef.current = null;
+          hoveredSlotRef.current = null;
+          setDragging(null);
+          setHoveredSlot(null);
+          setOverTray(false);
+        }
+        setSelected(null);
+        return;
+      }
+
+      const target: ComponentRef | null = dragging
+        ? {
+            kind: dragging.kind,
+            id: dragging.id,
+            fromCardSlot: dragging.fromCardSlot,
+          }
+        : (hoveredRef.current ?? selected);
+      if (!target) return;
+
+      if (target.kind === "die") {
+        const die = dice.find((d) => d.id === target.id);
+        if (!die || (die.ownerId !== null && die.ownerId !== meId)) return;
+
+        if (event.key === "r" || event.key === "R") {
+          event.preventDefault();
+          rollDie(die.id);
+          return;
+        }
+        if (event.key === "+" || event.key === "=" || event.key === "ArrowUp") {
+          event.preventDefault();
+          stepDieValue(die, 1);
+          return;
+        }
+        if (
+          event.key === "-" ||
+          event.key === "_" ||
+          event.key === "ArrowDown"
+        ) {
+          event.preventDefault();
+          stepDieValue(die, -1);
+          return;
+        }
+      }
+
+      if (
+        (event.key === "Backspace" || event.key === "Delete") &&
+        target.fromCardSlot
+      ) {
+        event.preventDefault();
+        returnComponent(target.id);
+      }
     }
+
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [dice, dragging, meId, returnComponent, rollDie, selected, stepDieValue]);
 
   useEffect(() => {
     function onPointerMove(event: PointerEvent) {
@@ -237,7 +759,8 @@ export function FreePlayComponentsProvider({
       const dy = event.clientY - current.startY;
       if (!current.active && Math.hypot(dx, dy) >= 6) {
         current.active = true;
-        playCue("piece.slide");
+        setSelected(null);
+        playCue("dice.pickup");
       }
       if (!current.active) return;
       const vx = event.clientX - current.lastX;
@@ -249,9 +772,15 @@ export function FreePlayComponentsProvider({
         y: event.clientY,
         tilt,
       });
-      setHoveredSlot(
-        findHoveredSlot(event.clientX, event.clientY, current.item.kind),
+      const nextSlot = findNearestCompatibleSlot(
+        event.clientX,
+        event.clientY,
+        current.item.kind,
+        current.item.id,
+        hoveredSlotRef.current,
       );
+      hoveredSlotRef.current = nextSlot;
+      setHoveredSlot(nextSlot);
       setOverTray(isOverTray(event.clientX, event.clientY));
     }
 
@@ -262,17 +791,21 @@ export function FreePlayComponentsProvider({
       if (!current.active) {
         if (!cancelled) current.onClick();
       } else if (!cancelled) {
-        const slot = findHoveredSlot(
-          event.clientX,
-          event.clientY,
-          current.item.kind,
-        );
+        const slot =
+          findNearestCompatibleSlot(
+            event.clientX,
+            event.clientY,
+            current.item.kind,
+            current.item.id,
+            hoveredSlotRef.current,
+          ) ?? hoveredSlotRef.current;
         if (slot) {
           placeInSlot(current.item.id, slot.zoneId, slot.cardId, slot.slotId);
         } else if (current.item.fromCardSlot) {
           returnComponent(current.item.id);
         }
       }
+      hoveredSlotRef.current = null;
       setDragging(null);
       setHoveredSlot(null);
       setOverTray(false);
@@ -316,6 +849,8 @@ export function FreePlayComponentsProvider({
     [],
   );
 
+  const clearSelection = useCallback(() => setSelected(null), []);
+
   const value = useMemo<FreePlayComponentContextValue>(
     () => ({
       dragging,
@@ -323,6 +858,7 @@ export function FreePlayComponentsProvider({
       overTray,
       selected,
       select: setSelected,
+      setHovered,
       startPointerTrack,
       placeSelectedInSlot,
       returnComponent,
@@ -332,48 +868,48 @@ export function FreePlayComponentsProvider({
       hoveredSlot,
       overTray,
       selected,
+      setHovered,
       startPointerTrack,
       placeSelectedInSlot,
       returnComponent,
     ],
   );
 
+  const selectedDie =
+    selected?.kind === "die"
+      ? dice.find((d) => d.id === selected.id)
+      : undefined;
+  const selectedToken =
+    selected?.kind === "piece"
+      ? tokens.find((t) => t.id === selected.id)
+      : undefined;
+
+  const draggedDie =
+    dragging?.kind === "die"
+      ? dice.find((d) => d.id === dragging.id)
+      : undefined;
+
   return (
     <FreePlayComponentsContext.Provider value={value}>
       {children}
-      {dragging && typeof document !== "undefined"
-        ? createPortal(
-            <div
-              className="db-free-play-drag-ghost"
-              aria-hidden="true"
-              style={{
-                left: dragging.x,
-                top: dragging.y,
-                transform: `translate(-50%, -50%) scale(1.14) rotate(${dragging.tilt}deg)`,
-                ...(dragging.color
-                  ? ({ "--db-die-accent": dragging.color } as CSSProperties)
-                  : {}),
-              }}
-            >
-              {dragging.kind === "die" ? (
-                <span className="db-free-play-drag-die">
-                  <DieSilhouette
-                    value={dragging.value ?? null}
-                    sides={dragging.sides ?? 6}
-                  />
-                </span>
-              ) : (
-                <FreePlayTokenChip
-                  name={dragging.name}
-                  icon={dragging.icon}
-                  color={dragging.color}
-                  size="md"
-                />
-              )}
-            </div>,
-            document.body,
-          )
-        : null}
+      {dragging && typeof document !== "undefined" ? (
+        <ComponentDragGhost
+          dragging={dragging}
+          liveDie={draggedDie}
+          snappedSlot={hoveredSlot}
+        />
+      ) : null}
+      {selected && !dragging ? (
+        <FloatingComponentMenu
+          selected={selected}
+          die={selectedDie}
+          token={selectedToken}
+          onStepDie={stepDieValue}
+          onRollDie={rollDie}
+          onReturn={returnComponent}
+          onClose={clearSelection}
+        />
+      ) : null}
     </FreePlayComponentsContext.Provider>
   );
 }
@@ -399,9 +935,6 @@ function TrayStrip({
   const game = useGame();
   const ctx = useContext(FreePlayComponentsContext);
   const trayDice = dice.filter((die) => die.location.kind === "tray");
-  const trayTokens = tokens.filter((token) => token.location.kind === "tray");
-  const placedCount =
-    dice.length - trayDice.length + (tokens.length - trayTokens.length);
   if (dice.length === 0 && tokens.length === 0) return null;
 
   function traySelection(kind: "die" | "piece", id: string) {
@@ -421,11 +954,6 @@ function TrayStrip({
       ? freePlaySlotId(firstTrayLoc.zoneId, firstTrayLoc.hostId)
       : null;
 
-  const selectedDie =
-    interactive && ctx?.selected?.kind === "die"
-      ? trayDice.find((d) => d.id === ctx.selected?.id)
-      : undefined;
-
   return (
     <div
       className="db-free-play-tray"
@@ -438,14 +966,17 @@ function TrayStrip({
       }
       aria-label={trayLabel}
     >
-      {trayDice.length > 0 ? (
+      {dice.length > 0 ? (
         <div className="db-free-play-tray-group" data-kind="dice">
-          {interactive && rollTrayId ? (
+          {interactive ? (
             <button
               type="button"
               className="db-free-play-tray-roll"
+              disabled={!rollTrayId}
               onClick={() => {
-                submitInteraction(game, "rollTray", { tray: rollTrayId });
+                if (rollTrayId) {
+                  submitInteraction(game, "rollTray", { tray: rollTrayId });
+                }
               }}
               aria-label="Roll all dice"
             >
@@ -454,20 +985,72 @@ function TrayStrip({
             </button>
           ) : null}
           <ul className="db-free-play-tray-items" aria-label="Dice">
-            {trayDice.map((die) => {
+            {dice.map((die) => {
+              if (die.location.kind !== "tray") {
+                const canReturnSelected =
+                  interactive &&
+                  ctx?.selected?.kind === "die" &&
+                  ctx.selected.id === die.id &&
+                  ctx.selected.fromCardSlot;
+                return (
+                  <li
+                    key={die.id}
+                    className="db-free-play-tray-item db-free-play-tray-item-empty"
+                  >
+                    <span
+                      className="db-free-play-tray-socket"
+                      data-kind="die"
+                      data-return-ready={canReturnSelected || undefined}
+                      role={canReturnSelected ? "button" : undefined}
+                      tabIndex={canReturnSelected ? 0 : undefined}
+                      aria-label={
+                        canReturnSelected
+                          ? `Return ${die.name} to tray`
+                          : `${die.name} (placed on card)`
+                      }
+                      onClick={
+                        canReturnSelected && ctx
+                          ? () => ctx.returnComponent(die.id)
+                          : undefined
+                      }
+                      onKeyDown={
+                        canReturnSelected && ctx
+                          ? (event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                ctx.returnComponent(die.id);
+                              }
+                            }
+                          : undefined
+                      }
+                    />
+                  </li>
+                );
+              }
               const { isSelected, toggle } = traySelection("die", die.id);
               const isDragging =
                 ctx?.dragging?.kind === "die" && ctx.dragging.id === die.id;
-              const accentStyle = die.color
-                ? ({ "--db-die-accent": die.color } as CSSProperties)
-                : undefined;
+              const colorStyle = dieColorStyle(die.color);
               return (
                 <li
                   key={die.id}
                   className="db-free-play-tray-item"
+                  data-free-play-component-id={die.id}
                   data-dragging={isDragging || undefined}
                   onClickCapture={ignorePointerClick}
-                  style={accentStyle}
+                  onPointerEnter={
+                    interactive && ctx
+                      ? () =>
+                          ctx.setHovered({
+                            kind: "die",
+                            id: die.id,
+                            fromCardSlot: false,
+                          })
+                      : undefined
+                  }
+                  onPointerLeave={
+                    interactive && ctx ? () => ctx.setHovered(null) : undefined
+                  }
                   onPointerDown={
                     toggle && ctx
                       ? (event) =>
@@ -503,69 +1086,61 @@ function TrayStrip({
                     aria-pressed={isSelected}
                     selected={isSelected}
                     size="sm"
+                    style={colorStyle}
                     disabled={!interactive}
                   />
                 </li>
               );
             })}
           </ul>
-          {selectedDie ? (
-            <div
-              className="db-free-play-die-controls"
-              role="group"
-              aria-label={`Adjust ${selectedDie.name}`}
-            >
-              <button
-                type="button"
-                className="db-free-play-mini-btn"
-                onClick={() => {
-                  submitInteraction(game, "rollDie", { dieId: selectedDie.id });
-                }}
-              >
-                Roll
-              </button>
-              <button
-                type="button"
-                className="db-free-play-mini-btn"
-                aria-label="Decrease die value"
-                disabled={(selectedDie.value ?? 1) <= 1}
-                onClick={() => {
-                  const next = Math.max(1, (selectedDie.value ?? 2) - 1);
-                  submitInteraction(game, "setDieValue", {
-                    dieId: selectedDie.id,
-                    value: next,
-                  });
-                }}
-              >
-                −
-              </button>
-              <button
-                type="button"
-                className="db-free-play-mini-btn"
-                aria-label="Increase die value"
-                disabled={(selectedDie.value ?? 0) >= selectedDie.sides}
-                onClick={() => {
-                  const next = Math.min(
-                    selectedDie.sides,
-                    (selectedDie.value ?? 0) + 1,
-                  );
-                  submitInteraction(game, "setDieValue", {
-                    dieId: selectedDie.id,
-                    value: next,
-                  });
-                }}
-              >
-                +
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : null}
-
-      {trayTokens.length > 0 ? (
+      {tokens.length > 0 ? (
         <div className="db-free-play-tray-group" data-kind="tokens">
           <ul className="db-free-play-tray-items" aria-label="Tokens">
-            {trayTokens.map((token) => {
+            {tokens.map((token) => {
+              if (token.location.kind !== "tray") {
+                const canReturnSelected =
+                  interactive &&
+                  ctx?.selected?.kind === "piece" &&
+                  ctx.selected.id === token.id &&
+                  ctx.selected.fromCardSlot;
+                return (
+                  <li
+                    key={token.id}
+                    className="db-free-play-tray-item db-free-play-tray-item-empty"
+                  >
+                    <span
+                      className="db-free-play-tray-socket"
+                      data-kind="token"
+                      data-size={compact ? "sm" : "md"}
+                      data-return-ready={canReturnSelected || undefined}
+                      role={canReturnSelected ? "button" : undefined}
+                      tabIndex={canReturnSelected ? 0 : undefined}
+                      aria-label={
+                        canReturnSelected
+                          ? `Return ${token.name} to tray`
+                          : `${token.name} (placed on card)`
+                      }
+                      onClick={
+                        canReturnSelected && ctx
+                          ? () => ctx.returnComponent(token.id)
+                          : undefined
+                      }
+                      onKeyDown={
+                        canReturnSelected && ctx
+                          ? (event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                ctx.returnComponent(token.id);
+                              }
+                            }
+                          : undefined
+                      }
+                    />
+                  </li>
+                );
+              }
               const { isSelected, toggle } = traySelection("piece", token.id);
               const isDragging =
                 ctx?.dragging?.kind === "piece" && ctx.dragging.id === token.id;
@@ -573,39 +1148,40 @@ function TrayStrip({
                 <li
                   key={token.id}
                   className="db-free-play-tray-item"
+                  data-free-play-component-id={token.id}
                   data-dragging={isDragging || undefined}
                   onClickCapture={ignorePointerClick}
+                  onPointerDown={
+                    toggle && ctx
+                      ? (event) =>
+                          ctx.startPointerTrack(
+                            event,
+                            {
+                              kind: "piece",
+                              id: token.id,
+                              name: token.name,
+                              icon: token.icon,
+                              color: token.color,
+                              fromCardSlot: false,
+                            },
+                            toggle,
+                          )
+                      : undefined
+                  }
                 >
                   <button
                     type="button"
                     className="db-free-play-token-btn"
-                    aria-label={token.name}
-                    onClick={toggle}
-                    aria-pressed={isSelected}
                     disabled={!interactive}
-                    onPointerDown={
-                      toggle && ctx
-                        ? (event) =>
-                            ctx.startPointerTrack(
-                              event,
-                              {
-                                kind: "piece",
-                                id: token.id,
-                                name: token.name,
-                                icon: token.icon,
-                                color: token.color,
-                                fromCardSlot: false,
-                              },
-                              toggle,
-                            )
-                        : undefined
-                    }
+                    aria-label={token.name}
+                    aria-pressed={isSelected}
+                    onClick={toggle}
                   >
                     <FreePlayTokenChip
                       name={token.name}
                       icon={token.icon}
                       color={token.color}
-                      size="sm"
+                      size={compact ? "sm" : "md"}
                       selected={isSelected}
                     />
                   </button>
@@ -614,16 +1190,6 @@ function TrayStrip({
             })}
           </ul>
         </div>
-      ) : null}
-
-      {interactive &&
-      placedCount > 0 &&
-      trayDice.length === 0 &&
-      trayTokens.length === 0 ? (
-        <span className="db-free-play-tray-empty-drop">
-          <RotateCcw aria-hidden="true" size={12} />
-          <span>Drop here to return</span>
-        </span>
       ) : null}
     </div>
   );
@@ -650,30 +1216,36 @@ export function FreePlayTableTray({
   );
 }
 
-/** Compact per-player dice and tokens tray rendered inside a player's seat bar. */
+/** Compact per-player dice and tokens tray rendered in the viewer's dock or an opponent's seat bar. */
 export function FreePlayPlayerTray({
   playerId,
   view,
   interactive,
+  compact = false,
 }: {
-  readonly playerId: string;
+  readonly playerId?: string;
   readonly view: FreePlayView | null;
-  readonly interactive: boolean;
+  readonly interactive?: boolean;
+  readonly compact?: boolean;
 }) {
+  const game = useGame();
+  const resolvedPlayerId = playerId ?? game.me?.id;
+  if (!resolvedPlayerId) return null;
+  const resolvedInteractive = interactive ?? resolvedPlayerId === game.me?.id;
   const playerDice = (view?.dice ?? []).filter(
-    (die) => die.ownerId === playerId,
+    (die) => die.ownerId === resolvedPlayerId,
   );
   const playerTokens = (view?.tokens ?? []).filter(
-    (token) => token.ownerId === playerId,
+    (token) => token.ownerId === resolvedPlayerId,
   );
   if (playerDice.length === 0 && playerTokens.length === 0) return null;
   return (
     <TrayStrip
       dice={playerDice}
       tokens={playerTokens}
-      interactive={interactive}
+      interactive={resolvedInteractive}
       trayLabel="Player dice and tokens"
-      compact
+      compact={compact}
     />
   );
 }
@@ -693,6 +1265,7 @@ export function FreePlayCardSlotsOverlay({
   readonly card: AnyCard;
   readonly view: FreePlayView | null;
 }) {
+  const game = useGame();
   const ctx = useContext(FreePlayComponentsContext);
   const declaredSlots = (card.view?.slots ?? []).filter(
     (slot) => (slot.face ?? "front") === "front",
@@ -732,6 +1305,10 @@ export function FreePlayCardSlotsOverlay({
             data-slot-card-id={card.id}
             data-slot-id={slot.id}
             data-slot-accepts={slot.accepts?.join(",")}
+            data-slot-occupant-ids={
+              occupants.map((o) => o.id).join(",") || undefined
+            }
+            data-slot-rotation={slot.rotation || undefined}
             data-slot-full={full ? "true" : undefined}
             data-slot-compatible={compatible ? "true" : undefined}
             data-slot-hover={hovered ? "true" : undefined}
@@ -741,6 +1318,7 @@ export function FreePlayCardSlotsOverlay({
               top: `${slot.rect.y * 100}%`,
               width: `${slot.rect.width * 100}%`,
               height: `${slot.rect.height * 100}%`,
+              ...(slot.rotation ? { rotate: `${slot.rotation}deg` } : {}),
             }}
             onPointerDown={
               compatible || occupants.length > 0
@@ -776,21 +1354,51 @@ export function FreePlayCardSlotsOverlay({
                 if (!die) return null;
                 const isDragging =
                   ctx?.dragging?.kind === "die" && ctx.dragging.id === die.id;
+                const isSelected =
+                  ctx?.selected?.kind === "die" && ctx.selected.id === die.id;
+                const toggleSelect = ctx
+                  ? () =>
+                      ctx.select(
+                        isSelected
+                          ? null
+                          : { kind: "die", id: die.id, fromCardSlot: true },
+                      )
+                  : undefined;
                 return (
                   <div
                     key={die.id}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${die.name} on ${slot.name ?? slot.id} (click to return)`}
+                    aria-pressed={isSelected}
+                    aria-label={`${die.name}: ${die.value ?? "unrolled"} on ${slot.name ?? slot.id}`}
                     className="db-free-play-slot-occupant db-free-play-slot-die"
+                    data-free-play-component-id={die.id}
+                    data-selected={isSelected || undefined}
                     data-dragging={isDragging || undefined}
-                    style={
-                      die.color
-                        ? ({ "--db-die-accent": die.color } as CSSProperties)
+                    onClickCapture={ignorePointerClick}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggleSelect?.();
+                    }}
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      submitInteraction(game, "rollDie", { dieId: die.id });
+                    }}
+                    onPointerEnter={
+                      ctx
+                        ? () =>
+                            ctx.setHovered({
+                              kind: "die",
+                              id: die.id,
+                              fromCardSlot: true,
+                            })
                         : undefined
                     }
+                    onPointerLeave={
+                      ctx ? () => ctx.setHovered(null) : undefined
+                    }
                     onPointerDown={
-                      ctx
+                      ctx && toggleSelect
                         ? (event) =>
                             ctx.startPointerTrack(
                               event,
@@ -803,23 +1411,30 @@ export function FreePlayCardSlotsOverlay({
                                 color: die.color,
                                 fromCardSlot: true,
                               },
-                              () => ctx.returnComponent(die.id),
+                              toggleSelect,
                             )
                         : undefined
                     }
                     onKeyDown={
-                      ctx
+                      toggleSelect
                         ? (event) => {
                             if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
                               event.stopPropagation();
-                              ctx.returnComponent(die.id);
+                              toggleSelect();
                             }
                           }
                         : undefined
                     }
                   >
-                    <DieSilhouette value={die.value} sides={die.sides} />
+                    <Die
+                      value={die.value}
+                      sides={die.sides}
+                      rollKey={die.rollCount}
+                      label={die.name}
+                      selected={isSelected}
+                      style={dieColorStyle(die.color)}
+                    />
                   </div>
                 );
               }
@@ -829,16 +1444,48 @@ export function FreePlayCardSlotsOverlay({
                 const isDragging =
                   ctx?.dragging?.kind === "piece" &&
                   ctx.dragging.id === token.id;
+                const isSelected =
+                  ctx?.selected?.kind === "piece" &&
+                  ctx.selected.id === token.id;
+                const toggleSelect = ctx
+                  ? () =>
+                      ctx.select(
+                        isSelected
+                          ? null
+                          : { kind: "piece", id: token.id, fromCardSlot: true },
+                      )
+                  : undefined;
                 return (
                   <div
                     key={token.id}
                     role="button"
                     tabIndex={0}
+                    aria-pressed={isSelected}
                     className="db-free-play-slot-occupant"
+                    data-free-play-component-id={token.id}
+                    data-selected={isSelected || undefined}
                     data-dragging={isDragging || undefined}
-                    aria-label={`${token.name} on ${slot.name ?? slot.id} (click to return)`}
-                    onPointerDown={
+                    aria-label={`${token.name} on ${slot.name ?? slot.id}`}
+                    onClickCapture={ignorePointerClick}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggleSelect?.();
+                    }}
+                    onPointerEnter={
                       ctx
+                        ? () =>
+                            ctx.setHovered({
+                              kind: "piece",
+                              id: token.id,
+                              fromCardSlot: true,
+                            })
+                        : undefined
+                    }
+                    onPointerLeave={
+                      ctx ? () => ctx.setHovered(null) : undefined
+                    }
+                    onPointerDown={
+                      ctx && toggleSelect
                         ? (event) =>
                             ctx.startPointerTrack(
                               event,
@@ -850,17 +1497,17 @@ export function FreePlayCardSlotsOverlay({
                                 color: token.color,
                                 fromCardSlot: true,
                               },
-                              () => ctx.returnComponent(token.id),
+                              toggleSelect,
                             )
                         : undefined
                     }
                     onKeyDown={
-                      ctx
+                      toggleSelect
                         ? (event) => {
                             if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
                               event.stopPropagation();
-                              ctx.returnComponent(token.id);
+                              toggleSelect();
                             }
                           }
                         : undefined
@@ -871,6 +1518,7 @@ export function FreePlayCardSlotsOverlay({
                       icon={token.icon}
                       color={token.color}
                       size="slot"
+                      selected={isSelected}
                     />
                   </div>
                 );

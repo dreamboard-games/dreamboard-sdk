@@ -33,6 +33,7 @@ export function GameTable({
   actions,
   turn,
   tray,
+  playerTray,
   status,
   footer,
   dealIntro = false,
@@ -110,6 +111,7 @@ export function GameTable({
             }}
             utility={<Controls bindings={bindings} />}
             tray={tray}
+            playerTray={playerTray}
             controls={
               <>
                 {actions}

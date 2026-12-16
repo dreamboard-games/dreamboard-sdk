@@ -118,6 +118,8 @@ export interface GameTableProps<G = unknown> {
   turn?: ReactNode;
   /** Optional compact shared tray strip (e.g. dice & tokens) shown above shared zones. */
   tray?: ReactNode;
+  /** Optional compact personal tray strip (e.g. viewer's dice & tokens) shown in the bottom dock above the hand. */
+  playerTray?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
   dealIntro?: boolean;

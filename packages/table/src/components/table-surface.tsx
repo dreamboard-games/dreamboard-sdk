@@ -34,6 +34,8 @@ export interface TableSurfaceProps<G = unknown> {
   readonly utility?: ReactNode;
   /** Optional compact shared tray strip (e.g. dice & tokens) shown above shared zones. */
   readonly tray?: ReactNode;
+  /** Optional compact personal tray strip (e.g. viewer's dice & tokens) shown in the bottom dock above the hand. */
+  readonly playerTray?: ReactNode;
 }
 
 /** Zones that wrap within the room they are given, as beside a seat. */
@@ -173,6 +175,7 @@ export function TableDock({
   seat,
   utility,
   controls,
+  tray,
   start,
   handTabs,
   hand,
@@ -181,6 +184,8 @@ export function TableDock({
   readonly seat?: ReactNode;
   readonly utility?: ReactNode;
   readonly controls?: ReactNode;
+  /** Optional personal tray strip (e.g. viewer's dice & tokens) centered above the hand. */
+  readonly tray?: ReactNode;
   /** `TableSlot`s for piles at the hand's left end. */
   readonly start?: ReactNode;
   /** Optional tab strip when the viewer has multiple private hand zones. */
@@ -207,6 +212,7 @@ export function TableDock({
           <div className="db-table-zone-area">{start}</div>
         </div>
         <div className="db-table-hand-stack">
+          {tray ? <div className="db-table-player-tray-bar">{tray}</div> : null}
           {handTabs}
           <div className="db-table-zone-area">{hand}</div>
         </div>
@@ -288,6 +294,7 @@ export function TableSurface({
   controls,
   utility,
   tray,
+  playerTray,
 }: TableSurfaceProps) {
   const text = useTableMessages();
   const references = zones.filter(
@@ -566,6 +573,7 @@ export function TableSurface({
           seat={viewer ? renderPlayer(viewer) : null}
           utility={utility}
           controls={controls}
+          tray={playerTray}
           start={own(leftPiles)}
           handTabs={handTabs}
           hand={own(activeHandZones)}
@@ -669,6 +677,7 @@ export function TileTableSurface({
   controls,
   utility,
   tray,
+  playerTray,
   renderTile = (player, cards) => (
     <div className="db-table-tile">
       {renderPlayer(player)}
@@ -710,6 +719,7 @@ export function TileTableSurface({
         <TableDock
           utility={utility}
           controls={controls}
+          tray={playerTray}
           hand={
             <div className="db-table-tile-hand">
               <Slots zones={hands} hostId={viewerId} renderZone={renderZone} />

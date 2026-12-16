@@ -16,6 +16,8 @@ type SynthCue =
   | "moment.callout"
   | "moment.win"
   | "dice.roll"
+  | "dice.pickup"
+  | "dice.place"
   | "piece.hop"
   | "piece.slide";
 
@@ -48,6 +50,8 @@ const coalesceMs: Partial<Record<FeedbackCue, number>> = {
   "card.place": 90,
   "card.sweep": 140,
   "dice.roll": 120,
+  "dice.pickup": 55,
+  "dice.place": 50,
   "piece.hop": 50,
   "piece.slide": 90,
 };
@@ -349,6 +353,59 @@ function playSynthCue(
           type: "triangle",
           filterHz: 1400,
         });
+      });
+      return;
+    case "dice.pickup":
+      // Crisp, dry resin lift off felt/cardstock: tiny high-Q click + short muted body tap.
+      playNoiseBurst(context, output, now, {
+        duration: 0.014,
+        frequency: 2450,
+        endFrequency: 1850,
+        q: 2.4,
+        gain: 0.068,
+        attack: 0.002,
+      });
+      playTone(context, output, now, {
+        frequency: 420 * pitchScale,
+        endFrequency: 540 * pitchScale,
+        duration: 0.022,
+        gain: 0.052,
+        type: "triangle",
+        filterHz: 1350,
+      });
+      return;
+    case "dice.place":
+      // Solid acrylic-on-cardstock clack followed by a quiet micro-settle tap.
+      playNoiseBurst(context, output, now, {
+        duration: 0.018,
+        frequency: 1480,
+        endFrequency: 920,
+        q: 2.2,
+        gain: 0.11,
+        attack: 0.002,
+      });
+      playTone(context, output, now, {
+        frequency: 330 * pitchScale,
+        endFrequency: 145 * pitchScale,
+        duration: 0.034,
+        gain: 0.092,
+        type: "triangle",
+        filterHz: 1250,
+      });
+      playNoiseBurst(context, output, now + 0.024, {
+        duration: 0.012,
+        frequency: 2050,
+        q: 2.6,
+        gain: 0.042,
+        attack: 0.002,
+      });
+      playTone(context, output, now + 0.024, {
+        frequency: 240 * pitchScale,
+        endFrequency: 150 * pitchScale,
+        duration: 0.02,
+        gain: 0.036,
+        type: "triangle",
+        filterHz: 1100,
       });
       return;
     case "piece.hop": {

@@ -465,24 +465,24 @@
     overflow: visible;
   }
   .db-die-body {
-    fill: var(--db-die-bg);
-    stroke: var(--db-die-stroke);
+    fill: var(--db-die-bg, var(--card-face, #fffdf9));
+    stroke: var(--db-die-stroke, #9aa8b2);
     stroke-width: 2;
     stroke-linejoin: round;
   }
   .db-die-facet {
     fill: none;
-    stroke: var(--db-die-stroke);
+    stroke: var(--db-die-stroke, #9aa8b2);
     stroke-width: 1;
     opacity: 0.45;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
   .db-die-pip {
-    fill: var(--db-die-ink);
+    fill: var(--db-die-ink, #192b35);
   }
   .db-die-text {
-    fill: var(--db-die-ink);
+    fill: var(--db-die-ink, #192b35);
     font-size: 15px;
     font-weight: 800;
     font-family:
