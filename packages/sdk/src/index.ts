@@ -154,6 +154,16 @@ export {
   type BoardSpaceHostId,
 } from "./shared/domain/board-space-host.js";
 
+export {
+  cardSlotHostId,
+  parseCardSlotHostId,
+  type CardSlotHostId,
+  type CardSlotSpec,
+  type CardSlotRect,
+  type CardSlotComponentKind,
+  type CardSlotFace,
+} from "./shared/domain/card-slot.js";
+
 export type {
   SeatTileRef,
   SeatSpaceRef,

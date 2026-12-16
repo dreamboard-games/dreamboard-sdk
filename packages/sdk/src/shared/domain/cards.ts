@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { CardSlotSpecSchema } from "./card-slot.js";
 import { RuntimeJsonSchema } from "../runtime-json.js";
 
 /**
@@ -30,6 +31,8 @@ export const ViewCardSchema = z.strictObject({
   frontImage: z.string().optional(),
   /** Manifest asset path; game UIs receive a loadable URL. */
   backImage: z.string().optional(),
+  /** Interactive drop slots defined on this card's surface. */
+  slots: z.array(CardSlotSpecSchema).optional(),
   properties: z.record(z.string(), RuntimeJsonSchema),
 });
 

@@ -972,6 +972,42 @@ function validateHomeMembership(
           errors.push(
             `${path}: Shared inventory cannot infer a per-player board host.`,
           );
+      } else if ("cardSet" in zone.attachedTo) {
+        const attachment = zone.attachedTo;
+        if (!attachment.slot) {
+          errors.push(
+            `${path}: Home targeting a card-attached zone requires an explicit slot on attachedTo.`,
+          );
+          return;
+        }
+        const set = manifest.cardSets.find(
+          (candidate) => candidate.id === attachment.cardSet,
+        );
+        const hostCard = set?.cards.find((card) => {
+          const baseIds =
+            card.count === 1
+              ? [card.id]
+              : Array.from(
+                  { length: card.count },
+                  (_, index) => `${card.id}-${index + 1}`,
+                );
+          return baseIds.includes(home.component ?? "");
+        });
+        if (!hostCard) {
+          errors.push(
+            `${path}.component: Expected an expanded card base in card set '${attachment.cardSet}'.`,
+          );
+        } else if (
+          !hostCard.slots?.some((slot) => slot.id === attachment.slot)
+        ) {
+          errors.push(
+            `${path}.component: Host card '${hostCard.id}' does not declare slot '${attachment.slot}'.`,
+          );
+        } else if (scope !== "perPlayer" && hostCard.scope === "perPlayer") {
+          errors.push(
+            `${path}: Shared inventory cannot infer a per-player card host.`,
+          );
+        }
       } else {
         const attachment = zone.attachedTo;
         const type =
@@ -1068,6 +1104,11 @@ function validateHomeMembership(
         errors.push(
           `${path}.dieType: Unknown die type '${attachment.dieType}'.`,
         );
+    } else if ("cardSet" in attachment) {
+      if (!analysis.cardSetIds.includes(attachment.cardSet))
+        errors.push(
+          `${path}.cardSet: Unknown card set '${attachment.cardSet}'.`,
+        );
     } else {
       const type = manifest.tileTypes?.find(
         (type) => type.id === attachment.tileType,
@@ -1077,6 +1118,18 @@ function validateHomeMembership(
     }
   }
   for (const [si, set] of manifest.cardSets.entries()) {
+    for (const [ci, card] of set.cards.entries()) {
+      if (!card.slots?.length) continue;
+      const seenSlots = new Set<string>();
+      for (const [slotIndex, slot] of card.slots.entries()) {
+        if (seenSlots.has(slot.id)) {
+          errors.push(
+            `manifest.cardSets[${si}].cards[${ci}].slots[${slotIndex}].id: Duplicate slot id '${slot.id}'.`,
+          );
+        }
+        seenSlots.add(slot.id);
+      }
+    }
     check(set.defaultHome, `manifest.cardSets[${si}].defaultHome`, "perPlayer");
     for (const [ci, card] of set.cards.entries())
       check(

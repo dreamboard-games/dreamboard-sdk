@@ -1,5 +1,9 @@
 import { tileSpaceId } from "../../shared/domain/tile-space.js";
 import {
+  cardSlotHostId,
+  type CardSlotSpec,
+} from "../../shared/domain/card-slot.js";
+import {
   deriveBoardTopology,
   type BoardEdge,
   type BoardVertex,
@@ -84,6 +88,7 @@ interface ManifestAnalysis {
   cardIds: string[];
   cardSetIdByCardId: Map<string, string>;
   cardTypeByCardId: Map<string, string>;
+  cardSlotsByCardId: Map<string, readonly CardSlotSpec[]>;
   sharedZoneCardSetIds: Map<string, string[]>;
   sharedZoneIdsByCardSetId: Map<string, string[]>;
   homeSharedZoneIdsByCardType: Map<string, string[]>;
@@ -286,6 +291,7 @@ export function analyzeManifestStructure(
   );
   const cardSetIdByCardId = new Map<string, string>();
   const cardTypeByCardId = new Map<string, string>();
+  const cardSlotsByCardId = new Map<string, readonly CardSlotSpec[]>();
   for (const cardSet of cardSets) {
     for (const card of cardSet.cards) {
       for (const { id: cardId } of scopedInstances(
@@ -296,6 +302,7 @@ export function analyzeManifestStructure(
       )) {
         cardSetIdByCardId.set(cardId, cardSet.id);
         cardTypeByCardId.set(cardId, card.cardType);
+        if (card.slots?.length) cardSlotsByCardId.set(cardId, card.slots);
       }
     }
   }
@@ -624,6 +631,7 @@ export function analyzeManifestStructure(
     cardIds,
     cardSetIdByCardId,
     cardTypeByCardId,
+    cardSlotsByCardId,
     sharedZoneCardSetIds,
     sharedZoneIdsByCardSetId,
     homeSharedZoneIdsByCardType,
@@ -856,6 +864,18 @@ export function materializeEmptyZones(
 ): Record<string, Record<string, string[]>> {
   const hosts = {
     playerOrder: analysis.playerIds,
+    cards: Object.fromEntries(
+      [...analysis.cardSetIdByCardId].map(([id, cardSetId]) => [
+        id,
+        {
+          id,
+          cardSetId,
+          ...(analysis.cardSlotsByCardId.has(id)
+            ? { slots: analysis.cardSlotsByCardId.get(id) }
+            : {}),
+        },
+      ]),
+    ),
     pieces: Object.fromEntries(
       [...analysis.pieceTypeIdByPieceId].map(([id, pieceTypeId]) => [
         id,
@@ -1204,6 +1224,39 @@ function materializeManifest(
           definition.attachedTo.space !== undefined
             ? boardSpaceHostId(boardId, definition.attachedTo.space)
             : boardId;
+      } else if ("cardSet" in definition.attachedTo) {
+        if (!home.component)
+          throw new Error(
+            `${context.path}.component: Card-attached zone requires a host card id.`,
+          );
+        const targetCardSetId = definition.attachedTo.cardSet;
+        const slotId = definition.attachedTo.slot;
+        if (!slotId)
+          throw new Error(
+            `${context.path}: Card-attached zone home requires a slot-scoped zone.`,
+          );
+        const cardSet = manifest.cardSets.find(
+          (set) => set.id === targetCardSetId,
+        );
+        const card = cardSet?.cards.find((candidate) =>
+          renderCardInstanceIds(candidate).includes(home.component ?? ""),
+        );
+        if (!card)
+          throw new Error(
+            `${context.path}.component: Unknown host card base '${home.component}'.`,
+          );
+        if (card.scope === "perPlayer") {
+          if (!origin)
+            throw new Error(
+              `${context.path}: Replicated host requires a replication origin.`,
+            );
+          hostId = cardSlotHostId(
+            perPlayerInstanceId("card", home.component, origin),
+            slotId,
+          );
+        } else {
+          hostId = cardSlotHostId(home.component, slotId);
+        }
       } else {
         if (!home.component)
           throw new Error(
@@ -1328,6 +1381,7 @@ function materializeManifest(
           text: card.text,
           frontImage: card.frontImage,
           backImage: card.backImage,
+          ...(card.slots?.length ? { slots: card.slots } : {}),
           properties: fields(
             schemaForCardType(cardSet.cardSchema, card.cardType),
             analysis,

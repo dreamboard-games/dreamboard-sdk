@@ -1,4 +1,5 @@
 import { assertGameEventReferences } from "../../shared/domain/event-admission.js";
+import { CardSlotSpecSchema } from "../../shared/domain/card-slot.js";
 import { TileDisclosureSchema } from "../../shared/domain/tile-disclosure.js";
 import { ZoneVisibilitySchema } from "../../shared/domain/manifest-schema.js";
 import { BoardRelationSchema } from "../../shared/board-topology-schema.js";
@@ -83,6 +84,7 @@ const currentRuntimeTableSchema = z
           text: z.string().optional(),
           frontImage: z.string().optional(),
           backImage: z.string().optional(),
+          slots: z.array(CardSlotSpecSchema).optional(),
           properties: runtimeRecordSchema,
         })
         .strict(),

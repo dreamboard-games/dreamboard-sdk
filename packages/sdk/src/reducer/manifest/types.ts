@@ -1,4 +1,5 @@
 import type { ReadonlyTopology } from "../../shared/board-topology-schema.js";
+import type { CardSlotHostId } from "../../shared/domain/card-slot.js";
 import type { TileSpaceId } from "../../shared/domain/tile-space.js";
 import type { BoardSpaceHostId } from "../../shared/domain/board-space-host.js";
 import type {
@@ -446,7 +447,26 @@ export type HostIdOfZone<M, Z> = Z extends { scope: "shared" }
                   >,
                   C
                 >
-              : never;
+              : Z extends {
+                    attachedTo: {
+                      cardSet: infer S;
+                      slot: infer Slot extends string;
+                    };
+                  }
+                ? CardSlotHostId<
+                    CardIds<
+                      Entry<Get<Extract<CardSets<M>, { id: S }>, "cards">>
+                    >,
+                    Slot
+                  >
+                : Z extends { attachedTo: { cardSet: infer S } }
+                  ? CardSlotHostId<
+                      CardIds<
+                        Entry<Get<Extract<CardSets<M>, { id: S }>, "cards">>
+                      >,
+                      string
+                    >
+                  : never;
 type ZoneTileIds<M> = ManifestIdsOf<M>["tileId"];
 type InferredZones<M> = {
   [Z in Entries<M, "zones"> as Id<Z>]: ZoneHostMap<
