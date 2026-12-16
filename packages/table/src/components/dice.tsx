@@ -376,6 +376,7 @@ function DieInner({
     <span
       role="img"
       aria-label={ariaLabel}
+      style={props.style}
       className={`db-die ${className}`.trim()}
       {...dataAttrs}
     >

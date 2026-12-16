@@ -265,6 +265,8 @@ describe("feedbackFeature", () => {
       "moment.settle",
       "moment.win",
       "dice.roll",
+      "dice.pickup",
+      "dice.place",
       "piece.hop",
       "piece.slide",
     ];

@@ -19,6 +19,7 @@ import {
   freePlayView,
   freePlayZoneProps,
   FreePlayCardFace,
+  FreePlayPlayerTray,
   FreePlaySeat,
   FreePlayTableTray,
   initialFreePlayState,
@@ -284,6 +285,7 @@ describe("Free Play dice, tokens, and card play slots", () => {
         <table.GameTable
           layout={layout}
           tray={<FreePlayTableTray view={g.view} />}
+          playerTray={<FreePlayPlayerTray view={g.view} />}
           renderPlayer={(player) => (
             <FreePlaySeat player={player} view={g.view} layout={layout} />
           )}
@@ -348,9 +350,14 @@ describe("Free Play dice, tokens, and card play slots", () => {
         await act(async () => button.click());
         expect(button.getAttribute("aria-pressed")).toBe("true");
         if (button === dieButton) {
+          const popover = document.body.querySelector(
+            '[aria-label="Adjust Hero d6"]',
+          );
+          expect(popover).not.toBeNull();
+          // Popover portals to document.body so the tray layout never shifts.
           expect(
             host.querySelector('[aria-label="Adjust Hero d6"]'),
-          ).not.toBeNull();
+          ).toBeNull();
         }
         const target = button === dieButton ? "dice-5" : "damage";
         expect(
@@ -360,6 +367,86 @@ describe("Free Play dice, tokens, and card play slots", () => {
         await act(async () => button.click());
         expect(button.getAttribute("aria-pressed")).toBe("false");
       }
+
+      // Keyboard hotkeys work on a hovered tray die without clicking it.
+      const firstDieItem = host.querySelector<HTMLElement>(
+        '[data-kind="dice"] [data-free-play-component-id="hero-d6-1"]',
+      )!;
+      const beforeHotkeyRollCount =
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.rollCount ??
+        0;
+      await act(async () => {
+        firstDieItem.dispatchEvent(
+          new PointerEvent("pointerover", { bubbles: true }),
+        );
+      });
+      await act(async () => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "r", bubbles: true }),
+        );
+      });
+      await flush();
+      expect(
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.rollCount,
+      ).toBe(beforeHotkeyRollCount + 1);
+
+      const valueBeforeStep =
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.value ?? 1;
+      const stepKey = valueBeforeStep < 6 ? "+" : "-";
+      const expectedAfterStep =
+        valueBeforeStep < 6 ? valueBeforeStep + 1 : valueBeforeStep - 1;
+      await act(async () => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: stepKey, bubbles: true }),
+        );
+      });
+      await flush();
+      expect(
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.value,
+      ).toBe(expectedAfterStep);
+      await act(async () => {
+        firstDieItem.dispatchEvent(
+          new PointerEvent("pointerout", { bubbles: true }),
+        );
+      });
+
+      // Pressing R while dragging a die rolls it mid-air!
+      const dragStartRollCount =
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.rollCount ??
+        0;
+      await act(async () => {
+        firstDieItem.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            button: 0,
+            clientX: 10,
+            clientY: 10,
+            pointerId: 7,
+          }),
+        );
+        window.dispatchEvent(
+          new PointerEvent("pointermove", {
+            bubbles: true,
+            clientX: 40,
+            clientY: 40,
+            pointerId: 7,
+          }),
+        );
+      });
+      await act(async () => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "r", bubbles: true }),
+        );
+      });
+      await flush();
+      expect(
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.rollCount,
+      ).toBe(dragStartRollCount + 1);
+      await act(async () => {
+        window.dispatchEvent(
+          new PointerEvent("pointercancel", { bubbles: true, pointerId: 7 }),
+        );
+      });
 
       // A pointer tap followed by its browser click toggles selection only once.
       async function tap(button: HTMLButtonElement) {
@@ -393,6 +480,52 @@ describe("Free Play dice, tokens, and card play slots", () => {
       expect(
         viewRef.current?.cardSlotContents?.goblin?.["dice-5"]?.occupants,
       ).toEqual([{ kind: "die", id: "hero-d6-1" }]);
+      // Placed die leaves a molded empty socket in the tray so tray dimensions stay locked.
+      expect(
+        host.querySelectorAll('.db-free-play-tray-socket[data-kind="die"]')
+          .length,
+      ).toBe(1);
+
+      // Clicking a placed die on a card opens its floating menu instead of removing it.
+      const placedDie = host.querySelector<HTMLElement>(
+        '.db-free-play-slot-die[data-free-play-component-id="hero-d6-1"]',
+      )!;
+      expect(placedDie).not.toBeNull();
+      await act(async () => {
+        placedDie.click();
+      });
+      expect(
+        viewRef.current?.cardSlotContents?.goblin?.["dice-5"]?.occupants,
+      ).toEqual([{ kind: "die", id: "hero-d6-1" }]);
+      // Placed die leaves a molded empty socket in the tray so tray dimensions stay locked.
+      expect(
+        host.querySelectorAll('.db-free-play-tray-socket[data-kind="die"]')
+          .length,
+      ).toBe(1);
+      const slotPopover = document.body.querySelector(
+        '[aria-label="Adjust Hero d6"]',
+      )!;
+      expect(slotPopover).not.toBeNull();
+      const placedBefore =
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.value ?? 1;
+      const adjustBtn = slotPopover.querySelector<HTMLButtonElement>(
+        placedBefore < 6
+          ? 'button[aria-label="Increase die value"]'
+          : 'button[aria-label="Decrease die value"]',
+      )!;
+      await act(async () => {
+        adjustBtn.click();
+      });
+      await flush();
+      expect(
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.value,
+      ).toBe(placedBefore < 6 ? placedBefore + 1 : placedBefore - 1);
+      // Dismiss selection cleanly before placing token.
+      await act(async () => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
 
       await tap(tokenButton);
       const damageSlot = host.querySelector<HTMLElement>(
@@ -406,6 +539,11 @@ describe("Free Play dice, tokens, and card play slots", () => {
       expect(
         viewRef.current?.cardSlotContents?.goblin?.damage?.occupants,
       ).toEqual([{ kind: "piece", id: "wound" }]);
+      // Placed token leaves a molded empty socket in the tray.
+      expect(
+        host.querySelectorAll('.db-free-play-tray-socket[data-kind="token"]')
+          .length,
+      ).toBe(1);
 
       // Discarding the host card returns both components to their trays.
       await act(async () => {
