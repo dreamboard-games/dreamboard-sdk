@@ -1,10 +1,13 @@
 # @dreamboard-games/sdk
 
-[Guides and API reference](../../docs/index.md) · [Table framework](../table/README.md) · [Examples](../../examples/reference-games/README.md)
+[Dreamboard Studio](https://dreamboard.games) · [MCP Server](https://dreamboard.games/mcp) · [Guides and API reference](../../docs/index.md) · [Table framework](../table/README.md) · [Examples](../../examples/reference-games/README.md) · [Pricing](https://dreamboard.games/pricing.md)
 
-The public TypeScript SDK for authoring, testing, and rendering Dreamboard
-games. Install this package rather than any of the repository's unpublished
-workspace inputs.
+The public TypeScript SDK for authoring, testing, and rendering deterministic
+board games and card games in [Dreamboard Studio](https://dreamboard.games).
+Build rules-enforced multiplayer tables, run automated Vitest reducer tests, and
+connect AI coding assistants over [Dreamboard MCP](https://dreamboard.games/mcp).
+Install this package rather than any of the repository's unpublished workspace
+inputs.
 
 ```sh
 pnpm add @dreamboard-games/sdk

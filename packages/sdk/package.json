@@ -1,7 +1,7 @@
 {
   "name": "@dreamboard-games/sdk",
   "version": "0.5.0-alpha.65",
-  "description": "Typed headless game instances, reducer authoring, React integration and testing",
+  "description": "TypeScript SDK for deterministic board game and card game reducers, headless gameplay instances, React table integration, and automated Vitest playtesting",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -81,6 +81,16 @@
   "keywords": [
     "dreamboard",
     "sdk",
+    "board-game",
+    "card-game",
+    "tabletop",
+    "trading-card-game",
+    "playtesting",
+    "game-engine",
+    "reducer",
+    "mcp",
+    "typescript",
+    "react",
     "package-set"
   ],
   "license": "SEE LICENSE IN LICENSE.md",
