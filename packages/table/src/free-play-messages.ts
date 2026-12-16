@@ -16,6 +16,11 @@ const en = {
   removeDamage: "−1 damage",
   increaseCounter: "+1 counter",
   decreaseCounter: "−1 counter",
+  rollDie: "Roll die",
+  rollTray: "Roll dice",
+  setDieValue: "Set die value",
+  placeComponent: "Place on card",
+  returnComponent: "Return to tray",
 };
 
 const ja: typeof en = {
@@ -32,7 +37,12 @@ const ja: typeof en = {
   addDamage: "ダメージを1増やす",
   removeDamage: "ダメージを1減らす",
   increaseCounter: "カウンターを1増やす",
-  decreaseCounter: "カウンターを1減らす",
+  decreaseCounter: "カウンターを減らす",
+  rollDie: "ダイスを振る",
+  rollTray: "ダイスをまとめて振る",
+  setDieValue: "ダイスの目を変更",
+  placeComponent: "カードに置く",
+  returnComponent: "トレイに戻す",
 };
 
 export type FreePlayAction = keyof typeof en;
@@ -60,6 +70,18 @@ export const freePlayErrors = {
     en: "This card set is not allowed in that zone.",
     ja: "このカードセットはそのゾーンに置けません。",
   },
+  slotIncompatible: {
+    en: "That component cannot be placed in this slot.",
+    ja: "このスロットにはそのコンポーネントを置けません。",
+  },
+  slotFull: {
+    en: "This slot is already full.",
+    ja: "このスロットはすでに埋まっています。",
+  },
+  noComponentHome: {
+    en: "No home tray is configured for this component.",
+    ja: "このコンポーネントの戻し先トレイが見つかりません。",
+  },
 };
 
 const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
@@ -77,6 +99,11 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
     removeDamage: "removed damage",
     increaseCounter: "increased a counter",
     decreaseCounter: "decreased a counter",
+    rollDie: "rolled a die",
+    rollTray: "rolled dice",
+    setDieValue: "set a die",
+    placeComponent: "placed a component on a card",
+    returnComponent: "returned a component to the tray",
   },
   ja: {
     deal: "全員にカードを配りました",
@@ -92,6 +119,11 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
     removeDamage: "ダメージを減らしました",
     increaseCounter: "カウンターを増やしました",
     decreaseCounter: "カウンターを減らしました",
+    rollDie: "ダイスを振りました",
+    rollTray: "ダイスをまとめて振りました",
+    setDieValue: "ダイスの目を変更しました",
+    placeComponent: "カードにコンポーネントを置きました",
+    returnComponent: "コンポーネントをトレイに戻しました",
   },
 };
 

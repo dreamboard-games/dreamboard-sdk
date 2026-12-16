@@ -16,6 +16,10 @@ import { ImageCard } from "./components/image-card";
 import { useGame } from "./runtime";
 import type { TableZoneProps, ZoneLayout } from "./types";
 import { type FreePlayView } from "./free-play-state";
+import {
+  FreePlayCardSlotsOverlay,
+  FreePlayPlayerTray,
+} from "./free-play-components";
 
 type ZoneActions = {
   move?: string;
@@ -88,6 +92,11 @@ const tableTools = new Set([
   "exhaust",
   "addDamage",
   "removeDamage",
+  "rollDie",
+  "rollTray",
+  "setDieValue",
+  "placeComponent",
+  "returnComponent",
 ]);
 
 /** Pass only the interaction keys the phase registers for this zone. Literal keys survive the spread into TableZone. */
@@ -174,17 +183,24 @@ export function FreePlayCardFace({
         {card.view.name ?? text.card}
       </Card>
     ));
-  if (!marker?.exhausted && !marker?.damage) return face;
+  const hasSlots = Boolean(card.view?.slots?.length);
+  const hasMarkers = Boolean(marker?.exhausted || marker?.damage);
+  if (!hasMarkers && !hasSlots) return face;
   return (
     <div
       className="db-free-play-card"
-      data-exhausted={marker.exhausted || undefined}
+      data-exhausted={marker?.exhausted || undefined}
     >
       {face}
-      <span className="db-free-play-markers">
-        {marker.exhausted && <span>{text.exhausted}</span>}
-        {marker.damage > 0 && <span>{text.damageCount(marker.damage)}</span>}
-      </span>
+      {hasSlots ? <FreePlayCardSlotsOverlay card={card} view={view} /> : null}
+      {hasMarkers ? (
+        <span className="db-free-play-markers">
+          {marker?.exhausted && <span>{text.exhausted}</span>}
+          {(marker?.damage ?? 0) > 0 && (
+            <span>{text.damageCount(marker!.damage)}</span>
+          )}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -381,6 +397,20 @@ export function FreePlaySeat({
       })}
     </span>
   ) : undefined;
+  const playerTray = (
+    <FreePlayPlayerTray playerId={player.id} view={view} interactive={you} />
+  );
+  const hasPlayerComponents = Boolean(
+    view?.dice?.some((die) => die.ownerId === player.id) ||
+    view?.tokens?.some((token) => token.ownerId === player.id),
+  );
+  const scoreWithTray =
+    score || hasPlayerComponents ? (
+      <>
+        {score}
+        {hasPlayerComponents ? playerTray : null}
+      </>
+    ) : undefined;
   const seats = [1, 2, 3, 4, 5, 6] as const;
   return (
     <Seat
@@ -390,7 +420,7 @@ export function FreePlaySeat({
       you={you}
       active={game.turn.activePlayerIds.includes(player.id)}
       cards={you || !slots.length ? undefined : cards}
-      score={score}
+      score={scoreWithTray}
     />
   );
 }

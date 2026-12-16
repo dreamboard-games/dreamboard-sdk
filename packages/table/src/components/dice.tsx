@@ -114,7 +114,7 @@ function hashRollSeed(rollKey: string | number, sides: number): number {
   return hash >>> 0;
 }
 
-function DieSilhouette({
+export function DieSilhouette({
   sides,
   value,
 }: {
