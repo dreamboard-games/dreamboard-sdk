@@ -1,0 +1,361 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterAll, describe, expect, test, vi } from "vitest";
+import {
+  compileManifest,
+  createGame,
+  defineTopologyManifest,
+  z,
+} from "@dreamboard-games/sdk/reducer";
+import { localSource } from "@dreamboard-games/sdk/testing";
+import { createTable } from "./index";
+import {
+  applyFreePlaySetup,
+  freePlayComponentTools,
+  freePlaySlotId,
+  freePlayStateSchema,
+  freePlayTools,
+  freePlayView,
+  freePlayZoneProps,
+  FreePlayCardFace,
+  FreePlaySeat,
+  FreePlayTableTray,
+  initialFreePlayState,
+  type FreePlayView,
+} from "./free-play";
+
+vi.hoisted(async () => {
+  const { GlobalRegistrator } = await import("@happy-dom/global-registrator");
+  GlobalRegistrator.register();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+afterAll(async () => {
+  const { GlobalRegistrator } = await import("@happy-dom/global-registrator");
+  await GlobalRegistrator.unregister();
+  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+});
+
+function buildFreePlayDiceGame() {
+  const manifest = defineTopologyManifest({
+    players: { minPlayers: 1, maxPlayers: 2 },
+    cardSets: [
+      {
+        id: "monsters",
+        name: "Monsters",
+        cardSchema: z.object({}),
+        defaultHome: { type: "zone", zoneId: "table" },
+        cards: [
+          {
+            id: "goblin",
+            name: "Attack of Goblins",
+            count: 1,
+            cardType: "monsters",
+            properties: {},
+            slots: [
+              {
+                id: "dice-5",
+                name: "Dice 5",
+                rect: { x: 0.14, y: 0.72, width: 0.2, height: 0.15 },
+                accepts: ["die"],
+                capacity: 1,
+              },
+              {
+                id: "damage",
+                name: "Damage",
+                rect: { x: 0.4, y: 0.72, width: 0.2, height: 0.15 },
+                accepts: ["piece"],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    dieTypes: [
+      {
+        id: "hero-d6",
+        name: "Hero d6",
+        sides: 6,
+        fieldsSchema: z.object({ color: z.string().optional() }),
+      },
+    ],
+    dieSeeds: [
+      {
+        id: "hero-d6",
+        typeId: "hero-d6",
+        count: 2,
+        home: { type: "zone", zoneId: "dice-tray" },
+        fields: { color: "#2563eb" },
+      },
+    ],
+    pieceTypes: [
+      {
+        id: "wound",
+        name: "Wound",
+        fieldsSchema: z.object({
+          icon: z.string().optional(),
+          color: z.string().optional(),
+        }),
+      },
+    ],
+    pieceSeeds: [
+      {
+        id: "wound",
+        typeId: "wound",
+        count: 1,
+        home: { type: "zone", zoneId: "token-tray" },
+        fields: { icon: "♥", color: "#dc2626" },
+      },
+    ],
+    zones: [
+      { id: "deck", name: "Deck", scope: "shared", visibility: "hidden" },
+      { id: "table", name: "Table", scope: "shared", visibility: "public" },
+      { id: "discard", name: "Discard", scope: "shared", visibility: "public" },
+      {
+        id: "dice-tray",
+        name: "Dice",
+        scope: "shared",
+        visibility: "public",
+      },
+      {
+        id: "token-tray",
+        name: "Tokens",
+        scope: "shared",
+        visibility: "public",
+      },
+      {
+        id: "card-slots",
+        name: "Card slots",
+        attachedTo: { cardSet: "monsters" },
+        visibility: "public",
+      },
+    ],
+  });
+
+  const layout = {
+    deck: { display: "pile" as const },
+    table: { display: "row" as const },
+    discard: { display: "pile" as const },
+    "dice-tray": { display: "tray" as const },
+    "token-tray": { display: "tray" as const },
+  };
+  const contract = compileManifest(manifest);
+  const model = createGame({
+    manifest: contract,
+    state: {
+      public: z.object({}),
+      private: z.object({}),
+      hidden: freePlayStateSchema(contract),
+    },
+    phases: { play: z.object({}) },
+    errors: {},
+  });
+  const play = model.phase("play");
+  const tools = freePlayTools(play);
+  const zones = ["deck", "table", "discard"] as const;
+  const game = model.assemble({
+    initial: {
+      public: () => ({}),
+      private: () => ({}),
+      hidden: initialFreePlayState,
+    },
+    initialPhase: "play",
+    phases: {
+      play: play.define({
+        kind: "player",
+        initialState: () => ({}),
+        enter(context) {
+          if (context.event === "initialize") {
+            applyFreePlaySetup(context.tx, {});
+            const first = context.tx.q.player.order()[0];
+            if (first) context.tx.setActivePlayers([first]);
+          }
+        },
+        interactions: {
+          move: tools.move({ zones, piles: ["deck", "discard"] }),
+          ...freePlayComponentTools(play),
+        },
+      }),
+    },
+    view: model.view((context) => ({
+      ...freePlayView(context),
+      layout,
+    })),
+  });
+  return { game, layout };
+}
+
+async function flush() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+}
+
+describe("Free Play dice, tokens, and card play slots", () => {
+  test("rolls dice, places dice and tokens onto card slots, and auto-returns them when host card is discarded", async () => {
+    const { game, layout } = buildFreePlayDiceGame();
+    const table = createTable<typeof game>();
+    const source = await localSource(game, {
+      players: 1,
+      seed: 7,
+    });
+
+    const viewRef: { current: FreePlayView | null } = { current: null };
+
+    function TestApp() {
+      const g = table.useGame();
+      viewRef.current = g.view;
+      return (
+        <table.GameTable
+          layout={layout}
+          tray={<FreePlayTableTray view={g.view} />}
+          renderPlayer={(player) => (
+            <FreePlaySeat player={player} view={g.view} layout={layout} />
+          )}
+          renderZone={(zone, hostId) => (
+            <table.TableZone
+              zone={zone}
+              hostId={hostId}
+              {...freePlayZoneProps(zone, hostId, { move: "play.move" })}
+              renderCard={(card, state, l) => (
+                <FreePlayCardFace
+                  card={card}
+                  state={state}
+                  layout={l}
+                  view={g.view}
+                />
+              )}
+            />
+          )}
+        />
+      );
+    }
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(
+          <table.GameProvider source={source}>
+            <TestApp />
+          </table.GameProvider>,
+        );
+      });
+      await flush();
+
+      // 1. Roll all shared dice from the tray strip.
+      const rollBtn = host.querySelector<HTMLButtonElement>(
+        'button[aria-label="Roll all dice"]',
+      );
+      expect(rollBtn).not.toBeNull();
+      await act(async () => {
+        rollBtn!.click();
+      });
+      await flush();
+      const rolledDice = viewRef.current?.dice ?? [];
+      expect(rolledDice).toHaveLength(2);
+      expect(
+        rolledDice.every((die) => die.value !== null && die.rollCount === 1),
+      ).toBe(true);
+
+      // 2. Tap-select the first die in the tray and tap the "Dice 5" card slot.
+      const dieItem = host.querySelector<HTMLLIElement>(
+        ".db-free-play-tray-item",
+      );
+      expect(dieItem).not.toBeNull();
+      await act(async () => {
+        dieItem!.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            button: 0,
+            clientX: 10,
+            clientY: 10,
+            pointerId: 1,
+          }),
+        );
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            button: 0,
+            clientX: 10,
+            clientY: 10,
+            pointerId: 1,
+          }),
+        );
+      });
+      await flush();
+
+      const diceSlot = host.querySelector<HTMLElement>(
+        '[data-slot-id="dice-5"]',
+      );
+      expect(diceSlot?.dataset.slotCompatible).toBe("true");
+      await act(async () => {
+        diceSlot!.click();
+      });
+      await flush();
+      expect(
+        viewRef.current?.cardSlotContents?.goblin?.["dice-5"]?.occupants,
+      ).toEqual([{ kind: "die", id: "hero-d6-1" }]);
+
+      // 3. Tap-select the Wound token and tap the "Damage" card slot.
+      const tokenBtn = host.querySelector<HTMLButtonElement>(
+        'button[aria-label="Wound"]',
+      );
+      expect(tokenBtn).not.toBeNull();
+      await act(async () => {
+        tokenBtn!.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            button: 0,
+            clientX: 15,
+            clientY: 15,
+            pointerId: 2,
+          }),
+        );
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            button: 0,
+            clientX: 15,
+            clientY: 15,
+            pointerId: 2,
+          }),
+        );
+      });
+      await flush();
+
+      const damageSlot = host.querySelector<HTMLElement>(
+        '[data-slot-id="damage"]',
+      );
+      expect(damageSlot?.dataset.slotCompatible).toBe("true");
+      await act(async () => {
+        damageSlot!.click();
+      });
+      await flush();
+      expect(
+        viewRef.current?.cardSlotContents?.goblin?.damage?.occupants,
+      ).toEqual([{ kind: "piece", id: "wound" }]);
+
+      // 4. Discard the goblin card -> both the die and token auto-return to their trays!
+      await act(async () => {
+        await source.submit("move", {
+          cardIds: ["goblin"],
+          destination: freePlaySlotId("discard", "table"),
+        });
+      });
+      await flush();
+      expect(
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.location,
+      ).toEqual({ kind: "tray", zoneId: "dice-tray", hostId: "table" });
+      expect(
+        viewRef.current?.tokens?.find((t) => t.id === "wound")?.location,
+      ).toEqual({ kind: "tray", zoneId: "token-tray", hostId: "table" });
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      source.dispose();
+      host.remove();
+    }
+  });
+});

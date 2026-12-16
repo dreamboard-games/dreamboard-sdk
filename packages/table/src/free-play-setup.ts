@@ -4,11 +4,15 @@ import type {
   ZoneIdOf,
   ReducerTransaction,
 } from "@dreamboard-games/sdk/reducer";
-import type { PhysicalState } from "./free-play-state";
+import { trackedState, type PhysicalState } from "./free-play-state";
 
 type SetupTx = Pick<
   ReducerTransaction<PhysicalState>,
-  "state" | "moveComponentToZone" | "shuffle" | "setResource"
+  | "state"
+  | "moveComponentToZone"
+  | "shuffle"
+  | "setResource"
+  | "patchHiddenState"
 >;
 type PhaseOf<Tx extends SetupTx> = { types: { State: Tx["state"] } };
 
@@ -119,5 +123,28 @@ export function applyFreePlaySetup<Tx extends SetupTx>(
     if (amount === undefined) continue;
     for (const playerId of playerOrder)
       tx.setResource({ playerId, resourceId, amount });
+  }
+  const tracked = trackedState(tx.state);
+  if (tracked) {
+    const componentHomes: Record<string, { zoneId: string; hostId: string }> = {
+      ...tracked.componentHomes,
+    };
+    for (const id of [
+      ...Object.keys(tx.state.table.dice),
+      ...Object.keys(tx.state.table.pieces),
+    ]) {
+      const loc = tx.state.table.componentLocations[id];
+      if (loc?.type === "InZone") {
+        componentHomes[id] = { zoneId: loc.zoneId, hostId: loc.hostId };
+      }
+    }
+    if (Object.keys(componentHomes).length > 0) {
+      tx.patchHiddenState({
+        freePlay: {
+          ...tracked,
+          componentHomes,
+        },
+      });
+    }
   }
 }

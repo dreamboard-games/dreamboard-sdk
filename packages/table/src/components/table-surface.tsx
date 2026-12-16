@@ -32,6 +32,8 @@ export interface TableSurfaceProps<G = unknown> {
   readonly controls: ReactNode;
   /** Quiet utility controls (such as Controls help) paired with the viewer's seat. */
   readonly utility?: ReactNode;
+  /** Optional compact shared tray strip (e.g. dice & tokens) shown above shared zones. */
+  readonly tray?: ReactNode;
 }
 
 /** Zones that wrap within the room they are given, as beside a seat. */
@@ -285,6 +287,7 @@ export function TableSurface({
   dragging = false,
   controls,
   utility,
+  tray,
 }: TableSurfaceProps) {
   const text = useTableMessages();
   const references = zones.filter(
@@ -618,6 +621,7 @@ export function TableSurface({
           })}
         </nav>
       ) : null}
+      {tray ? <div className="db-table-tray-bar">{tray}</div> : null}
       {visibleShared.length > 0 ? (
         <section className="db-table-shared" aria-label={text.sharedTable}>
           <Bands
@@ -664,6 +668,7 @@ export function TileTableSurface({
   renderPlayer,
   controls,
   utility,
+  tray,
   renderTile = (player, cards) => (
     <div className="db-table-tile">
       {renderPlayer(player)}
@@ -713,6 +718,7 @@ export function TileTableSurface({
         />
       }
     >
+      {tray ? <div className="db-table-tray-bar">{tray}</div> : null}
       <div role="group" aria-label={text.players} className="db-table-tiles">
         {players.map((player) => (
           <Fragment key={player.id}>

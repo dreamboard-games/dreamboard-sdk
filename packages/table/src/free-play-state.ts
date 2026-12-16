@@ -1,15 +1,25 @@
 import { freePlayPlayer } from "./free-play-messages";
-import { z } from "@dreamboard-games/sdk/reducer";
-import type {
-  AnyPhaseBuilder,
-  ContractWithPhases,
+import {
+  parseCardSlotHostId,
+  z,
+  type AnyPhaseBuilder,
+  type ContractWithPhases,
 } from "@dreamboard-games/sdk/reducer";
 
-import { freePlaySlotId } from "./free-play-slot";
+import {
+  freePlayCardSlotTargetId,
+  freePlaySlotId,
+  parseFreePlayCardSlotTargetId,
+} from "./free-play-slot";
+export { freePlayCardSlotTargetId, parseFreePlayCardSlotTargetId };
 
 const marker = z.object({
   exhausted: z.boolean(),
   damage: z.int().nonnegative(),
+});
+const componentHome = z.object({
+  zoneId: z.string(),
+  hostId: z.string(),
 });
 const move = z.object({
   number: z.int().positive(),
@@ -27,6 +37,11 @@ const move = z.object({
     "removeDamage",
     "increaseCounter",
     "decreaseCounter",
+    "rollDie",
+    "rollTray",
+    "setDieValue",
+    "placeComponent",
+    "returnComponent",
   ]),
   cardId: z.string().optional(),
   counterId: z.string().optional(),
@@ -34,9 +49,12 @@ const move = z.object({
 });
 export type FreePlayMove = z.infer<typeof move>;
 export type FreePlayMarker = z.infer<typeof marker>;
+export type FreePlayComponentHome = z.infer<typeof componentHome>;
 export type FreePlayState = {
   moves: Record<string, FreePlayMove>;
   markers: Record<string, FreePlayMarker>;
+  rollCounts?: Record<string, number>;
+  componentHomes?: Record<string, FreePlayComponentHome>;
 };
 
 export function freePlayStateSchema<C extends ContractWithPhases["manifest"]>(
@@ -46,18 +64,73 @@ export function freePlayStateSchema<C extends ContractWithPhases["manifest"]>(
     freePlay: z.object({
       moves: z.record(z.string(), move),
       markers: z.partialRecord(contract.ids.cardId, marker),
+      rollCounts: z.record(z.string(), z.int().nonnegative()).optional(),
+      componentHomes: z.record(z.string(), componentHome).optional(),
     }),
   });
 }
 
 export function initialFreePlayState(): { freePlay: FreePlayState } {
-  return { freePlay: { moves: {}, markers: {} } };
+  return {
+    freePlay: {
+      moves: {},
+      markers: {},
+      rollCounts: {},
+      componentHomes: {},
+    },
+  };
 }
 
 export type PhysicalState = AnyPhaseBuilder["types"]["State"] & {
   hiddenState: object;
 };
 type Manifest = ContractWithPhases["manifest"];
+
+export type FreePlayComponentLocation =
+  | { readonly kind: "tray"; readonly zoneId: string; readonly hostId: string }
+  | {
+      readonly kind: "cardSlot";
+      readonly zoneId: string;
+      readonly cardId: string;
+      readonly slotId: string;
+    }
+  | { readonly kind: "detached" };
+
+export interface FreePlayDieView {
+  readonly id: string;
+  readonly dieTypeId: string;
+  readonly name: string;
+  readonly sides: number;
+  readonly value: number | null;
+  readonly rollCount: number;
+  readonly color?: string;
+  readonly ownerId: string | null;
+  readonly homeZoneId?: string;
+  readonly homeHostId?: string;
+  readonly location: FreePlayComponentLocation;
+}
+
+export interface FreePlayTokenView {
+  readonly id: string;
+  readonly pieceTypeId: string;
+  readonly name: string;
+  readonly icon?: string;
+  readonly color?: string;
+  readonly ownerId: string | null;
+  readonly homeZoneId?: string;
+  readonly homeHostId?: string;
+  readonly location: FreePlayComponentLocation;
+}
+
+export interface FreePlaySlotOccupant {
+  readonly kind: "die" | "piece" | "card";
+  readonly id: string;
+}
+
+export interface FreePlayCardSlotOccupancy {
+  readonly zoneId: string;
+  readonly occupants: readonly FreePlaySlotOccupant[];
+}
 
 export function slotList(
   table: PhysicalState["table"],
@@ -66,8 +139,8 @@ export function slotList(
 ) {
   return zoneIds.flatMap((zoneId) => {
     const definition = manifest.zoneDefinitions[zoneId];
-    if (!("scope" in definition)) return [];
-    return Object.entries(table.zones[zoneId]).map(([hostId, ids]) => ({
+    if (!definition || !("scope" in definition)) return [];
+    return Object.entries(table.zones[zoneId] ?? {}).map(([hostId, ids]) => ({
       id: freePlaySlotId(zoneId, hostId),
       zoneId,
       hostId,
@@ -85,6 +158,54 @@ export function trackedState(state: PhysicalState): FreePlayState | undefined {
   if ("freePlay" in state.hiddenState)
     // The game schema owns this opt-in state slice, including checkpoint admission.
     return state.hiddenState.freePlay as FreePlayState;
+}
+
+function readStringProperty(
+  properties: Readonly<Record<string, unknown>> | undefined,
+  key: string,
+): string | undefined {
+  const value = properties?.[key];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function isCardVisibleTo(
+  table: PhysicalState["table"],
+  manifest: Manifest,
+  cardId: string,
+  playerId: string,
+): boolean {
+  const loc = table.componentLocations[cardId];
+  if (!loc || loc.type !== "InZone") return false;
+  const def = manifest.zoneDefinitions[loc.zoneId];
+  if (!def) return false;
+  if (def.visibility === "hidden") return false;
+  if (def.visibility === "ownerOnly" && loc.hostId !== playerId) return false;
+  const vis = table.visibility[cardId];
+  return !vis || vis.faceUp || Boolean(vis.visibleTo?.includes(playerId));
+}
+
+function resolveComponentLocation(
+  table: PhysicalState["table"],
+  manifest: Manifest,
+  componentId: string,
+  playerId: string,
+): FreePlayComponentLocation | null {
+  const loc = table.componentLocations[componentId];
+  if (!loc || loc.type === "Detached") return { kind: "detached" };
+  if (loc.type !== "InZone") return { kind: "detached" };
+  const def = manifest.zoneDefinitions[loc.zoneId];
+  if (def && "attachedTo" in def && "cardSet" in def.attachedTo) {
+    const parsed = parseCardSlotHostId(loc.hostId);
+    if (!parsed) return { kind: "detached" };
+    if (!isCardVisibleTo(table, manifest, parsed.cardId, playerId)) return null;
+    return {
+      kind: "cardSlot",
+      zoneId: loc.zoneId,
+      cardId: parsed.cardId,
+      slotId: parsed.slotId,
+    };
+  }
+  return { kind: "tray", zoneId: loc.zoneId, hostId: loc.hostId };
 }
 
 export function freePlayView({
@@ -139,6 +260,76 @@ export function freePlayView({
         ),
       ]),
   );
+  const dice: FreePlayDieView[] = [];
+  for (const die of Object.values(table.dice)) {
+    const location = resolveComponentLocation(
+      table,
+      manifest,
+      die.id,
+      playerId,
+    );
+    if (!location) continue;
+    const home = tracked?.componentHomes?.[die.id];
+    const color = readStringProperty(die.properties, "color");
+    dice.push({
+      id: die.id,
+      dieTypeId: die.dieTypeId,
+      name: die.dieName ?? die.dieTypeId,
+      sides: die.sides,
+      value: die.value ?? null,
+      rollCount: tracked?.rollCounts?.[die.id] ?? 0,
+      ...(color ? { color } : {}),
+      ownerId: die.ownerId ?? null,
+      ...(home ? { homeZoneId: home.zoneId, homeHostId: home.hostId } : {}),
+      location,
+    });
+  }
+  const tokens: FreePlayTokenView[] = [];
+  for (const piece of Object.values(table.pieces)) {
+    const location = resolveComponentLocation(
+      table,
+      manifest,
+      piece.id,
+      playerId,
+    );
+    if (!location) continue;
+    const home = tracked?.componentHomes?.[piece.id];
+    const icon = readStringProperty(piece.properties, "icon");
+    const color = readStringProperty(piece.properties, "color");
+    tokens.push({
+      id: piece.id,
+      pieceTypeId: piece.pieceTypeId,
+      name: piece.pieceName ?? piece.pieceTypeId,
+      ...(icon ? { icon } : {}),
+      ...(color ? { color } : {}),
+      ownerId: piece.ownerId ?? null,
+      ...(home ? { homeZoneId: home.zoneId, homeHostId: home.hostId } : {}),
+      location,
+    });
+  }
+  const cardSlotContents: Record<
+    string,
+    Record<string, FreePlayCardSlotOccupancy>
+  > = {};
+  for (const [zoneId, definition] of Object.entries(manifest.zoneDefinitions)) {
+    if (!("attachedTo" in definition) || !("cardSet" in definition.attachedTo))
+      continue;
+    for (const [hostId, ids] of Object.entries(table.zones[zoneId] ?? {})) {
+      const parsed = parseCardSlotHostId(hostId);
+      if (!parsed) continue;
+      if (!isCardVisibleTo(table, manifest, parsed.cardId, playerId)) continue;
+      const bySlot = (cardSlotContents[parsed.cardId] ??= {});
+      const occupants: FreePlaySlotOccupant[] = ids.map((id) => ({
+        kind: Object.hasOwn(table.dice, id)
+          ? "die"
+          : Object.hasOwn(table.pieces, id)
+            ? "piece"
+            : "card",
+        id,
+      }));
+      bySlot[parsed.slotId] = { zoneId, occupants };
+    }
+  }
   const moves: Record<string, FreePlayMove> = {};
   for (const [actor, latest] of Object.entries(tracked?.moves ?? {})) {
     if (
@@ -158,6 +349,15 @@ export function freePlayView({
         ? latest
         : summary;
   }
-  return { slots, counters, balances, markers, moves };
+  return {
+    slots,
+    counters,
+    balances,
+    markers,
+    moves,
+    ...(dice.length ? { dice } : {}),
+    ...(tokens.length ? { tokens } : {}),
+    ...(Object.keys(cardSlotContents).length ? { cardSlotContents } : {}),
+  };
 }
 export type FreePlayView = ReturnType<typeof freePlayView>;

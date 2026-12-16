@@ -4,7 +4,9 @@ import {
   freePlayPlayer,
 } from "./free-play-messages";
 import {
+  cardSlotHostId,
   many,
+  parseCardSlotHostId,
   type ContractWithPhases,
   type PhaseAuthoring,
   type PositionTarget,
@@ -18,20 +20,26 @@ import {
   type z,
 } from "@dreamboard-games/sdk/reducer";
 import {
+  freePlayCardSlotTargetId,
+  parseFreePlayCardSlotTargetId,
   slotList,
   trackedState,
   type FreePlayMove,
   type PhysicalState,
   type FreePlayState,
 } from "./free-play-state";
+import { freePlaySlotId } from "./free-play-slot";
 
 type PhysicalTx = Pick<
   ReducerTransaction<PhysicalState>,
   | "state"
   | "moveComponentToZone"
   | "moveComponentToPosition"
+  | "moveComponentToDetached"
   | "shuffle"
   | "flipCard"
+  | "roll"
+  | "setDieValue"
   | "patchHiddenState"
   | "addResources"
   | "spendResources"
@@ -42,7 +50,9 @@ function track(
   tx: PhysicalTx,
   playerId: string,
   move: Omit<FreePlayMove, "number">,
-  markers?: FreePlayState["markers"],
+  patch?: Partial<
+    Pick<FreePlayState, "markers" | "rollCounts" | "componentHomes">
+  >,
 ) {
   const state = trackedState(tx.state);
   if (!state) return;
@@ -50,10 +60,92 @@ function track(
     1 + Math.max(0, ...Object.values(state.moves).map((entry) => entry.number));
   tx.patchHiddenState({
     freePlay: {
-      markers: markers ?? state.markers,
+      ...state,
+      ...(patch?.markers ? { markers: patch.markers } : {}),
+      ...(patch?.rollCounts ? { rollCounts: patch.rollCounts } : {}),
+      ...(patch?.componentHomes
+        ? { componentHomes: patch.componentHomes }
+        : {}),
       moves: { ...state.moves, [playerId]: { ...move, number } },
     },
   });
+}
+
+function resolveComponentHome(
+  state: PhysicalState,
+  manifest: ContractWithPhases["manifest"],
+  componentId: string,
+): { zoneId: string; hostId: string } | null {
+  const tracked = trackedState(state)?.componentHomes?.[componentId];
+  if (
+    tracked &&
+    state.table.zones[tracked.zoneId] &&
+    Object.hasOwn(state.table.zones[tracked.zoneId], tracked.hostId)
+  ) {
+    return tracked;
+  }
+  const ownerId =
+    state.table.dice[componentId]?.ownerId ??
+    state.table.pieces[componentId]?.ownerId ??
+    null;
+  for (const [zoneId, def] of Object.entries(manifest.zoneDefinitions)) {
+    if (!("scope" in def)) continue;
+    if (
+      ownerId &&
+      def.scope === "perPlayer" &&
+      state.table.zones[zoneId]?.[ownerId]
+    ) {
+      return { zoneId, hostId: ownerId };
+    }
+    if (
+      !ownerId &&
+      def.scope === "shared" &&
+      state.table.zones[zoneId]?.table
+    ) {
+      return { zoneId, hostId: "table" };
+    }
+  }
+  return null;
+}
+
+/**
+ * Return any dice or pieces sitting on a card's attached slot zones back to
+ * their recorded home trays. Call when a card leaves the public table.
+ */
+export function returnCardSlotComponents(
+  tx: Pick<
+    ReducerTransaction<PhysicalState>,
+    "state" | "moveComponentToZone" | "moveComponentToDetached"
+  >,
+  manifest: ContractWithPhases["manifest"],
+  cardId: string,
+): number {
+  let returned = 0;
+  for (const [zoneId, def] of Object.entries(manifest.zoneDefinitions)) {
+    if (!("attachedTo" in def) || !("cardSet" in def.attachedTo)) continue;
+    const hosts = tx.state.table.zones[zoneId];
+    if (!hosts) continue;
+    for (const [hostId, occupantIds] of Object.entries(hosts)) {
+      const parsed = parseCardSlotHostId(hostId);
+      if (!parsed || parsed.cardId !== cardId || occupantIds.length === 0)
+        continue;
+      for (const componentId of [...occupantIds]) {
+        if (
+          !Object.hasOwn(tx.state.table.dice, componentId) &&
+          !Object.hasOwn(tx.state.table.pieces, componentId)
+        )
+          continue;
+        const home = resolveComponentHome(tx.state, manifest, componentId);
+        if (home) {
+          tx.moveComponentToZone({ componentId, to: home });
+        } else {
+          tx.moveComponentToDetached({ componentId });
+        }
+        returned += 1;
+      }
+    }
+  }
+  return returned;
 }
 
 type Phase<C extends ContractWithPhases> = PhaseAuthoring<C, z.ZodType<object>>;
@@ -154,6 +246,22 @@ export interface FreePlayTools<
   removeDamage: GroupAction<C, S>;
   increaseCounter: CounterAction<C, S>;
   decreaseCounter: CounterAction<C, S>;
+  rollDie(): PhaseAction<C, S, { dieId: ChoiceInput<string> }>;
+  rollTray(): PhaseAction<C, S, { tray: ChoiceInput<string> }>;
+  setDieValue(): PhaseAction<
+    C,
+    S,
+    {
+      dieId: ChoiceInput<string>;
+      value: ReturnType<Phase<C>["inputs"]["form"]["number"]>;
+    }
+  >;
+  placeComponent(): PhaseAction<
+    C,
+    S,
+    { componentId: ChoiceInput<string>; target: ChoiceInput<string> }
+  >;
+  returnComponent(): PhaseAction<C, S, { componentId: ChoiceInput<string> }>;
 }
 
 /** Each builder creates one interaction. The authored phase decides its key and whether to register it. */
@@ -236,7 +344,7 @@ export function freePlayTools<
                   damage: current.damage + (kind === "addDamage" ? 1 : -1),
                 };
         }
-        track(tx, input.playerId, { kind }, markers);
+        track(tx, input.playerId, { kind }, { markers });
       },
     });
   function counterAction(
@@ -314,9 +422,13 @@ export function freePlayTools<
         },
         reduce({ tx, input }) {
           const actions: PhysicalTx = tx;
+          const dest = own(tx.state, to, input.playerId)!;
+          if (manifest.zoneDefinitions[dest.zoneId].visibility !== "public") {
+            returnCardSlotComponents(actions, manifest, input.params.cardId);
+          }
           actions.moveComponentToZone({
             componentId: input.params.cardId,
-            to: own(tx.state, to, input.playerId)!,
+            to: dest,
             playedBy: input.playerId,
           });
           track(actions, input.playerId, {
@@ -380,6 +492,9 @@ export function freePlayTools<
           const { cardId } = input.params;
           if (!allowed(tx.state, cardId, to.zoneId))
             return tx.reject("INVALID_PARAMS", freePlayErrors.place.en);
+          if (manifest.zoneDefinitions[to.zoneId].visibility !== "public") {
+            returnCardSlotComponents(actions, manifest, cardId);
+          }
           actions.moveComponentToPosition({ componentId: cardId, at: to });
           track(actions, input.playerId, {
             kind: "move",
@@ -422,12 +537,19 @@ export function freePlayTools<
           const ids = top
             ? [...input.params.cardIds].reverse()
             : input.params.cardIds;
-          for (const id of ids)
+          const leavesPublicSurface =
+            top ||
+            manifest.zoneDefinitions[dest.zoneId].visibility !== "public";
+          for (const id of ids) {
+            if (leavesPublicSurface) {
+              returnCardSlotComponents(actions, manifest, id);
+            }
             actions.moveComponentToZone({
               componentId: id,
               to: dest,
               position: top ? "top" : "bottom",
             });
+          }
           track(actions, input.playerId, {
             kind: "move",
             ...(ids.length === 1 ? { cardId: ids[0] } : {}),
@@ -532,9 +654,18 @@ export function freePlayTools<
         ],
         reduce({ tx, input }) {
           const actions: PhysicalTx = tx;
+          const from = slot(tx.state, zones, input.params.source);
+          const dest = slot(tx.state, zones, input.params.destination);
+          const topCardId = tx.state.table.zones[from.zoneId][from.hostId][0];
+          if (
+            topCardId &&
+            manifest.zoneDefinitions[dest.zoneId].visibility !== "public"
+          ) {
+            returnCardSlotComponents(actions, manifest, topCardId);
+          }
           actions.deal({
-            from: slot(tx.state, zones, input.params.source),
-            to: slot(tx.state, zones, input.params.destination),
+            from,
+            to: dest,
             count: 1,
           });
           track(actions, input.playerId, { kind: "draw" });
@@ -624,5 +755,365 @@ export function freePlayTools<
       counterAction("increaseCounter", options),
     decreaseCounter: (options: { counters: readonly Resource[] }) =>
       counterAction("decreaseCounter", options),
+    rollDie() {
+      const dieId: ChoiceInput<string> = phase.inputs.form.choice({
+        choices: ({ state, playerId }) =>
+          Object.values(state.table.dice)
+            .filter((die) => !die.ownerId || die.ownerId === playerId)
+            .map((die) => ({
+              value: die.id,
+              label: die.dieName ?? die.id,
+            })),
+        defaultValue: ({ choices }) => choices[0]?.value,
+      });
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.rollDie },
+        inputs: { dieId },
+        rules: [
+          {
+            id: "has-dice",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) => Object.keys(state.table.dice).length > 0,
+            validate: ({ state, input }) =>
+              Object.hasOwn(state.table.dice, input.params.dieId),
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const id = input.params.dieId;
+          actions.roll(id);
+          const prevCounts = trackedState(tx.state)?.rollCounts ?? {};
+          track(
+            actions,
+            input.playerId,
+            { kind: "rollDie" },
+            { rollCounts: { ...prevCounts, [id]: (prevCounts[id] ?? 0) + 1 } },
+          );
+        },
+      });
+    },
+    rollTray() {
+      const tray: ChoiceInput<string> = phase.inputs.form.choice({
+        choices: ({ state, playerId }) => {
+          const trayMap = new Map<string, string>();
+          for (const die of Object.values(state.table.dice)) {
+            const loc = state.table.componentLocations[die.id];
+            if (loc?.type !== "InZone") continue;
+            const def = manifest.zoneDefinitions[loc.zoneId];
+            if (!def || !("scope" in def)) continue;
+            if (def.scope === "perPlayer" && loc.hostId !== playerId) continue;
+            const id = freePlaySlotId(loc.zoneId, loc.hostId);
+            if (!trayMap.has(id)) {
+              trayMap.set(id, def.name ?? loc.zoneId);
+            }
+          }
+          return [...trayMap.entries()].map(([value, label]) => ({
+            value,
+            label,
+          }));
+        },
+        defaultValue: ({ choices }) => choices[0]?.value,
+      });
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.rollTray },
+        inputs: { tray },
+        rules: [
+          {
+            id: "has-tray-dice",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) =>
+              Object.values(state.table.dice).some((die) => {
+                const loc = state.table.componentLocations[die.id];
+                if (loc?.type !== "InZone") return false;
+                const def = manifest.zoneDefinitions[loc.zoneId];
+                return Boolean(def && "scope" in def);
+              }),
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const nextCounts = { ...(trackedState(tx.state)?.rollCounts ?? {}) };
+          let rolled = 0;
+          for (const die of Object.values(tx.state.table.dice)) {
+            const loc = tx.state.table.componentLocations[die.id];
+            if (loc?.type !== "InZone") continue;
+            if (freePlaySlotId(loc.zoneId, loc.hostId) !== input.params.tray)
+              continue;
+            actions.roll(die.id);
+            nextCounts[die.id] = (nextCounts[die.id] ?? 0) + 1;
+            rolled += 1;
+          }
+          if (rolled > 0) {
+            track(
+              actions,
+              input.playerId,
+              { kind: "rollTray" },
+              { rollCounts: nextCounts },
+            );
+          }
+        },
+      });
+    },
+    setDieValue() {
+      const dieId: ChoiceInput<string> = phase.inputs.form.choice({
+        choices: ({ state, playerId }) =>
+          Object.values(state.table.dice)
+            .filter((die) => !die.ownerId || die.ownerId === playerId)
+            .map((die) => ({
+              value: die.id,
+              label: die.dieName ?? die.id,
+            })),
+        defaultValue: ({ choices }) => choices[0]?.value,
+      });
+      const value = phase.inputs.form.number({
+        min: 1,
+        max: ({ state }) =>
+          Math.max(
+            6,
+            ...Object.values(state.table.dice).map((die) => die.sides),
+          ),
+        defaultValue: 1,
+      });
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.setDieValue },
+        inputs: { dieId, value },
+        rules: [
+          {
+            id: "valid-die-face",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) => Object.keys(state.table.dice).length > 0,
+            validate: ({ state, input }) => {
+              const die = state.table.dice[input.params.dieId];
+              return (
+                Boolean(die) &&
+                Number.isInteger(input.params.value) &&
+                input.params.value >= 1 &&
+                input.params.value <= die.sides
+              );
+            },
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          actions.setDieValue({
+            dieId: input.params.dieId,
+            value: input.params.value,
+          });
+          track(actions, input.playerId, { kind: "setDieValue" });
+        },
+      });
+    },
+    placeComponent() {
+      const cardSlotZoneIds = Object.entries(manifest.zoneDefinitions)
+        .filter(([, def]) => "attachedTo" in def && "cardSet" in def.attachedTo)
+        .map(([id]) => id);
+      const componentId: ChoiceInput<string> = phase.inputs.form.choice({
+        choices: ({ state, playerId }) => [
+          ...Object.values(state.table.dice)
+            .filter((die) => !die.ownerId || die.ownerId === playerId)
+            .map((die) => ({
+              value: die.id,
+              label: die.dieName ?? die.id,
+            })),
+          ...Object.values(state.table.pieces)
+            .filter((piece) => !piece.ownerId || piece.ownerId === playerId)
+            .map((piece) => ({
+              value: piece.id,
+              label: piece.pieceName ?? piece.id,
+            })),
+        ],
+        defaultValue: ({ choices }) => choices[0]?.value,
+      });
+      const target: ChoiceInput<string> = phase.inputs.form.choice({
+        choices: ({ state, playerId }) => {
+          const options: Array<{ value: string; label: string }> = [];
+          for (const zoneId of cardSlotZoneIds) {
+            for (const hostId of Object.keys(state.table.zones[zoneId] ?? {})) {
+              const parsed = parseCardSlotHostId(hostId);
+              if (!parsed) continue;
+              const loc = state.table.componentLocations[parsed.cardId];
+              if (loc?.type !== "InZone") continue;
+              const hostZone = manifest.zoneDefinitions[loc.zoneId];
+              if (!hostZone || hostZone.visibility === "hidden") continue;
+              if (
+                hostZone.visibility === "ownerOnly" &&
+                loc.hostId !== playerId
+              )
+                continue;
+              const vis = state.table.visibility[parsed.cardId];
+              if (vis && !vis.faceUp && !vis.visibleTo?.includes(playerId))
+                continue;
+              const card = state.table.cards[parsed.cardId];
+              const slotDef = card?.slots?.find((s) => s.id === parsed.slotId);
+              options.push({
+                value: freePlayCardSlotTargetId(
+                  zoneId,
+                  parsed.cardId,
+                  parsed.slotId,
+                ),
+                label: `${card?.name ?? parsed.cardId} · ${slotDef?.name ?? parsed.slotId}`,
+              });
+            }
+          }
+          return options;
+        },
+        defaultValue: ({ choices }) => choices[0]?.value,
+      });
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.placeComponent },
+        inputs: { componentId, target },
+        rules: [
+          {
+            id: "place-component-slot",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) =>
+              cardSlotZoneIds.length > 0 &&
+              (Object.keys(state.table.dice).length > 0 ||
+                Object.keys(state.table.pieces).length > 0),
+            validate: ({ state, input }) => {
+              const parsed = parseFreePlayCardSlotTargetId(input.params.target);
+              if (!parsed) return false;
+              const id = input.params.componentId;
+              const kind = Object.hasOwn(state.table.dice, id)
+                ? "die"
+                : Object.hasOwn(state.table.pieces, id)
+                  ? "piece"
+                  : null;
+              if (!kind) return false;
+              const card = state.table.cards[parsed.cardId];
+              const slotDef = card?.slots?.find((s) => s.id === parsed.slotId);
+              if (!slotDef) return false;
+              if (slotDef.accepts?.length && !slotDef.accepts.includes(kind))
+                return false;
+              const hostId = cardSlotHostId(parsed.cardId, parsed.slotId);
+              const occupants = state.table.zones[parsed.zoneId]?.[hostId];
+              if (!occupants) return false;
+              if (
+                slotDef.capacity !== undefined &&
+                !occupants.includes(id) &&
+                occupants.length >= slotDef.capacity
+              )
+                return false;
+              return true;
+            },
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const parsed = parseFreePlayCardSlotTargetId(input.params.target);
+          if (!parsed)
+            return tx.reject(
+              "INVALID_PARAMS",
+              freePlayErrors.slotIncompatible.en,
+            );
+          const hostId = cardSlotHostId(parsed.cardId, parsed.slotId);
+          actions.moveComponentToZone({
+            componentId: input.params.componentId,
+            to: { zoneId: parsed.zoneId, hostId },
+          });
+          track(actions, input.playerId, {
+            kind: "placeComponent",
+            cardId: parsed.cardId,
+          });
+        },
+      });
+    },
+    returnComponent() {
+      const componentId: ChoiceInput<string> = phase.inputs.form.choice({
+        choices: ({ state, playerId }) =>
+          [
+            ...Object.values(state.table.dice).map((d) => ({
+              id: d.id,
+              ownerId: d.ownerId,
+              label: d.dieName ?? d.id,
+            })),
+            ...Object.values(state.table.pieces).map((p) => ({
+              id: p.id,
+              ownerId: p.ownerId,
+              label: p.pieceName ?? p.id,
+            })),
+          ]
+            .filter(({ id, ownerId }) => {
+              if (ownerId && ownerId !== playerId) return false;
+              const loc = state.table.componentLocations[id];
+              if (loc?.type !== "InZone") return false;
+              const def = manifest.zoneDefinitions[loc.zoneId];
+              return Boolean(
+                def && "attachedTo" in def && "cardSet" in def.attachedTo,
+              );
+            })
+            .map(({ id, label }) => ({ value: id, label })),
+        defaultValue: ({ choices }) => choices[0]?.value,
+      });
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.returnComponent },
+        inputs: { componentId },
+        rules: [
+          {
+            id: "return-component-from-slot",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) =>
+              [
+                ...Object.keys(state.table.dice),
+                ...Object.keys(state.table.pieces),
+              ].some((id) => {
+                const loc = state.table.componentLocations[id];
+                if (loc?.type !== "InZone") return false;
+                const def = manifest.zoneDefinitions[loc.zoneId];
+                return Boolean(
+                  def && "attachedTo" in def && "cardSet" in def.attachedTo,
+                );
+              }),
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const home = resolveComponentHome(
+            tx.state,
+            manifest,
+            input.params.componentId,
+          );
+          if (!home)
+            return tx.reject(
+              "INVALID_PARAMS",
+              freePlayErrors.noComponentHome.en,
+            );
+          actions.moveComponentToZone({
+            componentId: input.params.componentId,
+            to: home,
+          });
+          track(actions, input.playerId, { kind: "returnComponent" });
+        },
+      });
+    },
+  };
+}
+
+/** Convenience helper registering dice, token, and card-slot Free Play tools when declared in the manifest. */
+export function freePlayComponentTools<
+  C extends ContractWithPhases,
+  S extends z.ZodType<object>,
+>(phase: PhaseAuthoring<C, S>) {
+  const { manifest } = phase;
+  const tools = freePlayTools(phase);
+  const hasDice = manifest.literals.dieIds.length > 0;
+  const hasPieces = manifest.literals.pieceIds.length > 0;
+  const hasCardSlots = Object.values(manifest.zoneDefinitions).some(
+    (def) => "attachedTo" in def && "cardSet" in def.attachedTo,
+  );
+  return {
+    ...(hasDice
+      ? {
+          rollDie: tools.rollDie(),
+          rollTray: tools.rollTray(),
+          setDieValue: tools.setDieValue(),
+        }
+      : {}),
+    ...(hasCardSlots && (hasDice || hasPieces)
+      ? {
+          placeComponent: tools.placeComponent(),
+          returnComponent: tools.returnComponent(),
+        }
+      : {}),
   };
 }

@@ -18,7 +18,7 @@ import type { CardState } from "./components/card";
 import type { TableSurfaceProps } from "./components/table-surface";
 
 export interface ZoneLayout {
-  readonly display: "pile" | "row" | "hand" | "reference";
+  readonly display: "pile" | "row" | "hand" | "reference" | "tray";
   readonly size?: "compact" | "standard" | "wide";
   readonly newRow?: boolean;
   /** Expected visible card count for a row (proportions shared bands). */
@@ -116,6 +116,8 @@ export interface GameTableProps<G = unknown> {
   layout?: Partial<Record<IdOf<G, "zoneId">, ZoneLayout>>;
   actions?: ReactNode;
   turn?: ReactNode;
+  /** Optional compact shared tray strip (e.g. dice & tokens) shown above shared zones. */
+  tray?: ReactNode;
   status?: ReactNode;
   footer?: ReactNode;
   dealIntro?: boolean;
