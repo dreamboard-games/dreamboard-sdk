@@ -26,10 +26,12 @@ describe("cardSlotHostId", () => {
       name: "Dice 5",
       face: "front",
       rect: { x: 0.14, y: 0.72, width: 0.2, height: 0.15 },
+      rotation: 45,
       accepts: ["die", "piece"],
       capacity: 1,
     });
     expect(parsed.id).toBe("dice-5");
+    expect(parsed.rotation).toBe(45);
     expect(
       CardSlotSpecSchema.safeParse({
         id: "oob",

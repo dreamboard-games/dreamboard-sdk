@@ -52,6 +52,9 @@ type HoveredSlot = {
   readonly cardId: string;
   readonly slotId: string;
   readonly rect: SlotRect;
+  readonly fitWidth: number;
+  readonly fitHeight: number;
+  readonly rotation: number;
 };
 
 type ComponentRef = {
@@ -137,6 +140,9 @@ function findNearestCompatibleSlot(
 
     const rect = slotEl.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
+    const fitWidth = slotEl.offsetWidth || rect.width;
+    const fitHeight = slotEl.offsetHeight || rect.height;
+    const rotation = Number(slotEl.dataset.slotRotation ?? 0) || 0;
 
     const dx = Math.max(rect.left - clientX, 0, clientX - rect.right);
     const dy = Math.max(rect.top - clientY, 0, clientY - rect.bottom);
@@ -147,8 +153,7 @@ function findNearestCompatibleSlot(
       currentSnapped.cardId === cardId &&
       currentSnapped.slotId === slotId;
     const captureRadius =
-      Math.max(24, Math.min(rect.width, rect.height) * 0.65) +
-      (isCurrent ? 10 : 0);
+      Math.max(24, Math.min(fitWidth, fitHeight) * 0.65) + (isCurrent ? 10 : 0);
 
     if (edgeDist > captureRadius) continue;
 
@@ -173,6 +178,9 @@ function findNearestCompatibleSlot(
             width: rect.width,
             height: rect.height,
           },
+          fitWidth,
+          fitHeight,
+          rotation,
         },
         edgeDist,
         centerDist,
@@ -274,10 +282,10 @@ function ComponentDragGhost({
   const baseSize = dragging.kind === "die" ? 36 : 30;
   const fitSize = snappedSlot
     ? dragging.kind === "die"
-      ? Math.max(20, Math.min(snappedSlot.rect.width, snappedSlot.rect.height))
+      ? Math.max(20, Math.min(snappedSlot.fitWidth, snappedSlot.fitHeight))
       : Math.max(
           18,
-          Math.min(snappedSlot.rect.width, snappedSlot.rect.height, 35.2),
+          Math.min(snappedSlot.fitWidth, snappedSlot.fitHeight, 35.2),
         )
     : baseSize;
 
@@ -315,7 +323,7 @@ function ComponentDragGhost({
           initial={{ scale: 1, rotate: 0, width: baseSize, height: baseSize }}
           animate={{
             scale: snapped ? 1 : 1.34,
-            rotate: snapped ? 0 : dragging.tilt,
+            rotate: snapped ? snappedSlot.rotation : dragging.tilt,
             width: fitSize,
             height: fitSize,
           }}
@@ -1299,6 +1307,7 @@ export function FreePlayCardSlotsOverlay({
             data-slot-occupant-ids={
               occupants.map((o) => o.id).join(",") || undefined
             }
+            data-slot-rotation={slot.rotation || undefined}
             data-slot-full={full ? "true" : undefined}
             data-slot-compatible={compatible ? "true" : undefined}
             data-slot-hover={hovered ? "true" : undefined}
@@ -1308,6 +1317,7 @@ export function FreePlayCardSlotsOverlay({
               top: `${slot.rect.y * 100}%`,
               width: `${slot.rect.width * 100}%`,
               height: `${slot.rect.height * 100}%`,
+              ...(slot.rotation ? { rotate: `${slot.rotation}deg` } : {}),
             }}
             onPointerDown={
               compatible || occupants.length > 0

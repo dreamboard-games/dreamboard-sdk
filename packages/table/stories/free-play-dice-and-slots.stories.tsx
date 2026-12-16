@@ -43,14 +43,20 @@ function svgCardDataUrl(opts: {
     readonly w: number;
     readonly h: number;
     readonly label: string;
+    readonly rotation?: number;
   }>;
 }) {
   const boxesSvg = opts.boxes
-    .map(
-      (b) =>
+    .map((b) => {
+      const cx = b.x + b.w / 2;
+      const cy = b.y + b.h / 2;
+      const inner =
         `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>` +
-        `<text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 5}" font-size="13" font-weight="600" text-anchor="middle" fill="#334155" font-family="system-ui, sans-serif">${b.label}</text>`,
-    )
+        `<text x="${cx}" y="${cy + 5}" font-size="13" font-weight="600" text-anchor="middle" fill="#334155" font-family="system-ui, sans-serif">${b.label}</text>`;
+      return b.rotation
+        ? `<g transform="rotate(${b.rotation} ${cx} ${cy})">${inner}</g>`
+        : inner;
+    })
     .join("");
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350">` +
@@ -77,12 +83,12 @@ const goblinsArt = svgCardDataUrl({
 
 const shieldWallArt = svgCardDataUrl({
   title: "Shield Wall",
-  subtitle: "1 Die slot · 1 Token stack",
+  subtitle: "45° Die slot · Token stack",
   bg: "#e2edf5",
   border: "#64748b",
   boxes: [
-    { x: 35, y: 224, w: 78, h: 80, label: "Guard" },
-    { x: 137, y: 224, w: 78, h: 80, label: "Tokens" },
+    { x: 41, y: 231, w: 66, h: 66, label: "Guard", rotation: 45 },
+    { x: 141, y: 226, w: 76, h: 76, label: "Tokens" },
   ],
 });
 
@@ -198,7 +204,8 @@ const manifest = compileManifest(
                 id: "guard",
                 name: "Guard",
                 face: "front",
-                rect: { x: 0.14, y: 0.64, width: 0.312, height: 0.229 },
+                rect: { x: 0.164, y: 0.66, width: 0.264, height: 0.1886 },
+                rotation: 45,
                 accepts: ["die"],
                 capacity: 1,
               },
@@ -206,7 +213,7 @@ const manifest = compileManifest(
                 id: "tokens",
                 name: "Tokens",
                 face: "front",
-                rect: { x: 0.548, y: 0.64, width: 0.312, height: 0.229 },
+                rect: { x: 0.564, y: 0.6457, width: 0.304, height: 0.2171 },
                 accepts: ["piece"],
               },
             ],

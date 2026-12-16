@@ -58,6 +58,7 @@ function buildFreePlayDiceGame(privateZone?: "deck" | "reserve") {
                 id: "dice-5",
                 name: "Dice 5",
                 rect: { x: 0.14, y: 0.72, width: 0.2, height: 0.15 },
+                rotation: 15,
                 accepts: ["die"],
                 capacity: 1,
               },
@@ -473,6 +474,8 @@ describe("Free Play dice, tokens, and card play slots", () => {
         '[data-slot-id="dice-5"]',
       );
       expect(diceSlot?.dataset.slotCompatible).toBe("true");
+      expect(diceSlot?.dataset.slotRotation).toBe("15");
+      expect(diceSlot?.style.rotate).toBe("15deg");
       await act(async () => {
         diceSlot!.click();
       });

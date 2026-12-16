@@ -39,6 +39,8 @@ export const CardSlotSpecSchema = z.strictObject({
   name: z.string().min(1).optional(),
   face: CardSlotFaceSchema.optional(),
   rect: CardSlotRectSchema,
+  /** Optional clockwise rotation in degrees around the slot rect's center. */
+  rotation: z.number().finite().optional(),
   accepts: z.array(CardSlotComponentKindSchema).min(1).optional(),
   capacity: positiveInteger.optional(),
 });
