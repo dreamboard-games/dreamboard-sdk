@@ -6,6 +6,7 @@ import {
   assertContainmentAcyclic,
   assertComponent,
   assertComponentAllowed,
+  resolveCardSlot,
   resolveZone,
   resolveZoneDestination,
   type ZoneInput,
@@ -66,7 +67,12 @@ export function moveComponentToZoneInPlace(options: {
 }): void {
   const { table, definitions, componentId } = options;
   const destination = resolveZoneDestination(table, definitions, options.to);
-  assertComponentAllowed(table, destination.definition, componentId);
+  assertComponentAllowed(
+    table,
+    destination.definition,
+    componentId,
+    destination.ref.hostId,
+  );
   validateSource(table, definitions, componentId);
   if (options.playedBy != null && !table.playerOrder.includes(options.playedBy))
     throw new Error("playedBy must name an active player.");
@@ -78,6 +84,19 @@ export function moveComponentToZoneInPlace(options: {
   if (!same && destination.ids.includes(componentId))
     throw new Error(
       `Component '${componentId}' already occurs at the destination.`,
+    );
+  const slot = resolveCardSlot(
+    table,
+    destination.definition,
+    destination.ref.hostId,
+  );
+  if (
+    !same &&
+    slot?.capacity !== undefined &&
+    destination.ids.length >= slot.capacity
+  )
+    throw new Error(
+      `Card slot '${slot.id}' is already at capacity (${slot.capacity}).`,
     );
   const index = insertionIndex(
     options.position,
@@ -159,10 +178,27 @@ export function dealComponentsInPlace(options: {
       location.hostId !== source.ref.hostId
     )
       throw new Error(`Source membership disagrees with location for '${id}'.`);
-    assertComponentAllowed(table, destination.definition, id);
+    assertComponentAllowed(
+      table,
+      destination.definition,
+      id,
+      destination.ref.hostId,
+    );
     if (destination.ids.includes(id))
       throw new Error(`Component '${id}' already occurs at destination.`);
   }
+  const destSlot = resolveCardSlot(
+    table,
+    destination.definition,
+    destination.ref.hostId,
+  );
+  if (
+    destSlot?.capacity !== undefined &&
+    destination.ids.length + selected.length > destSlot.capacity
+  )
+    throw new Error(
+      `Card slot '${destSlot.id}' would exceed capacity (${destSlot.capacity}).`,
+    );
   if (new Set(selected).size !== selected.length)
     throw new Error("Duplicate source membership.");
   assertContainmentAcyclic(

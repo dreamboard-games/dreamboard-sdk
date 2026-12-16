@@ -61,6 +61,14 @@ export type ComponentVisibilitySpec = z.infer<
   typeof manifestSchemas.ComponentVisibilitySpecSchema
 >;
 
+export type {
+  CardSlotComponentKind,
+  CardSlotFace,
+  CardSlotHostId,
+  CardSlotRect,
+  CardSlotSpec,
+} from "./card-slot.js";
+
 export type BoardCard = z.infer<typeof manifestSchemas.BoardCardSchema>;
 
 export type CardSetDefinition = z.infer<

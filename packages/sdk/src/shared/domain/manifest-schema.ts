@@ -1,4 +1,5 @@
 import { AuthoredTileDisclosureSchema } from "./tile-disclosure.js";
+import { CardSlotSpecSchema } from "./card-slot.js";
 import { TilePlacementSchema } from "./tile-placement.js";
 import { MAXIMUM_BOARD_COORDINATE } from "./board-coordinates.js";
 import * as z from "zod";
@@ -75,6 +76,8 @@ export const BoardCardSchema = z.strictObject({
   /** Overrides the card set's default home. Player distribution belongs in setup. */
   home: ComponentHomeSpecSchema.optional(),
   visibility: ComponentVisibilitySpecSchema.optional(),
+  /** Interactive drop slots defined on this card's surface. */
+  slots: z.array(CardSlotSpecSchema).optional(),
 });
 export const CardSetDefinitionSchema = z.strictObject({
   id,
@@ -90,6 +93,7 @@ export const ZoneAttachmentSchema = z.union([
   z.strictObject({ pieceType: id }),
   z.strictObject({ dieType: id }),
   z.strictObject({ tileType: id, cell: id }),
+  z.strictObject({ cardSet: id, slot: id.optional() }),
 ]);
 const zoneBase = {
   id,

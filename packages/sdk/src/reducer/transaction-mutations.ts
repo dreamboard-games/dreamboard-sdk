@@ -245,6 +245,10 @@ export interface TransactionMutations<
     cardId: CardIdOfTable<TableOfState<State>>;
     faceUp: boolean;
   }): State;
+  setDieValue(args: {
+    dieId: Extract<keyof TableOfState<State>["dice"], string>;
+    value: number | null;
+  }): State;
 
   /** Place or relocate an inventory tile without duplicating its membership. */
   placeTile<
@@ -618,6 +622,26 @@ export const transactionMutations = {
     args: { cardId: string; faceUp: boolean },
   ): S {
     tableFlipCardInPlace(state.table, args.cardId, args.faceUp);
+    return state;
+  },
+  setDieValue<S extends AnyState>(
+    state: S,
+    args: { dieId: string; value: number | null },
+  ): S {
+    const die = Object.hasOwn(state.table.dice, args.dieId)
+      ? state.table.dice[args.dieId]
+      : undefined;
+    if (!die) throw new Error(`Unknown die '${args.dieId}'.`);
+    if (
+      args.value !== null &&
+      (!Number.isInteger(args.value) ||
+        args.value < 1 ||
+        args.value > die.sides)
+    )
+      throw new Error(
+        `Die '${args.dieId}' value must be between 1 and ${die.sides} or null.`,
+      );
+    state.table.dice[args.dieId] = { ...die, value: args.value };
     return state;
   },
   placeTile<S extends AnyState>(

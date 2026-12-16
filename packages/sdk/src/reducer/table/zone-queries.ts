@@ -63,6 +63,7 @@ export function getCard<
     text: card.text,
     frontImage: card.frontImage,
     backImage: card.backImage,
+    ...(card.slots?.length ? { slots: card.slots } : {}),
     properties: card.properties,
   } as ViewCardOfTable<Table, CardId>;
 }

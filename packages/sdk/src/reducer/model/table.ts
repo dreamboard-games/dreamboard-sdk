@@ -1,5 +1,6 @@
 import * as z from "zod";
 
+import type { CardSlotSpec } from "../../shared/domain/card-slot.js";
 import type { RuntimeJson } from "../../shared/runtime-json";
 
 export type RuntimeScalar = Extract<
@@ -30,7 +31,8 @@ export type ZoneDefinition = {
         | { readonly board: string; readonly space?: string }
         | { readonly pieceType: string }
         | { readonly dieType: string }
-        | { readonly tileType: string; readonly cell: string };
+        | { readonly tileType: string; readonly cell: string }
+        | { readonly cardSet: string; readonly slot?: string };
     }
 );
 export type ZoneDefinitions =
@@ -87,6 +89,7 @@ export type RuntimeCardData = {
   text?: string;
   frontImage?: string;
   backImage?: string;
+  slots?: CardSlotSpec[];
   properties: RuntimeRecord;
 };
 export type RuntimePieceData = {

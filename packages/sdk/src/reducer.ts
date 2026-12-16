@@ -168,6 +168,15 @@ export {
   type TileSpaceId,
 } from "./shared/domain/tile-space.js";
 export {
+  cardSlotHostId,
+  parseCardSlotHostId,
+  type CardSlotHostId,
+  type CardSlotSpec,
+  type CardSlotRect,
+  type CardSlotComponentKind,
+  type CardSlotFace,
+} from "./shared/domain/card-slot.js";
+export {
   boardEdgeId,
   boardVertexId,
   parseBoardElementId,

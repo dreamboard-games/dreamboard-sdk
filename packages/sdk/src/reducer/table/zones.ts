@@ -1,4 +1,9 @@
 import { isCardReferenceNamespace } from "../../shared/domain/cards.js";
+import {
+  cardSlotHostId,
+  parseCardSlotHostId,
+  type CardSlotComponentKind,
+} from "../../shared/domain/card-slot.js";
 import { deriveBoardTopology } from "../../shared/board-topology.js";
 import {
   tileSpaceId,
@@ -17,13 +22,29 @@ import type {
   ZoneRef,
 } from "../model";
 
+export type ZoneCardSlot = {
+  readonly id: string;
+  readonly accepts?: readonly CardSlotComponentKind[];
+  readonly capacity?: number;
+};
+
 /** Only state needed to admit zone hosts, memberships, and containment. */
 export type ZoneTable = {
   readonly playerOrder: readonly string[];
   readonly zones: Readonly<
     Record<string, Readonly<Record<string, readonly string[]>>>
   >;
-  readonly cards: Record<string, { id: string; cardSetId: string }>;
+  readonly cards: Readonly<
+    Record<
+      string,
+      {
+        readonly id: string;
+        readonly cardSetId: string;
+        readonly slots?: readonly ZoneCardSlot[];
+      }
+    >
+  >;
+  readonly ownerOfCard?: Readonly<Record<string, string | null>>;
   readonly pieces: Record<
     string,
     { id: string; pieceTypeId: string; ownerId?: string | null }
@@ -44,7 +65,13 @@ export type ZoneTable = {
 
 export type ZoneHostTable = Pick<
   ZoneTable,
-  "playerOrder" | "boards" | "pieces" | "dice" | "tiles"
+  | "playerOrder"
+  | "boards"
+  | "cards"
+  | "ownerOfCard"
+  | "pieces"
+  | "dice"
+  | "tiles"
 >;
 
 export type ZoneInput = { readonly zoneId: string; readonly hostId?: string };
@@ -80,6 +107,18 @@ export function enumerateZoneHosts(
         )
           ? [tileSpaceId(id, attachment.cell)]
           : [],
+      );
+
+  if ("cardSet" in attachment)
+    return Object.values(table.cards)
+      .filter((card) => card.cardSetId === attachment.cardSet)
+      .flatMap((card) =>
+        (card.slots ?? [])
+          .filter(
+            (slot) =>
+              attachment.slot === undefined || slot.id === attachment.slot,
+          )
+          .map((slot) => cardSlotHostId(card.id, slot.id)),
       );
 
   if ("pieceType" in attachment)
@@ -161,6 +200,28 @@ export function resolveZoneHost(
     )
       throw invalid();
     return { owner: tile.ownerId, shared: false, componentId: tile.id };
+  }
+
+  if ("cardSet" in attachment) {
+    const parsed = parseCardSlotHostId(hostId);
+    const card =
+      parsed && Object.hasOwn(table.cards, parsed.cardId)
+        ? table.cards[parsed.cardId]
+        : undefined;
+    if (
+      !parsed ||
+      !card ||
+      card.id !== parsed.cardId ||
+      card.cardSetId !== attachment.cardSet ||
+      (attachment.slot !== undefined && parsed.slotId !== attachment.slot) ||
+      !card.slots?.some((slot) => slot.id === parsed.slotId)
+    )
+      throw invalid();
+    return {
+      owner: table.ownerOfCard?.[card.id] ?? null,
+      shared: false,
+      componentId: card.id,
+    };
   }
 
   const component =
@@ -354,10 +415,37 @@ export function assertComponent(table: ZoneTable, componentId: string): void {
     throw new Error(`Missing location for component '${componentId}'.`);
 }
 
+/** Resolve the declared CardSlotSpec when a zone is attached to a card set. */
+export function resolveCardSlot(
+  table: Pick<ZoneTable, "cards">,
+  definition: ZoneDefinition,
+  hostId: string,
+): ZoneCardSlot | undefined {
+  if (!("attachedTo" in definition) || !("cardSet" in definition.attachedTo))
+    return undefined;
+  const parsed = parseCardSlotHostId(hostId);
+  if (!parsed) return undefined;
+  const card = Object.hasOwn(table.cards, parsed.cardId)
+    ? table.cards[parsed.cardId]
+    : undefined;
+  return card?.slots?.find((slot) => slot.id === parsed.slotId);
+}
+
+function componentKindOf(
+  table: ZoneTable,
+  componentId: string,
+): CardSlotComponentKind | "tile" {
+  if (Object.hasOwn(table.cards, componentId)) return "card";
+  if (Object.hasOwn(table.pieces, componentId)) return "piece";
+  if (Object.hasOwn(table.dice, componentId)) return "die";
+  return "tile";
+}
+
 export function assertComponentAllowed(
   table: ZoneTable,
   definition: ZoneDefinition,
   componentId: string,
+  hostId?: string,
 ): void {
   assertComponent(table, componentId);
   const card = Object.hasOwn(table.cards, componentId)
@@ -371,6 +459,17 @@ export function assertComponentAllowed(
     throw new Error(
       `Card '${componentId}' from card set '${card.cardSetId}' cannot enter this zone.`,
     );
+  if (hostId !== undefined) {
+    const slot = resolveCardSlot(table, definition, hostId);
+    if (slot?.accepts?.length) {
+      const kind = componentKindOf(table, componentId);
+      if (kind === "tile" || !slot.accepts.includes(kind)) {
+        throw new Error(
+          `Component '${componentId}' (${kind}) is not accepted by card slot '${slot.id}'.`,
+        );
+      }
+    }
+  }
 }
 
 /** Admission for externally restored state, including the reverse membership index. */
@@ -415,8 +514,13 @@ export function assertZoneConsistency(
       );
     for (const [hostId, ids] of Object.entries(hosts)) {
       resolveZone(table, definitions, { zoneId, hostId });
+      const slot = resolveCardSlot(table, definition, hostId);
+      if (slot?.capacity !== undefined && ids.length > slot.capacity)
+        throw new Error(
+          `Card slot '${slot.id}' exceeds capacity ${slot.capacity}.`,
+        );
       for (const id of ids) {
-        assertComponentAllowed(table, definition, id);
+        assertComponentAllowed(table, definition, id, hostId);
         if (membership.has(id))
           throw new Error(
             `Component '${id}' occurs in more than one zone membership.`,

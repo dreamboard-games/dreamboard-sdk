@@ -153,7 +153,36 @@ type ZoneHomeFor<
                   Extract<ArrayItem<Manifest["tileSeeds"]>, { typeId: T }>,
                   Shared
                 >
-              : never
+              : Zone extends { attachedTo: { cardSet: infer S; slot: string } }
+                ? {
+                    type: "zone";
+                    zoneId: Z;
+                    component: RuntimeIdsFromCount<
+                      ArrayItem<
+                        Extract<
+                          ArrayItem<Manifest["cardSets"]>,
+                          { id: S }
+                        >["cards"]
+                      > extends infer C
+                        ? C extends { id: infer I extends string }
+                          ? Shared extends true
+                            ? C extends { scope: "perPlayer" }
+                              ? never
+                              : I
+                            : I
+                          : never
+                        : never,
+                      ArrayItem<
+                        Extract<
+                          ArrayItem<Manifest["cardSets"]>,
+                          { id: S }
+                        >["cards"]
+                      > extends { count: infer N }
+                        ? N
+                        : 1
+                    >;
+                  }
+                : never
   : never;
 type ComponentZoneHome<Z extends string, Seed, Shared extends boolean> = (
   Shared extends true ? Exclude<Seed, { scope: "perPlayer" }> : Seed
@@ -369,7 +398,11 @@ type TypedZone<
                       >["cells"]
                     >;
                   }
-                : never;
+                : A extends { cardSet: unknown }
+                  ? A extends { slot: unknown }
+                    ? { cardSet: CardSetId<Manifest>; slot: string }
+                    : { cardSet: CardSetId<Manifest>; slot?: string }
+                  : never;
       }
     : unknown);
 
