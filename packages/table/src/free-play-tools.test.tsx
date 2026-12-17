@@ -1482,14 +1482,15 @@ it("renders Free Play CardActions as a floating toolbar with paired Rotate, Dama
     expect(inspectItem).not.toBeNull();
     expect(inspectItem!.textContent).toBe("Inspect");
 
-    // Send to back is tucked into the More overflow popover until opened
-    expect(toolbar!.querySelector(".db-toolbar-overflow")).toBeNull();
-    const moreBtn = toolbar!.querySelector<HTMLButtonElement>(
-      'button[aria-label="More actions"]',
+    // Send to back is tucked into the Base UI More submenu trigger (registered as a menuitem for keyboard navigation)
+    expect(document.body.querySelector(".db-toolbar-overflow")).toBeNull();
+    const moreTrigger = toolbar!.querySelector<HTMLElement>(
+      '[role="menuitem"][aria-label="More actions"]',
     );
-    expect(moreBtn).not.toBeNull();
-    await act(async () => moreBtn!.click());
-    const overflow = toolbar!.querySelector(".db-toolbar-overflow");
+    expect(moreTrigger).not.toBeNull();
+    expect(moreTrigger!.getAttribute("aria-haspopup")).toBe("menu");
+    await act(async () => moreTrigger!.click());
+    const overflow = document.body.querySelector(".db-toolbar-overflow");
     expect(overflow).not.toBeNull();
     expect(overflow!.textContent).toContain("Send to back");
   } finally {

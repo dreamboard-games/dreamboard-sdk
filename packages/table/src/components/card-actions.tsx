@@ -31,7 +31,6 @@ import {
   useCallback,
   useContext,
   useRef,
-  useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -189,7 +188,6 @@ export function CardActions({
   const text = useTableMessages();
   const { actionLabel, unavailableReason } = useInteractionPresentation();
   const openingInspection = useRef(false);
-  const [overflowOpen, setOverflowOpen] = useState(false);
   // The SDK gesture button is an external anchor, so this menu mounts already open.
   // Focus its first command after Base UI has registered the portalled items.
   const focusMenu = useCallback((node: HTMLDivElement | null) => {
@@ -223,7 +221,6 @@ export function CardActions({
       : label;
 
   function choose(action: CardAction) {
-    setOverflowOpen(false);
     if (onChooseAction) onChooseAction(action);
     else getCardActionInput(action, cardId)?.getSelectHandler(cardId)();
     onAction?.();
@@ -231,12 +228,6 @@ export function CardActions({
   }
 
   function handleKeyDownCapture(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" && overflowOpen) {
-      event.preventDefault();
-      event.stopPropagation();
-      setOverflowOpen(false);
-      return;
-    }
     if (
       event.defaultPrevented ||
       event.repeat ||
@@ -351,10 +342,8 @@ export function CardActions({
               details.event.target instanceof Node &&
               anchor.contains(details.event.target)
             )
-          ) {
-            setOverflowOpen(false);
+          )
             onClose();
-          }
         }}
       >
         <Menu.Portal>
@@ -618,19 +607,11 @@ export function CardActions({
                 ) : null}
 
                 {useOverflow ? (
-                  <div className="db-toolbar-overflow-anchor">
-                    <button
-                      type="button"
-                      className="db-toolbar-item"
-                      aria-haspopup="menu"
-                      aria-expanded={overflowOpen}
+                  <Menu.SubmenuRoot>
+                    <Menu.SubmenuTrigger
+                      className="db-action-menu-item db-toolbar-item"
                       aria-label={text.moreActions}
                       title={text.moreActions}
-                      data-active={overflowOpen || undefined}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setOverflowOpen((open) => !open);
-                      }}
                     >
                       <Ellipsis
                         size={17}
@@ -640,43 +621,51 @@ export function CardActions({
                       <span className="db-toolbar-caption" aria-hidden="true">
                         {text.more}
                       </span>
-                    </button>
-                    {overflowOpen ? (
-                      <div
-                        className="db-toolbar-overflow"
-                        role="group"
-                        aria-label={text.moreActions}
+                    </Menu.SubmenuTrigger>
+                    <Menu.Portal>
+                      <Menu.Positioner
+                        side="bottom"
+                        align="end"
+                        sideOffset={8}
+                        collisionPadding={hostCollisionPadding()}
+                        className="z-50"
                       >
-                        {overflowActions.map((action) => {
-                          const label = actionLabel(action);
-                          const keys = keysFor(action);
-                          const Icon = TOOL_ICON_BY_ID[action.id];
-                          return (
-                            <ActionMenuItem
-                              key={action.key}
-                              label={label}
-                              data-action="card-action"
-                              data-interaction={action.key}
-                              data-tone={
-                                DANGER_ACTION_IDS.has(action.id)
-                                  ? "danger"
-                                  : undefined
-                              }
-                              aria-keyshortcuts={keys.join(" ") || undefined}
-                              onClick={() => choose(action)}
-                            >
-                              <ActionContents
-                                icon={Icon}
+                        <Menu.Popup
+                          className="db-toolbar-overflow"
+                          aria-label={text.moreActions}
+                          style={surfaceVars}
+                        >
+                          {overflowActions.map((action) => {
+                            const label = actionLabel(action);
+                            const keys = keysFor(action);
+                            const Icon = TOOL_ICON_BY_ID[action.id];
+                            return (
+                              <ActionMenuItem
+                                key={action.key}
                                 label={label}
-                                keys={keys}
-                              />
-                            </ActionMenuItem>
-                          );
-                        })}
-                        {children}
-                      </div>
-                    ) : null}
-                  </div>
+                                data-action="card-action"
+                                data-interaction={action.key}
+                                data-tone={
+                                  DANGER_ACTION_IDS.has(action.id)
+                                    ? "danger"
+                                    : undefined
+                                }
+                                aria-keyshortcuts={keys.join(" ") || undefined}
+                                onClick={() => choose(action)}
+                              >
+                                <ActionContents
+                                  icon={Icon}
+                                  label={label}
+                                  keys={keys}
+                                />
+                              </ActionMenuItem>
+                            );
+                          })}
+                          {children}
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
                 ) : (
                   children
                 )}
