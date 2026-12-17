@@ -25,15 +25,12 @@ Show the motion first and let words confirm it. A callout that appears before
 the piece lands reads as a spoiler; `BoardCallout` waits `delayMs` (260 ms by
 default) before it pops up.
 
-## Keep the screen that a moment belongs to
+## Keep the screen and turn prompts synchronized with the moment
 
-The live phase moves on as soon as the reducer commits. If the UI picks its
-screen from `game.phase.current`, the last draft pick cuts straight to the race
-board before the pick lands. Use the `phase` that `usePresentation` returns
-instead:
+The live phase and active players move on as soon as the reducer commits. If the UI picks its screen from `game.phase.current` or gates prompts on `game.turn.isMyTurn` while `usePresentation` holds the previous frame, a turn handoff can briefly flash the next player's prompts against the previous player's phase. Use `phase`, `activePlayers`, and `isMyTurn` from `usePresentation` instead:
 
 ```tsx
-const { view, phase, beat, busy } = usePresentation(
+const { view, phase, activePlayers, isMyTurn, beat, busy } = usePresentation(
   game.view,
   game.snapshot?.version,
   game.me?.id,
@@ -42,13 +39,11 @@ const { view, phase, beat, busy } = usePresentation(
 const screen = phase === "draft" ? <DraftScreen /> : <RaceScreen />;
 ```
 
-While the beats of a change play, `phase` is the phase of the frame before the
-change. Set `phase` on a beat that introduces the next screen, such as a
-"Ready, set, go" intro, and the screen switches when that beat starts. After
-the last beat, `phase` is the live phase again.
+While the beats of a change play, `phase`, `activePlayers`, and `isMyTurn` stay aligned with the frame before the change. Set `phase` on a beat that introduces the next screen, such as a "Ready, set, go" intro, and the screen switches when that beat starts. After the last beat, `phase`, `activePlayers`, and `isMyTurn` return to the live frame together.
 
-`busy` is true while any beat plays. Disable the viewer's own controls with
-`beat?.blocking` rather than `busy`, so non-blocking beats never lock input.
+`busy` is true while any beat plays. Disable the viewer's own controls with `beat?.blocking` rather than `busy`, so non-blocking beats never lock input.
+
+For high-stakes blocking banners (`StageBanner variant="ribbon"`), give players enough time to read before auto-dismissing (for example, `minDurationMs: 1200` and `durationMs: 3600` to `4500`).
 
 ## Bots wait for the presentation
 
@@ -111,8 +106,34 @@ frame the whole board, for example during a race intro:
 
 `boardCameraTransform` returns the same translate and scale for boards drawn
 some other way. Give each callout a new `key` per event so it plays again.
-Tones are `neutral`, `good`, `bad` and `accent`; set `--db-callout-fill`,
-`--db-callout-stroke` and `--db-callout-ink` to restyle them.
+`BoardCallout` defaults to `durationMs={1800}` so routine outcomes stay readable,
+and tones (`neutral`, `good`, `bad`, `accent`) pair light pills with dark ink in
+both light and dark themes; set `--db-callout-fill`, `--db-callout-stroke` and
+`--db-callout-ink` to restyle them.
+
+When callouts are derived from a `usePresentation` beat, the next player or bot
+acting would normally unmount the callout early. Pass the latest callout through
+`useBoardCallouts` to decouple its lifetime from the beat queue:
+
+```tsx
+const activeCallouts = useBoardCallouts(latestCallout, { ttlMs: 2400 });
+// Render each callout independently on top of the board:
+{
+  activeCallouts.map((c) => (
+    <BoardCallout key={c.key} x={c.x} y={c.y} tone={c.tone}>
+      {c.label}
+    </BoardCallout>
+  ));
+}
+```
+
+## Rulebook typography
+
+Wrap long-form rules or field guides inside a `TableSheet` or `RuleSheet` with
+the `.db-prose` class to apply readable prose measure, line height, and heading
+spacing (`--font-prose`, `--text-prose`, `--leading-prose`). Nested `<header>`
+elements inside sheet bodies are left unstyled by `TableSheet` (only the sheet's
+own direct title bar uses flex row layout).
 
 ## Full-screen boards
 

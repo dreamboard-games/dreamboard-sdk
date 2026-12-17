@@ -67,6 +67,8 @@ export function usePresentation<View, Phase extends string = string>(
   const source = game.getOptions().source;
   const livePhase = (game.snapshot?.frame.flow.currentPhase ??
     null) as Phase | null;
+  const liveActivePlayers: readonly string[] =
+    game.snapshot?.frame.flow.activePlayers ?? [];
   // Derive the first beat before committing the new board, so flights see
   // the fourth card land before a trick is cleared.
   const [transition, setTransition] = useState(() => ({
@@ -76,6 +78,8 @@ export function usePresentation<View, Phase extends string = string>(
     source,
     phase: livePhase,
     heldPhase: livePhase,
+    activePlayers: liveActivePlayers,
+    heldActivePlayers: liveActivePlayers,
     beats: [] as readonly PresentationBeat<View>[],
     continues: false,
   }));
@@ -100,6 +104,8 @@ export function usePresentation<View, Phase extends string = string>(
       source,
       phase: livePhase,
       heldPhase: transition.phase,
+      activePlayers: liveActivePlayers,
+      heldActivePlayers: transition.activePlayers,
       beats,
       // A quick follow-up frame without moments of its own lets the running moment finish.
       continues: consecutive && !beats.some((item) => item.durationMs > 0),
@@ -139,11 +145,19 @@ export function usePresentation<View, Phase extends string = string>(
   }, [source, version, busy]);
   // A moment carried over from an earlier frame keeps its banner, not its board.
   const holding = current !== null && transition.beats.includes(current);
+  const activePlayers = holding
+    ? transition.heldActivePlayers
+    : liveActivePlayers;
+  const isMyTurn = Boolean(perspective && activePlayers.includes(perspective));
   return {
     view: holding ? current.view : view,
     /** The phase on screen: the beat's own, the previous frame's while its moments play, then the live phase. */
     phase: ((holding ? (current.phase ?? transition.heldPhase) : null) ??
       livePhase) as Phase | null,
+    /** Active players synchronized with `view` and `phase` so turn handoff beats never flash viewer-only prompts early. */
+    activePlayers,
+    /** True when `perspective` is active in the presented frame. */
+    isMyTurn,
     /** True while any beat plays. Hosts hold bot turns until it is false. */
     busy,
     beat: current,
