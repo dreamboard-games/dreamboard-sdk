@@ -15,7 +15,8 @@ const model = createGame({
             id: "card",
             cardType: "card",
             name: "Card",
-            count: 4,
+            // Leave one card in the deck after dealing to both players.
+            count: 3,
             properties: {},
           },
         ],

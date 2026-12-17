@@ -1,4 +1,9 @@
-import { expect, type JSHandle, type Page } from "@playwright/test";
+import {
+  expect,
+  type FrameLocator,
+  type JSHandle,
+  type Page,
+} from "@playwright/test";
 import { z } from "zod";
 
 type Point = { x: number; y: number };
@@ -612,14 +617,18 @@ export async function proveReducedCardMotion(page: Page) {
 }
 
 /** Two public hosts of one zone keep pickup and drop targets separate. */
-export async function proveHostDraw(page: Page, touch: boolean) {
-  const own = page.locator(
+export async function proveHostDraw(
+  page: Page,
+  touch: boolean,
+  game: Page | FrameLocator = page,
+) {
+  const own = game.locator(
     '.db-hand[data-zone="hand"][data-zone-host="player-1"]',
   );
-  const other = page.locator(
+  const other = game.locator(
     '.db-hand[data-zone="hand"][data-zone-host="player-2"]',
   );
-  const pile = page.getByRole("button", { name: "Deck actions" });
+  const pile = game.getByRole("button", { name: "Deck actions" });
   await expect(own.locator(".db-hand-card")).toHaveCount(1);
   await expect(other.locator(".db-hand-card")).toHaveCount(1);
   const from = await pile.boundingBox();
@@ -634,6 +643,12 @@ export async function proveHostDraw(page: Page, touch: boolean) {
         type: "touchStart",
         touchPoints: [{ ...origin, id: 1 }],
       });
+      // Lift the last card before moving to the hand. Its button unmounts.
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: origin.x + 24, y: origin.y, id: 1 }],
+      });
+      await expect(game.locator(".db-pile[data-empty]")).toHaveCount(1);
       await cdp.send("Input.dispatchTouchEvent", {
         type: "touchMove",
         touchPoints: [{ ...target, id: 1 }],
@@ -655,7 +670,7 @@ export async function proveHostDraw(page: Page, touch: boolean) {
     else await page.mouse.up();
     await expect(own.locator(".db-hand-card")).toHaveCount(2);
     await expect(other.locator(".db-hand-card")).toHaveCount(1);
-    await expect(page.locator("[data-draw-overlay]")).toHaveCount(0);
+    await expect(game.locator("[data-draw-overlay]")).toHaveCount(0);
   } finally {
     await cdp?.detach();
   }

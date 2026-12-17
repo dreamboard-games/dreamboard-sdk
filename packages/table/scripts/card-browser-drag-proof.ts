@@ -4,6 +4,7 @@ import {
   type Page,
   type Route,
 } from "@playwright/test";
+import { proveHostDraw } from "./draw-proof.ts";
 
 /** A single physical press leaves the modal and commits (or cancels) on the table. */
 export async function proveBrowserDrag(
@@ -140,18 +141,18 @@ export async function proveEmbeddedBrowserDrag(page: Page, base: string) {
   };
   // Static Storybook modules need CORS permission when loaded by a null origin.
   await page.route(`${base}/**`, allowModules);
-  try {
-    await page.setContent(
+  const game = page.frameLocator('iframe[title="Game"]');
+  const mount = (story: string) =>
+    page.setContent(
       `<meta name="viewport" content="width=device-width, initial-scale=1">
        <style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>
-       <iframe title="Game" sandbox="allow-scripts" src="${base}/iframe.html?id=game-feel-hand--crowded-hand&viewMode=story"></iframe>`,
+       <iframe title="Game" sandbox="allow-scripts" src="${base}/iframe.html?id=${story}&viewMode=story"></iframe>`,
     );
-    await proveBrowserDrag(
-      page,
-      true,
-      true,
-      page.frameLocator('iframe[title="Game"]'),
-    );
+  try {
+    await mount("game-feel-hand--crowded-hand");
+    await proveBrowserDrag(page, true, true, game);
+    await mount("actual-scenarios--host-hands");
+    await proveHostDraw(page, true, game);
   } finally {
     await page.unroute(`${base}/**`, allowModules);
   }
