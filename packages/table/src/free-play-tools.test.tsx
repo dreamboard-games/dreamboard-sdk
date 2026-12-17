@@ -254,6 +254,11 @@ const game = model.assemble({
         }),
         refill: unrestricted.refill({ zones: ["hand", "deck", "table"] }),
         flip: unrestricted.flip({ zones: ["hand"] }),
+        rotateLeft: unrestricted.rotateLeft({ zones: ["hand", "table"] }),
+        rotateRight: unrestricted.rotateRight({ zones: ["hand", "table"] }),
+        sendToBack: unrestricted.sendToBack({
+          zones: ["hand", "deck", "table"],
+        }),
       },
     }),
   },
@@ -1233,6 +1238,118 @@ it("refills a market row up to its target count with a single button click", asy
         ?.count,
     ).toBe(1);
     expect(host.querySelector("button.db-zone-refill")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
+  }
+});
+
+it("rotates cards in 90-degree increments (cumulative CCW/CW) and sends cards to the back of their zone", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, useGame } = createTable<typeof game>();
+  await source.apply({
+    actor: { seat: 0 },
+    interactionId: "finish",
+    params: {},
+  });
+  const handSlot = freePlaySlotId("hand", "player-1");
+  const initialOrder = [
+    ...(source.inspect().frame.zones.hand["player-1"]?.cardIds ?? []),
+  ];
+  expect(initialOrder.length).toBeGreaterThanOrEqual(2);
+  const [firstCardId, secondCardId] = initialOrder;
+
+  function Probe() {
+    const g = useGame();
+    const card = g.zones
+      .get("hand", g.me!.id)
+      .getCards()
+      .find((entry) => entry.id === firstCardId)!;
+    return (
+      <>
+        <button onClick={() => g.cardSelection.toggle(card.id)}>
+          Select first
+        </button>
+        <FreePlayCardFace card={card} view={g.view} />
+        <FreePlaySelectionBar />
+      </>
+    );
+  }
+
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <Probe />
+        </GameProvider>,
+      ),
+    );
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>("button")!.click(),
+    );
+    const rotateLeftBtn = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Rotate left"]',
+    );
+    const rotateRightBtn = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Rotate right"]',
+    );
+    const sendToBackBtn = Array.from(
+      host.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((btn) => btn.textContent === "Send to back");
+    expect(rotateLeftBtn).not.toBeNull();
+    expect(rotateRightBtn).not.toBeNull();
+    expect(sendToBackBtn).not.toBeNull();
+
+    // Rotate CCW from 0 -> -90 (normalized 270)
+    await act(async () => rotateLeftBtn!.click());
+    expect(
+      (source.inspect().frame.view as FreePlayView).markers[handSlot][0],
+    ).toMatchObject({ exhausted: false, rotation: -90 });
+    const cardEl = host.querySelector<HTMLElement>(".db-free-play-card")!;
+    expect(cardEl.dataset.cardRotation).toBe("270");
+    expect(cardEl.style.getPropertyValue("--db-card-rotation")).toBe("-90deg");
+
+    // Re-select and rotate CW twice: -90 -> 0 -> 90 (normalized 90)
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>("button")!.click(),
+    );
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>('button[aria-label="Rotate right"]')!
+        .click(),
+    );
+    expect(
+      (source.inspect().frame.view as FreePlayView).markers[handSlot][0],
+    ).toMatchObject({ exhausted: false, rotation: 0 });
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>("button")!.click(),
+    );
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>('button[aria-label="Rotate right"]')!
+        .click(),
+    );
+    expect(
+      (source.inspect().frame.view as FreePlayView).markers[handSlot][0],
+    ).toMatchObject({ exhausted: false, rotation: 90 });
+    expect(cardEl.dataset.cardRotation).toBe("90");
+
+    // Re-select and send first card to the back of the hand
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>("button")!.click(),
+    );
+    const sendBtn = Array.from(
+      host.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((btn) => btn.textContent === "Send to back");
+    await act(async () => sendBtn!.click());
+    const afterOrder =
+      source.inspect().frame.zones.hand["player-1"]?.cardIds ?? [];
+    expect(afterOrder[0]).toBe(secondCardId);
+    expect(afterOrder[afterOrder.length - 1]).toBe(firstCardId);
   } finally {
     await act(async () => root.unmount());
     source.dispose();

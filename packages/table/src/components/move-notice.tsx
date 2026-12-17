@@ -1,4 +1,5 @@
 import { Toaster, toast, type ToasterProps } from "sonner";
+import type { SeatNumber } from "./seat";
 /** Where move notices appear. Render it once in the game. */
 export function MoveNotices(props: ToasterProps) {
   return (
@@ -17,7 +18,7 @@ export function MoveNotices(props: ToasterProps) {
 /** A short notice of another player's move, marked with their seat colour. */
 export function showMoveNotice(
   text: string,
-  { seat }: { seat?: 1 | 2 | 3 | 4 | 5 | 6 } = {},
+  { seat }: { seat?: SeatNumber } = {},
 ) {
   toast.custom(
     () => (

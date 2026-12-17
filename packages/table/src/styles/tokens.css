@@ -42,6 +42,8 @@
   --seat-4: #d6b8ff;
   --seat-5: #7fe0e0;
   --seat-6: #ffb3d1;
+  --seat-7: #ffba7a;
+  --seat-8: #dce6ee;
 }
 @layer components {
   [data-seat="1"] {
@@ -61,6 +63,12 @@
   }
   [data-seat="6"] {
     --seat-color: var(--seat-6);
+  }
+  [data-seat="7"] {
+    --seat-color: var(--seat-7);
+  }
+  [data-seat="8"] {
+    --seat-color: var(--seat-8);
   }
   /* The playing surface never replaces the application's paired UI tokens. */
   .db-table {

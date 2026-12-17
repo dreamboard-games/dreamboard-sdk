@@ -32,6 +32,7 @@ export function CardPreview({
     height: 0,
     sourceWidth: 0,
     sourceHeight: 0,
+    quarterTurn: false,
   });
   useLayoutEffect(() => {
     const face = anchor?.querySelector<HTMLElement>(".db-card") ?? anchor;
@@ -41,14 +42,28 @@ export function CardPreview({
       const style = getComputedStyle(face);
       const sourceWidth = parseFloat(style.width);
       const sourceHeight = parseFloat(style.height);
+      if (!(sourceWidth > 0 && sourceHeight > 0)) return;
+      const rotationNode = anchor?.querySelector<HTMLElement>(
+        "[data-card-rotation], [data-exhausted]",
+      );
+      const rawRotation = rotationNode?.dataset.cardRotation
+        ? Number(rotationNode.dataset.cardRotation)
+        : rotationNode?.hasAttribute("data-exhausted")
+          ? 90
+          : 0;
+      const quarterTurn = Math.abs(rawRotation) % 180 === 90;
       const aspect = sourceWidth / sourceHeight;
+      const availableWidth = innerWidth * 0.82;
       const availableHeight = innerHeight * 0.82 - (via === "action" ? 24 : 0);
-      const width = Math.min(480, innerWidth * 0.82, availableHeight * aspect);
+      const width = quarterTurn
+        ? Math.min(480, availableHeight, availableWidth * aspect)
+        : Math.min(480, availableWidth, availableHeight * aspect);
       setSize({
         width,
         height: width / aspect,
         sourceWidth,
         sourceHeight,
+        quarterTurn,
       });
     };
     measure();
@@ -60,10 +75,13 @@ export function CardPreview({
       removeEventListener("resize", measure);
     };
   }, [anchor, via]);
+  const isRotatedFrame = size.quarterTurn && !(showReverse && reverse);
+  const frameWidth = isRotatedFrame ? size.height : size.width;
+  const frameHeight = isRotatedFrame ? size.width : size.height;
   const face = (
     <div
       className="db-card-preview-frame"
-      style={{ width: size.width, height: size.height }}
+      style={{ width: frameWidth, height: frameHeight }}
     >
       <div
         className="db-card-preview-face"
@@ -72,6 +90,8 @@ export function CardPreview({
             "--card-w": `${size.sourceWidth}px`,
             width: size.sourceWidth,
             height: size.sourceHeight,
+            left: (frameWidth - size.width) / 2,
+            top: (frameHeight - size.height) / 2,
             transform: `scale(${size.sourceWidth ? size.width / size.sourceWidth : 1})`,
           } as CSSProperties
         }

@@ -6,9 +6,9 @@ import type { TableLocale } from "./table-messages";
 import type { AnyCard } from "@dreamboard-games/sdk";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, Minus, Plus, X } from "lucide-react";
-import { motion } from "motion/react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { ChevronDown, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { ActionContents, ActionMenuItem } from "./components/action-menu-item";
 import { hostCollisionPadding } from "./components/host-insets";
 import { Seat } from "./components/seat";
@@ -22,7 +22,7 @@ import {
 import { ImageCard } from "./components/image-card";
 import { useGame } from "./runtime";
 import type { TableZoneProps, ZoneLayout } from "./types";
-import { type FreePlayView } from "./free-play-state";
+import { freePlayCardRotation, type FreePlayView } from "./free-play-state";
 import {
   FreePlayCardSlotsOverlay,
   FreePlayPlayerTray,
@@ -91,12 +91,15 @@ const tableTools = new Set([
   "move",
   "reorder",
   "place",
+  "sendToBack",
   "draw",
   "deal",
   "refill",
   "shuffle",
   "flip",
   "exhaust",
+  "rotateLeft",
+  "rotateRight",
   "addDamage",
   "removeDamage",
   "rollDie",
@@ -167,46 +170,64 @@ export function FreePlayCardFace({
   children?: ReactNode;
 }) {
   const text = useTableMessages();
+  const game = useGame();
   const moving = useMoving();
+  const reduced = useReducedMotion();
   const marker =
     view?.markers[freePlaySlotId(card.zone, card.hostId)]?.[card.index];
+  const rotation = freePlayCardRotation(marker);
+  const normalizedRotation = ((rotation % 360) + 360) % 360;
   const hasSlots = Boolean(card.view?.slots?.length);
   const hasMarkers = Boolean(marker?.exhausted || marker?.damage);
-  const wrapped = hasMarkers || hasSlots;
-  const innerLayout = wrapped ? false : layout;
+  const snapshot = game.snapshot;
+  const previous = useRef({ snapshot, cardId: card.id, rotation });
+  useEffect(() => {
+    const last = previous.current;
+    previous.current = { snapshot, cardId: card.id, rotation };
+    if (
+      !snapshot ||
+      !last.snapshot ||
+      snapshot.me !== last.snapshot.me ||
+      card.id !== last.cardId ||
+      snapshot.version !== last.snapshot.version + 1
+    )
+      return;
+    if (rotation !== last.rotation) {
+      game.feedback.playFrame("card.slide", "tick");
+    }
+  }, [snapshot, card.id, rotation, game.feedback]);
   const face =
     children ??
     (!card.view ? (
-      <CardBack
-        image={card.backImage}
-        data-card-state={state}
-        layout={innerLayout}
-      />
+      <CardBack image={card.backImage} data-card-state={state} layout={false} />
     ) : card.view.frontImage ? (
       <ImageCard
         data-card-type={card.view.cardType}
         src={card.view.frontImage}
         alt={card.view.name ?? text.card}
         state={state}
-        layout={innerLayout}
+        layout={false}
       />
     ) : (
-      <Card
-        data-card-type={card.view.cardType}
-        state={state}
-        layout={innerLayout}
-      >
+      <Card data-card-type={card.view.cardType} state={state} layout={false}>
         {card.view.name ?? text.card}
       </Card>
     ));
-  if (!wrapped) return face;
   return (
     <motion.div
       className="db-free-play-card"
       layout={layout}
-      transition={cardSpring}
+      initial={false}
+      animate={{ rotate: rotation }}
+      transition={reduced ? { duration: 0 } : cardSpring}
       {...moving}
       data-exhausted={marker?.exhausted || undefined}
+      data-card-rotation={normalizedRotation || undefined}
+      style={
+        rotation !== 0
+          ? ({ "--db-card-rotation": `${rotation}deg` } as CSSProperties)
+          : undefined
+      }
     >
       {face}
       {hasSlots ? <FreePlayCardSlotsOverlay card={card} view={view} /> : null}
@@ -437,7 +458,7 @@ export function FreePlaySeat({
         {opponentTray}
       </>
     ) : undefined;
-  const seats = [1, 2, 3, 4, 5, 6] as const;
+  const seats = [1, 2, 3, 4, 5, 6, 7, 8] as const;
   return (
     <Seat
       playerId={player.id}
@@ -456,13 +477,26 @@ export function FreePlaySelectionBar({
   actions = {
     move: "move",
     flip: "flip",
+    rotateLeft: "rotateLeft",
+    rotateRight: "rotateRight",
+    sendToBack: "sendToBack",
     exhaust: "exhaust",
     addDamage: "addDamage",
     removeDamage: "removeDamage",
   },
 }: {
   actions?: Partial<
-    Record<"move" | "flip" | "exhaust" | "addDamage" | "removeDamage", string>
+    Record<
+      | "move"
+      | "flip"
+      | "rotateLeft"
+      | "rotateRight"
+      | "sendToBack"
+      | "exhaust"
+      | "addDamage"
+      | "removeDamage",
+      string
+    >
   >;
 }) {
   const text = useTableMessages();
@@ -478,6 +512,8 @@ export function FreePlaySelectionBar({
   const choices = move
     ? (move.findInput("destination")?.getTargetOptions() ?? [])
     : [];
+  const rotateLeft = find("rotateLeft");
+  const rotateRight = find("rotateRight");
   const addDamage = find("addDamage");
   const removeDamage = find("removeDamage");
   return (
@@ -533,7 +569,7 @@ export function FreePlaySelectionBar({
           </Menu.Portal>
         </Menu.Root>
       )}
-      {(["flip", "exhaust"] as const).map((kind) => {
+      {(["flip", "sendToBack", "exhaust"] as const).map((kind) => {
         const action = find(kind);
         return action ? (
           <button key={kind} {...action.getSubmitProps({ cardIds })}>
@@ -541,6 +577,36 @@ export function FreePlaySelectionBar({
           </button>
         ) : null;
       })}
+      {(rotateLeft || rotateRight) && (
+        <span
+          role="group"
+          aria-label={
+            rotateLeft && rotateRight
+              ? `${actionLabel(rotateLeft)} / ${actionLabel(rotateRight)}`
+              : actionLabel((rotateLeft ?? rotateRight)!)
+          }
+          className="db-free-play-stepper"
+        >
+          {rotateLeft && (
+            <button
+              {...rotateLeft.getSubmitProps({ cardIds })}
+              aria-label={actionLabel(rotateLeft)}
+              title={`${actionLabel(rotateLeft)} (Q)`}
+            >
+              <RotateCcw aria-hidden="true" />
+            </button>
+          )}
+          {rotateRight && (
+            <button
+              {...rotateRight.getSubmitProps({ cardIds })}
+              aria-label={actionLabel(rotateRight)}
+              title={`${actionLabel(rotateRight)} (E)`}
+            >
+              <RotateCw aria-hidden="true" />
+            </button>
+          )}
+        </span>
+      )}
       {(addDamage || removeDamage) && (
         <span
           role="group"

@@ -104,7 +104,7 @@ export function SeatSummary({
       playerId={player.id}
       name={player.name}
       aria-label={text.seatLabel(player.name)}
-      seat={((player.index % 6) + 1) as SeatNumber}
+      seat={((player.index % 8) + 1) as SeatNumber}
       you={mine}
       active={game.turn.activePlayerIds.includes(player.id)}
       cards={mine ? undefined : cards}

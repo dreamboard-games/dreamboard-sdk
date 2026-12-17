@@ -142,7 +142,13 @@ function findNearestCompatibleSlot(
     if (rect.width <= 0 || rect.height <= 0) continue;
     const fitWidth = slotEl.offsetWidth || rect.width;
     const fitHeight = slotEl.offsetHeight || rect.height;
-    const rotation = Number(slotEl.dataset.slotRotation ?? 0) || 0;
+    const cardRotation =
+      Number(
+        slotEl.closest<HTMLElement>("[data-card-rotation]")?.dataset
+          .cardRotation ?? 0,
+      ) || 0;
+    const rotation =
+      (Number(slotEl.dataset.slotRotation ?? 0) || 0) + cardRotation;
 
     const dx = Math.max(rect.left - clientX, 0, clientX - rect.right);
     const dy = Math.max(rect.top - clientY, 0, clientY - rect.bottom);
@@ -206,6 +212,34 @@ function isEditableTarget(target: EventTarget | null): boolean {
     tag === "SELECT" ||
     target.isContentEditable
   );
+}
+
+const TABLE_SHORTCUT_ZONE_SELECTOR =
+  ".db-card-pile, .db-card-row, .db-hand, .db-card, [data-zone-actions-root]";
+const FREE_PLAY_COMPONENT_SELECTOR =
+  "[data-free-play-tray], [data-free-play-popover], [data-free-play-card-slot]";
+
+function isTableZoneShortcutActive(target: EventTarget | null): boolean {
+  if (
+    target instanceof Element &&
+    target.closest(TABLE_SHORTCUT_ZONE_SELECTOR) &&
+    !target.closest(FREE_PLAY_COMPONENT_SELECTOR)
+  ) {
+    return true;
+  }
+  if (typeof document.querySelector === "function") {
+    try {
+      const hovered = document.querySelector(
+        ".db-card-pile:hover, [data-zone-actions-root]:hover",
+      );
+      if (hovered && !hovered.closest(FREE_PLAY_COMPONENT_SELECTOR)) {
+        return true;
+      }
+    } catch {
+      // Non-browser DOM implementations may reject :hover in querySelector.
+    }
+  }
+  return false;
 }
 
 function submitInteraction(
@@ -704,14 +738,23 @@ export function FreePlayComponentsProvider({
         return;
       }
 
-      const target: ComponentRef | null = dragging
+      const hoveredTarget: ComponentRef | null = dragging
         ? {
             kind: dragging.kind,
             id: dragging.id,
             fromCardSlot: dragging.fromCardSlot,
           }
-        : (hoveredRef.current ?? selected);
+        : hoveredRef.current;
+      const target: ComponentRef | null = hoveredTarget ?? selected;
       if (!target) return;
+
+      if (
+        !hoveredTarget &&
+        (event.key === "r" || event.key === "R") &&
+        isTableZoneShortcutActive(event.target)
+      ) {
+        return;
+      }
 
       if (target.kind === "die") {
         const die = dice.find((d) => d.id === target.id);

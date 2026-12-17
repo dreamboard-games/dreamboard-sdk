@@ -28,7 +28,7 @@ export const Tokens: Story = {
   render: () => (
     <div className="story-panel">
       <div className="story-swatches">
-        {([1, 2, 3, 4, 5, 6] as const).map((seat) => (
+        {([1, 2, 3, 4, 5, 6, 7, 8] as const).map((seat) => (
           <span key={seat} data-seat={seat}>
             Seat {seat}
           </span>

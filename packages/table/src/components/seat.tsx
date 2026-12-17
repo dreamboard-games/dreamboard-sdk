@@ -1,6 +1,6 @@
 import { useTableMessages } from "../table-locale";
 import type { ComponentProps, ReactNode } from "react";
-export type SeatNumber = 1 | 2 | 3 | 4 | 5 | 6;
+export type SeatNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export type SeatProps = ComponentProps<"section"> & {
   /** Marks the seat `data-player`, so cards to and from this player move from here. */
   playerId: string;
