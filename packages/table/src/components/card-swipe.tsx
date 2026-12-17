@@ -84,6 +84,7 @@ interface SwipeOrigin {
   lastX: number;
   lastY: number;
   lastTime: number;
+  lastMoveTime: number;
   vx: number;
   vy: number;
   pointerType: string;
@@ -230,8 +231,8 @@ export function useCardSwipe({
 
   const cancelActive = () => {
     clearTouchLock();
-    clearReturnTimers();
     if (!originRef.current) return;
+    clearReturnTimers();
     originRef.current = null;
     setGhost(null);
   };
@@ -241,16 +242,27 @@ export function useCardSwipe({
     if (!origin || origin.id !== event.pointerId) return;
     const now = event.timeStamp || performance.now();
     const dt = now - origin.lastTime;
+    const stepX = event.clientX - origin.lastX;
+    const stepY = event.clientY - origin.lastY;
+    const stepDist = Math.hypot(stepX, stepY);
     // Require a meaningful time delta so coalesced or sub-millisecond events
     // cannot produce artificial flick velocities.
     if (dt >= 8) {
-      const instVx = (event.clientX - origin.lastX) / dt;
-      const instVy = (event.clientY - origin.lastY) / dt;
-      origin.vx = origin.vx * 0.45 + instVx * 0.55;
-      origin.vy = origin.vy * 0.45 + instVy * 0.55;
+      if (dt > FLICK_RECENCY_MS && stepDist <= 0.5) {
+        origin.vx = 0;
+        origin.vy = 0;
+      } else {
+        const instVx = stepX / dt;
+        const instVy = stepY / dt;
+        origin.vx = origin.vx * 0.45 + instVx * 0.55;
+        origin.vy = origin.vy * 0.45 + instVy * 0.55;
+      }
       origin.lastX = event.clientX;
       origin.lastY = event.clientY;
       origin.lastTime = now;
+    }
+    if (stepDist > 0.5) {
+      origin.lastMoveTime = now;
     }
     const dx = event.clientX - origin.x;
     const dy = event.clientY - origin.y;
@@ -264,7 +276,7 @@ export function useCardSwipe({
     if (release) {
       clearTouchLock();
       originRef.current = null;
-      const recentMove = now - origin.lastTime <= FLICK_RECENCY_MS;
+      const recentMove = now - origin.lastMoveTime <= FLICK_RECENCY_MS;
       const dirVelocity = activeDirection === "up" ? -origin.vy : origin.vy;
       const flicked =
         recentMove &&
@@ -394,6 +406,7 @@ export function useCardSwipe({
           lastX: event.clientX,
           lastY: event.clientY,
           lastTime: now,
+          lastMoveTime: now,
           vx: 0,
           vy: 0,
           pointerType: event.pointerType,

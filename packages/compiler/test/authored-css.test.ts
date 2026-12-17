@@ -192,3 +192,17 @@ test("skips authored Safari CSS linting for installed @dreamboard-games/table sh
   );
   expect(compiled).toContain(".db-image-card");
 });
+
+test("attributes nested CSS declarations only to their owning rule", async () => {
+  const sheet = path.join(root, "entry.css");
+  await writeFile(
+    sheet,
+    `.hand-card { .db-image-card > img { filter: sepia(0.1); } }`,
+  );
+  const compiled = await compileAuthoredCss(
+    sheet,
+    { sourceDir: root, rootDir: root },
+    [],
+  );
+  expect(compiled).toContain("sepia(0.1)");
+});

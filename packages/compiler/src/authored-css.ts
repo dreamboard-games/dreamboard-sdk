@@ -75,22 +75,43 @@ function hasCardTransitionTarget(selector: string): boolean {
 
 function ruleDeclaresActive3dMotion(rule: Rule): boolean {
   let hasMotion = false;
-  rule.walkDecls((decl) => {
-    const prop = decl.prop.toLowerCase();
+  rule.each((node) => {
+    if (node.type !== "decl") return;
+    const prop = node.prop.toLowerCase();
     if (
       (prop === "animation" || prop === "animation-name") &&
-      decl.value.trim().toLowerCase() !== "none"
+      node.value.trim().toLowerCase() !== "none"
     ) {
       hasMotion = true;
     }
     if (
       prop === "transform" &&
-      /(?:rotate[xyz3d]|perspective|translatez|translate3d)/i.test(decl.value)
+      /(?:rotate[xyz3d]|perspective|translatez|translate3d)/i.test(node.value)
     ) {
       hasMotion = true;
     }
   });
   return hasMotion;
+}
+
+function resolveRuleSelector(rule: Rule): string {
+  const chain: string[] = [];
+  let current: Rule | undefined = rule;
+  while (current) {
+    chain.unshift(current.selector);
+    current = current.parent?.type === "rule" ? current.parent : undefined;
+  }
+  return chain.reduce((acc, next) =>
+    splitSelectors(acc)
+      .flatMap((outer) =>
+        splitSelectors(next).map((inner) =>
+          inner.includes("&")
+            ? inner.replaceAll("&", outer)
+            : `${outer} ${inner}`,
+        ),
+      )
+      .join(", "),
+  );
 }
 
 function ruleDeclaresTransitionAll(decl: Declaration): boolean {
@@ -108,12 +129,14 @@ interface AuthoredCssFilterUsage {
 
 function lintAuthoredSheet(ast: Root, filters: AuthoredCssFilterUsage): void {
   ast.walkRules((rule) => {
-    const selector = rule.selector;
+    const selector = resolveRuleSelector(rule);
     const targetsCardImage = hasCardImageTarget(selector);
     const targetsCardWrapper = hasCardWrapperTarget(selector);
     const targetsCardTransition = hasCardTransitionTarget(selector);
 
-    rule.walkDecls((decl) => {
+    rule.each((node) => {
+      if (node.type !== "decl") return;
+      const decl = node;
       const prop = decl.prop.toLowerCase();
       const value = decl.value;
 

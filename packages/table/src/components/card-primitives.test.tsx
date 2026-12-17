@@ -360,25 +360,39 @@ test("useCardSwipe locks touchmove, drives GPU transforms without per-move re-re
     expect(renders.mock.calls.length).toBe(rendersAfterGhostMount);
     expect(ghost?.style.transform).toContain("translate3d(8px,");
 
-    // Releasing short of commit springs the ghost back (data-returning) instead of committing.
-    await act(async () => {
-      button.dispatchEvent(
-        new PointerEvent("pointerup", {
-          bubbles: true,
-          isPrimary: true,
-          button: 0,
-          pointerId: 10,
-          pointerType: "touch",
-          clientX: 108,
-          clientY: 230,
-        }),
-      );
-    });
-    expect(onCommit).toHaveBeenCalledTimes(0);
-    expect(
-      document.querySelector(".db-card-swipe-ghost[data-returning]"),
-    ).not.toBeNull();
-    expect(button.hasAttribute("data-returning")).toBe(true);
+    // Releasing short of commit springs the ghost back (data-returning) instead of committing,
+    // and the trailing lostpointercapture must not cancel its return cleanup timer.
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 10,
+            pointerType: "touch",
+            clientX: 108,
+            clientY: 230,
+          }),
+        );
+        button.dispatchEvent(
+          new Event("lostpointercapture", { bubbles: true }),
+        );
+      });
+      expect(onCommit).toHaveBeenCalledTimes(0);
+      expect(
+        document.querySelector(".db-card-swipe-ghost[data-returning]"),
+      ).not.toBeNull();
+      expect(button.hasAttribute("data-returning")).toBe(true);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(document.querySelector(".db-card-swipe-ghost")).toBeNull();
+      expect(button.hasAttribute("data-returning")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
 
     // 2) Forgiving diagonal drag (e.g. from hand corner toward center: dx=50, dy=45) commits.
     await act(async () => {
@@ -450,6 +464,48 @@ test("useCardSwipe locks touchmove, drives GPU transforms without per-move re-re
             button: 0,
             pointerId: 12,
             clientX: 102,
+            clientY: 224,
+          }),
+        );
+      });
+      expect(onCommit).toHaveBeenCalledTimes(2);
+
+      // 3b) Fast 24px move followed by a stationary 500ms hold must expire flick velocity and not commit.
+      nowSpy.mockReturnValue(2000);
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 13,
+            clientX: 100,
+            clientY: 200,
+          }),
+        );
+      });
+      nowSpy.mockReturnValue(2010);
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointermove", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 13,
+            clientX: 100,
+            clientY: 224,
+          }),
+        );
+      });
+      nowSpy.mockReturnValue(2510);
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 13,
+            clientX: 100,
             clientY: 224,
           }),
         );
