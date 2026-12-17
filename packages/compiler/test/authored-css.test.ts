@@ -110,3 +110,85 @@ test("loads both public table styles from the installed project package", async 
   expect(css).toContain(".core");
   expect(css).toContain(".manual");
 });
+
+test.each([
+  [
+    "drop-shadow filter on card images",
+    ".hand .db-image-card > img { filter: sepia(0.07) drop-shadow(-3px 2px 6px #0006); }",
+    /drop-shadow\(\)/,
+  ],
+  [
+    "nested filters across card wrapper and card image",
+    ".hand .db-card { filter: brightness(0.6); } .hand .db-image-card > img { filter: sepia(0.07); }",
+    /nest CSS filters/,
+  ],
+  ["100vh viewport sizing", ".stage { height: 100vh; }", /100dvh/],
+  [
+    "transition: all on a card selector",
+    ".ot-card .db-card { transition: all 180ms ease; }",
+    /transition: all/,
+  ],
+  [
+    "unscoped transform-style: preserve-3d",
+    ".ot-flip-inner { position: relative; transform-style: preserve-3d; }",
+    /Scope `transform-style: preserve-3d`/,
+  ],
+])("rejects Safari-breaking authored CSS: %s", async (_name, css, pattern) => {
+  const sheet = path.join(root, "entry.css");
+  await writeFile(sheet, css);
+  await expect(
+    compileAuthoredCss(sheet, { sourceDir: root, rootDir: root }, []),
+  ).rejects.toThrow(pattern);
+});
+
+test("allows single-layer card image filters with box-shadow and scoped 3D flip rules", async () => {
+  const sheet = path.join(root, "entry.css");
+  await writeFile(
+    sheet,
+    `
+      .stage { height: 100dvh; overscroll-behavior: none; }
+      .hand .db-image-card > img {
+        border-radius: 0.5rem;
+        box-shadow: -3px 2px 6px rgb(0 0 0 / 0.38);
+        filter: sepia(0.07) brightness(0.98);
+      }
+      .hand .ot-card:not([data-legal]) .db-image-card > img {
+        filter: sepia(0.07) brightness(0.58) saturate(0.68);
+      }
+      .hand .db-card { transition: transform 180ms ease; }
+      .ot-card[data-market-flip] .ot-flip-inner { transform-style: preserve-3d; }
+      .toy-flip { transform-style: preserve-3d; animation: flip-in 320ms ease both; }
+    `,
+  );
+  const compiled = await compileAuthoredCss(
+    sheet,
+    { sourceDir: root, rootDir: root },
+    [],
+  );
+  expect(compiled).toContain("box-shadow");
+  expect(compiled).toContain("preserve-3d");
+});
+
+test("skips authored Safari CSS linting for installed @dreamboard-games/table sheets even when sourceDir === rootDir", async () => {
+  const table = path.join(root, "node_modules/@dreamboard-games/table");
+  await mkdir(table, { recursive: true });
+  await writeFile(
+    path.join(table, "package.json"),
+    JSON.stringify({
+      name: "@dreamboard-games/table",
+      exports: { "./styles.css": "./styles.css" },
+    }),
+  );
+  await writeFile(
+    path.join(table, "styles.css"),
+    ".db-image-card > img { filter: drop-shadow(0 2px 4px #0004); }",
+  );
+  const sheet = path.join(root, "entry.css");
+  await writeFile(sheet, '@import "@dreamboard-games/table/styles.css";');
+  const compiled = await compileAuthoredCss(
+    sheet,
+    { sourceDir: root, rootDir: root },
+    [],
+  );
+  expect(compiled).toContain(".db-image-card");
+});
