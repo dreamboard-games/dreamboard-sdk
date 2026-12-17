@@ -39,12 +39,16 @@ interface Staging {
 const Staged = createContext<Staging | null>(null);
 export const useStagedCard = () => useContext(Staged);
 
-export type TableStageLayout = "docked" | "full-bleed";
+export type TableStageLayout = "docked" | "full-bleed" | "board";
+export type TableSheetSurface = "paper" | "table";
 
 /**
  * A bounded arena, with persistent space for the hand and primary action.
- * `layout="full-bleed"` gives the whole screen to the arena, such as a board
- * game's map, and floats `top`, `hand` and `footer` over its edges.
+ * `layout="full-bleed"` gives the whole screen to the arena and floats `top`,
+ * `hand` and `footer` over its edges.
+ * `layout="board"` pairs a non-overlapping aspect-bounded board with a desktop
+ * right sidebar (`sideRail` + pinned `footer` action hearth) and stacks into a
+ * mobile top bar (`top` + `sideRail` drawer), board, and bottom `footer` hearth.
  */
 export function TableStage({
   top,
@@ -56,6 +60,7 @@ export function TableStage({
   overlay,
   sideRail,
   detailsLabel = "Details",
+  sheetSurface = "paper",
   departurePlayer,
   presentationKey,
 }: {
@@ -68,13 +73,16 @@ export function TableStage({
   overlay?: ReactNode;
   sideRail?: ReactNode;
   detailsLabel?: string;
+  /** Surface theme for built-in stage sheets (`"table"` harmonizes with dark tables). */
+  sheetSurface?: TableSheetSurface;
   departurePlayer?: string;
   presentationKey?: string;
 }) {
   const game = useGame();
   useAmbientMusic(ambient);
-  const dockedHeader = layout === "docked" && Boolean(top);
-  useHostCorners(dockedHeader);
+  const requestsHostCorners =
+    (layout === "docked" || layout === "board") && Boolean(top);
+  useHostCorners(requestsHostCorners);
   const snapshot = game.snapshot;
   const source = game.getOptions().source;
   const [state, setState] = useState<{
@@ -138,7 +146,11 @@ export function TableStage({
     setState(null);
   }
   const details = sideRail && (
-    <TableSheet trigger={<Button>{detailsLabel}</Button>} title={detailsLabel}>
+    <TableSheet
+      trigger={<Button>{detailsLabel}</Button>}
+      title={detailsLabel}
+      surface={sheetSurface}
+    >
       {sideRail}
     </TableSheet>
   );
@@ -160,6 +172,28 @@ export function TableStage({
           {layout === "full-bleed" ? (
             <div className="db-table-table">
               <div className="db-stage-arena">{children}</div>
+            </div>
+          ) : layout === "board" ? (
+            <div className="db-board-shell">
+              {(top || sideRail) && (
+                <div className="db-board-mobile-top">
+                  <div className="db-board-mobile-top-main">{top}</div>
+                  {sideRail && (
+                    <div className="db-board-mobile-details">{details}</div>
+                  )}
+                </div>
+              )}
+              <div className="db-board-body">
+                <div className="db-stage-arena">{children}</div>
+                {(sideRail || footer) && (
+                  <aside className="db-board-sidebar">
+                    {sideRail && (
+                      <div className="db-board-sidebar-body">{sideRail}</div>
+                    )}
+                    {footer && <div className="db-board-hearth">{footer}</div>}
+                  </aside>
+                )}
+              </div>
             </div>
           ) : (
             <TableLayout
@@ -337,6 +371,7 @@ export function TableSheet({
   onOpenChange,
   title,
   closeLabel = "Done",
+  surface = "paper",
   children,
 }: {
   trigger?: ReactElement;
@@ -344,6 +379,8 @@ export function TableSheet({
   onOpenChange?(open: boolean): void;
   title: ReactNode;
   closeLabel?: string;
+  /** `"paper"` uses `--background`/`--foreground`; `"table"` harmonizes with the game's table palette (`--table`/`--table-foreground`). */
+  surface?: TableSheetSurface;
   children: ReactNode;
 }) {
   return (
@@ -352,7 +389,7 @@ export function TableSheet({
       <Drawer.Portal>
         <Drawer.Backdrop className="db-stage-sheet-backdrop" />
         <Drawer.Viewport className="db-stage-sheet-viewport">
-          <Drawer.Popup className="db-stage-sheet">
+          <Drawer.Popup className="db-stage-sheet" data-surface={surface}>
             <div className="db-stage-sheet-handle" aria-hidden="true" />
             <header>
               <Drawer.Title>{title}</Drawer.Title>

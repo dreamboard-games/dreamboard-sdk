@@ -127,25 +127,42 @@ const activeCallouts = useBoardCallouts(latestCallout, { ttlMs: 2400 });
 }
 ```
 
-## Rulebook typography
+## Rulebook typography and table-harmonized sheets
 
 Wrap long-form rules or field guides inside a `TableSheet` or `RuleSheet` with
 the `.db-prose` class to apply readable prose measure, line height, and heading
-spacing (`--font-prose`, `--text-prose`, `--leading-prose`). Nested `<header>`
+spacing (`--font-prose`, `--text-prose`, `--leading-prose`). Pass
+`surface="table"` on `TableSheet` or `RuleSheet` (or `sheetSurface="table"` on
+`TableStage`) so sheets on dark tables automatically adopt `--table` and
+`--table-foreground` instead of rendering a stark white card. Nested `<header>`
 elements inside sheet bodies are left unstyled by `TableSheet` (only the sheet's
 own direct title bar uses flex row layout).
 
-## Full-screen boards
+## Board game layouts and mobile zoom
 
-`TableStage` reserves bands for opponents, the hand and an action dock, which
-suits card games. A board game usually wants the board edge to edge with a
-small HUD floating over it. Use `layout="full-bleed"`: the arena fills the
-stage, `top` floats along the top edge, and `hand` and `footer` float along the
-bottom. Only the HUD's own elements take input, so the board stays clickable
-between them. `footer` is optional in both layouts.
+`TableStage` supports three layouts:
+
+- `layout="docked"` (default): reserves bands for opponents, hand, and action dock (best for card games).
+- `layout="full-bleed"`: gives the entire screen to the arena with floating `top`, `hand`, and `footer` edges.
+- `layout="board"`: pairs a bounded, non-overlapping board arena with a desktop right sidebar (`sideRail` + a permanently pinned `footer` action hearth so many seats never push dice or controls off-screen), and stacks cleanly on mobile into a compact `top` strip (with a `Details` sheet for `sideRail`), the board, and the bottom `footer` hearth.
+
+For dense SVG boards, wrap the board artwork in `BoardViewport` for mobile 2-finger pinch-to-zoom, 1-finger pan when zoomed, zero desktop double-click zoom, and automatic post-pinch click suppression, and use `MoveHistory` inside `sideRail` for a turn-grouped history feed.
 
 ```tsx
-<TableStage layout="full-bleed" top={<Hud />} footer={<Actions />}>
-  <RaceBoard />
+<TableStage
+  layout="board"
+  sheetSurface="table"
+  top={<CompactMobileBar />}
+  sideRail={
+    <>
+      <Standings />
+      <MoveHistory groups={historyGroups} />
+    </>
+  }
+  footer={<DiceHearth />}
+>
+  <BoardViewport width={880} height={880}>
+    {({ guardClick }) => <MyBoard guardClick={guardClick} />}
+  </BoardViewport>
 </TableStage>
 ```
