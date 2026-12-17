@@ -740,7 +740,8 @@
   .db-hand-card[aria-disabled="true"] {
     cursor: default;
   }
-  .db-hand-card:focus-visible {
+  .db-hand-card:focus-visible,
+  .db-hand-card:focus-visible > .db-free-play-card {
     outline: 3px solid var(--table-foreground);
     outline-offset: 3px;
   }
