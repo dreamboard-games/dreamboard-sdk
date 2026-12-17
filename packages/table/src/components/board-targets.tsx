@@ -90,6 +90,19 @@ export function BoardTargets({
     point.y = clientY;
     return point.matrixTransform(node.getScreenCTM()!.inverse());
   }
+  function svgViewportSurface(node: SVGSVGElement) {
+    return {
+      setPointerCapture: (id: number) => node.setPointerCapture(id),
+      hasPointerCapture: (id: number) => node.hasPointerCapture(id),
+      releasePointerCapture: (id: number) => node.releasePointerCapture(id),
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: node.viewBox.baseVal.width,
+        height: node.viewBox.baseVal.height,
+      }),
+    };
+  }
   function pointerEvent(event: React.PointerEvent<SVGSVGElement>) {
     const point = boardPoint(event.currentTarget, event.clientX, event.clientY);
     return {
@@ -97,7 +110,8 @@ export function BoardTargets({
       button: event.button,
       clientX: point.x,
       clientY: point.y,
-      currentTarget: event.currentTarget,
+      timeStamp: event.timeStamp,
+      currentTarget: svgViewportSurface(event.currentTarget),
       preventDefault: () => event.preventDefault(),
     };
   }
@@ -111,16 +125,7 @@ export function BoardTargets({
         clientY: point.y,
         deltaY: event.deltaY,
         deltaMode: event.deltaMode,
-        currentTarget: {
-          setPointerCapture: (id) => node.setPointerCapture(id),
-          hasPointerCapture: (id) => node.hasPointerCapture(id),
-          releasePointerCapture: (id) => node.releasePointerCapture(id),
-          getBoundingClientRect: () => ({
-            left: 0,
-            top: 0,
-            height: node.viewBox.baseVal.height,
-          }),
-        },
+        currentTarget: svgViewportSurface(node),
         preventDefault: () => event.preventDefault(),
       });
     };

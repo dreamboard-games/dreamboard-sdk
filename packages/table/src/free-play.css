@@ -3,15 +3,14 @@
 }
 .db-free-play-card {
   position: relative;
+  transform-origin: center;
 }
 .db-free-play-card[data-moving] {
   z-index: 40 !important;
 }
-.db-free-play-card[data-exhausted] {
-  rotate: 90deg;
-}
+.db-free-play-card[data-card-rotation] .db-free-play-markers > span,
 .db-free-play-card[data-exhausted] .db-free-play-markers > span {
-  rotate: -90deg;
+  rotate: calc(var(--db-card-rotation, 90deg) * -1);
 }
 .db-free-play-markers {
   position: absolute;

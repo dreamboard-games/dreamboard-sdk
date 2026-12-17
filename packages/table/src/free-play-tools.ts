@@ -20,6 +20,7 @@ import {
   type z,
 } from "@dreamboard-games/sdk/reducer";
 import {
+  freePlayCardRotation,
   freePlayCardSlotTargetId,
   parseFreePlayCardSlotTargetId,
   resolveComponentLocation,
@@ -244,6 +245,9 @@ export interface FreePlayTools<
   >;
   flip: GroupAction<C, S>;
   exhaust: GroupAction<C, S>;
+  rotateLeft: GroupAction<C, S>;
+  rotateRight: GroupAction<C, S>;
+  sendToBack: GroupAction<C, S>;
   addDamage: GroupAction<C, S>;
   removeDamage: GroupAction<C, S>;
   increaseCounter: CounterAction<C, S>;
@@ -334,7 +338,8 @@ export function freePlayTools<
       })),
   ];
   const markerAction = <const Z extends readonly Zone[]>(
-    kind: "exhaust" | "addDamage" | "removeDamage",
+    kind:
+      "exhaust" | "rotateLeft" | "rotateRight" | "addDamage" | "removeDamage",
     { zones }: { zones: Z },
   ) =>
     phase.interaction({
@@ -362,15 +367,36 @@ export function freePlayTools<
         );
         for (const id of input.params.cardIds) {
           const current = markers[id] ?? { exhausted: false, damage: 0 };
-          markers[id] =
-            kind === "exhaust"
-              ? { ...current, exhausted }
-              : {
-                  ...current,
-                  damage: current.damage + (kind === "addDamage" ? 1 : -1),
-                };
+          if (kind === "exhaust") {
+            markers[id] = {
+              exhausted,
+              damage: current.damage,
+            };
+          } else if (kind === "rotateLeft" || kind === "rotateRight") {
+            const delta = kind === "rotateRight" ? 90 : -90;
+            markers[id] = {
+              exhausted: false,
+              damage: current.damage,
+              rotation: freePlayCardRotation(current) + delta,
+            };
+          } else {
+            markers[id] = {
+              ...current,
+              damage: current.damage + (kind === "addDamage" ? 1 : -1),
+            };
+          }
         }
-        track(tx, input.playerId, { kind }, { markers });
+        track(
+          tx,
+          input.playerId,
+          {
+            kind,
+            ...(input.params.cardIds.length === 1
+              ? { cardId: input.params.cardIds[0] }
+              : {}),
+          },
+          { markers },
+        );
       },
     });
   function counterAction(
@@ -775,6 +801,46 @@ export function freePlayTools<
       });
     },
     exhaust: (options) => markerAction("exhaust", options),
+    rotateLeft: (options) => markerAction("rotateLeft", options),
+    rotateRight: (options) => markerAction("rotateRight", options),
+    sendToBack({ zones }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.sendToBack },
+        inputs: { cardIds: group(zones) },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const ordered = input.params.cardIds
+            .map((cardId) => {
+              const loc = tx.state.table.componentLocations[cardId];
+              if (loc?.type !== "InZone") return null;
+              const list = tx.state.table.zones[loc.zoneId]?.[loc.hostId] ?? [];
+              return {
+                cardId,
+                zoneId: loc.zoneId,
+                hostId: loc.hostId,
+                index: list.indexOf(cardId),
+              };
+            })
+            .filter((entry): entry is NonNullable<typeof entry> =>
+              Boolean(entry),
+            )
+            .sort((a, b) => a.index - b.index);
+          for (const { cardId, zoneId, hostId } of ordered) {
+            actions.moveComponentToZone({
+              componentId: cardId,
+              to: { zoneId, hostId },
+              position: "bottom",
+            });
+          }
+          track(actions, input.playerId, {
+            kind: "sendToBack",
+            ...(input.params.cardIds.length === 1
+              ? { cardId: input.params.cardIds[0] }
+              : {}),
+          });
+        },
+      });
+    },
     addDamage: (options) => markerAction("addDamage", options),
     removeDamage: (options) => markerAction("removeDamage", options),
     increaseCounter: (options: { counters: readonly Resource[] }) =>

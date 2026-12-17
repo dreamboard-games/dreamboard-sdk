@@ -16,6 +16,7 @@ export { freePlayCardSlotTargetId, parseFreePlayCardSlotTargetId };
 const marker = z.object({
   exhausted: z.boolean(),
   damage: z.int().nonnegative(),
+  rotation: z.int().optional(),
 });
 const componentHome = z.object({
   zoneId: z.string(),
@@ -30,9 +31,12 @@ const move = z.object({
     "playCard",
     "move",
     "reorder",
+    "sendToBack",
     "flip",
     "shuffle",
     "exhaust",
+    "rotateLeft",
+    "rotateRight",
     "addDamage",
     "removeDamage",
     "increaseCounter",
@@ -50,6 +54,15 @@ const move = z.object({
 export type FreePlayMove = z.infer<typeof move>;
 export type FreePlayMarker = z.infer<typeof marker>;
 export type FreePlayComponentHome = z.infer<typeof componentHome>;
+
+/** Effective card rotation in degrees (cumulative multiples of 90 for smooth spring turns). */
+export function freePlayCardRotation(
+  value: Pick<FreePlayMarker, "exhausted" | "rotation"> | undefined,
+): number {
+  if (!value) return 0;
+  if (typeof value.rotation === "number") return value.rotation;
+  return value.exhausted ? 90 : 0;
+}
 export type FreePlayState = {
   moves: Record<string, FreePlayMove>;
   markers: Record<string, FreePlayMarker>;

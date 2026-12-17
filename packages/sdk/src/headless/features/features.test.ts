@@ -28,8 +28,7 @@ import { createHexTopology } from "../../shared/hex-board.js";
 import { handFeature, type HandController, type HandOptions } from "./hand.js";
 import { boardFeature } from "./board.js";
 import { dragFeature } from "./drag.js";
-import { panZoomFeature } from "./pan-zoom.js";
-import type { PointerInput } from "./pointer-session.js";
+import { panZoomFeature, type ViewportPointerInput } from "./pan-zoom.js";
 import type { BoardDropTarget, DropTarget } from "../targets.js";
 
 /** This fixture's interactions have board inputs, so every target is on the board. */
@@ -300,7 +299,9 @@ function pointer() {
   return {
     surface,
     captured,
-    event: (value: Partial<PointerInput> = {}): PointerInput => ({
+    event: (
+      value: Partial<ViewportPointerInput> = {},
+    ): ViewportPointerInput => ({
       pointerId: 1,
       button: 0,
       clientX: 10,
@@ -586,6 +587,111 @@ describe("headless features", () => {
     expect(p.captured.size).toBe(0);
     props.onPointerDown(p.event());
     expect(p.captured.size).toBe(0);
+  });
+
+  it("supports two-finger pinch zoom around the midpoint and hands off smoothly to one-finger pan", () => {
+    const { game } = setup();
+    const p = pointer();
+    const props = game.viewport.getProps();
+    // Two fingers 100px apart centered at (100, 100).
+    props.onPointerDown(p.event({ pointerId: 1, clientX: 50, clientY: 100 }));
+    props.onPointerDown(p.event({ pointerId: 2, clientX: 150, clientY: 100 }));
+    expect(p.captured.size).toBe(2);
+    // Spread fingers to 200px apart while shifting midpoint by (+20, +10) to (120, 110).
+    props.onPointerMove(p.event({ pointerId: 1, clientX: 20, clientY: 110 }));
+    props.onPointerMove(p.event({ pointerId: 2, clientX: 220, clientY: 110 }));
+    expect(game.viewport.getTransform()).toEqual({
+      x: -80,
+      y: -90,
+      scale: 2,
+    });
+    // Lift finger 2: remaining finger 1 pans smoothly from current transform with no jump.
+    props.onPointerUp(p.event({ pointerId: 2, clientX: 220, clientY: 110 }));
+    expect(p.captured.size).toBe(1);
+    expect(game.viewport.getTransform()).toEqual({
+      x: -80,
+      y: -90,
+      scale: 2,
+    });
+    props.onPointerMove(p.event({ pointerId: 1, clientX: 35, clientY: 125 }));
+    expect(game.viewport.getTransform()).toEqual({
+      x: -65,
+      y: -75,
+      scale: 2,
+    });
+    // Disposal releases any active capture.
+    game.dispose();
+    expect(p.captured.size).toBe(0);
+  });
+
+  it("releases pointers on cancel and lost-capture when pointerId is an inherited getter", () => {
+    const { game } = setup();
+    const p = pointer();
+    const props = game.viewport.getProps();
+    const proto = {
+      get pointerId() {
+        return 7;
+      },
+    };
+    const nativeLikeCancel = Object.create(proto) as { pointerId: number };
+    props.onPointerDown(p.event({ pointerId: 7, clientX: 40, clientY: 40 }));
+    expect(p.captured.has(7)).toBe(true);
+    props.onPointerCancel(nativeLikeCancel);
+    expect(p.captured.has(7)).toBe(false);
+
+    props.onPointerDown(p.event({ pointerId: 7, clientX: 40, clientY: 40 }));
+    expect(p.captured.has(7)).toBe(true);
+    props.onLostPointerCapture(nativeLikeCancel);
+    expect(p.captured.has(7)).toBe(false);
+    game.dispose();
+  });
+
+  it("clamps pan offsets to viewport bounds and resets on double-tap when enabled", () => {
+    const game = createGameInstance()({
+      source: source(),
+      features: (core, context) => ({
+        viewport: panZoomFeature(core, context, {
+          minScale: 0.5,
+          maxScale: 3,
+          bounds: { width: 400, height: 400 },
+          doubleTapReset: true,
+        }),
+      }),
+    });
+    const p = pointer();
+    const props = game.viewport.getProps();
+    // At scale 1 with matching viewport/content bounds, panning cannot expose void.
+    props.onPointerDown(p.event({ pointerId: 1, clientX: 100, clientY: 100 }));
+    props.onPointerMove(p.event({ pointerId: 1, clientX: 200, clientY: 200 }));
+    props.onPointerUp(p.event({ pointerId: 1, clientX: 200, clientY: 200 }));
+    expect(game.viewport.getTransform()).toEqual({ x: 0, y: 0, scale: 1 });
+    // Zoom in to 2x and pan far past both edges: clamped to [-400, 0].
+    game.viewport.setTransform({ x: 150, y: -900, scale: 2 });
+    expect(game.viewport.getTransform()).toEqual({ x: 0, y: -400, scale: 2 });
+    // Zoom out to 0.5x: centered inside the 400x400 viewport at (100, 100).
+    game.viewport.setTransform({ x: 0, y: 0, scale: 0.5 });
+    expect(game.viewport.getTransform()).toEqual({
+      x: 100,
+      y: 100,
+      scale: 0.5,
+    });
+    // Quick double-tap resets back to initial transform.
+    game.viewport.setTransform({ x: -120, y: -80, scale: 2 });
+    props.onPointerDown(
+      p.event({ pointerId: 1, clientX: 50, clientY: 50, timeStamp: 1000 }),
+    );
+    props.onPointerUp(
+      p.event({ pointerId: 1, clientX: 50, clientY: 50, timeStamp: 1040 }),
+    );
+    expect(game.viewport.getTransform().scale).toBe(2);
+    props.onPointerDown(
+      p.event({ pointerId: 1, clientX: 52, clientY: 51, timeStamp: 1200 }),
+    );
+    props.onPointerUp(
+      p.event({ pointerId: 1, clientX: 52, clientY: 51, timeStamp: 1240 }),
+    );
+    expect(game.viewport.getTransform()).toEqual({ x: 0, y: 0, scale: 1 });
+    game.dispose();
   });
 
   it("routes a card drop atomically and leaves ordinary selection independent", () => {

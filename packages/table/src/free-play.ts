@@ -7,6 +7,7 @@ export {
 } from "./free-play-tools";
 export {
   freePlayView,
+  freePlayCardRotation,
   freePlayStateSchema,
   initialFreePlayState,
   freePlayCardSlotTargetId,

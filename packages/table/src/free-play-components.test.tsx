@@ -19,6 +19,7 @@ import {
   freePlayView,
   freePlayZoneProps,
   FreePlayCardFace,
+  FreePlayComponentsProvider,
   FreePlayPlayerTray,
   FreePlaySeat,
   FreePlayTableTray,
@@ -598,6 +599,110 @@ describe("Free Play dice, tokens, and card play slots", () => {
       expect(
         viewRef.current?.tokens?.find((t) => t.id === "wound")?.location,
       ).toEqual({ kind: "tray", zoneId: "token-tray", hostId: "table" });
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      source.dispose();
+      host.remove();
+    }
+  });
+
+  test("yields R hotkey to a focused pile shortcut when falling back to a selected die", async () => {
+    const { game } = buildFreePlayDiceGame();
+    const { GameProvider, useGame } = createTable<typeof game>();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const source = await localSource(game, { players: 2, seed: 12 });
+    const viewRef: { current: FreePlayView | null } = { current: null };
+
+    function Harness() {
+      const g = useGame();
+      viewRef.current = g.view;
+      return (
+        <FreePlayComponentsProvider>
+          <FreePlayTableTray view={g.view} />
+          <div className="db-card-pile" data-zone-actions-root="true">
+            <button type="button" data-testid="pile-focus">
+              Deck
+            </button>
+          </div>
+        </FreePlayComponentsProvider>
+      );
+    }
+
+    try {
+      await act(async () => {
+        root.render(
+          <GameProvider source={source}>
+            <Harness />
+          </GameProvider>,
+        );
+      });
+      await flush();
+
+      // Select hero-d6-1 so its popover opens (not hovered or dragged).
+      const dieBtn = host.querySelector<HTMLButtonElement>(
+        '[data-free-play-component-id="hero-d6-1"] button.db-die',
+      )!;
+      await act(async () => {
+        dieBtn.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            button: 0,
+            pointerId: 1,
+          }),
+        );
+        dieBtn.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            button: 0,
+            pointerId: 1,
+          }),
+        );
+        dieBtn.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, detail: 1 }),
+        );
+      });
+      await flush();
+      const rollsBefore =
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.rollCount ??
+        0;
+
+      // Focus inside a deck pile and press R: should yield to the pile shortcut instead of rolling the selected die.
+      const pileBtn = host.querySelector<HTMLButtonElement>(
+        '[data-testid="pile-focus"]',
+      )!;
+      pileBtn.focus();
+      const pileEvent = new KeyboardEvent("keydown", {
+        key: "r",
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(async () => {
+        pileBtn.dispatchEvent(pileEvent);
+      });
+      await flush();
+      expect(pileEvent.defaultPrevented).toBe(false);
+      expect(
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.rollCount,
+      ).toBe(rollsBefore);
+
+      // Pressing R while focus is outside a card/pile zone still rolls the selected die.
+      const freeEvent = new KeyboardEvent("keydown", {
+        key: "r",
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(async () => {
+        document.body.dispatchEvent(freeEvent);
+      });
+      await flush();
+      expect(freeEvent.defaultPrevented).toBe(true);
+      expect(
+        viewRef.current?.dice?.find((d) => d.id === "hero-d6-1")?.rollCount,
+      ).toBe(rollsBefore + 1);
     } finally {
       await act(async () => {
         root.unmount();

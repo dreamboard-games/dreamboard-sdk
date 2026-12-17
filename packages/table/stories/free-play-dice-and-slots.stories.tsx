@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { ShortcutBinding } from "@dreamboard-games/sdk";
 import {
   compileManifest,
   createGame,
@@ -442,6 +443,9 @@ const definition = model.assemble({
         place: tools.place({ from: cardZones, to: orderedZones }),
         shuffle: tools.shuffle({ zones: cardZones }),
         flip: tools.flip({ zones: cardZones }),
+        rotateLeft: tools.rotateLeft({ zones: cardZones }),
+        rotateRight: tools.rotateRight({ zones: cardZones }),
+        sendToBack: tools.sendToBack({ zones: cardZones }),
         increaseCounter: tools.increaseCounter({ counters: ["hp"] }),
         decreaseCounter: tools.decreaseCounter({ counters: ["hp"] }),
         ...freePlayComponentTools(play),
@@ -463,9 +467,51 @@ const layout = {
 
 function FreePlayDiceBoard() {
   const game = table.useGame();
+  const selected = game.cardSelection.cardIds;
+  const cardIdsFor = <T extends (typeof selected)[number]>(id: T) =>
+    selected.includes(id) ? [...selected] : [id];
+  const bindings: ShortcutBinding<typeof definition>[] = [
+    {
+      keys: ["f"],
+      label: "Flip card",
+      target: "card",
+      input: "cardIds",
+      kind: "interaction",
+      interaction: "play.flip",
+      inputs: ({ target }) => ({ cardIds: cardIdsFor(target.value) }),
+    },
+    {
+      keys: ["q"],
+      label: "Rotate left",
+      target: "card",
+      input: "cardIds",
+      kind: "interaction",
+      interaction: "play.rotateLeft",
+      inputs: ({ target }) => ({ cardIds: cardIdsFor(target.value) }),
+    },
+    {
+      keys: ["e"],
+      label: "Rotate right",
+      target: "card",
+      input: "cardIds",
+      kind: "interaction",
+      interaction: "play.rotateRight",
+      inputs: ({ target }) => ({ cardIds: cardIdsFor(target.value) }),
+    },
+    {
+      keys: ["b"],
+      label: "Send to back",
+      target: "card",
+      input: "cardIds",
+      kind: "interaction",
+      interaction: "play.sendToBack",
+      inputs: ({ target }) => ({ cardIds: cardIdsFor(target.value) }),
+    },
+  ];
   return (
     <table.GameTable
       className="db-free-play"
+      bindings={bindings}
       layout={layout}
       status={describeFreePlayMove(game.view, game.players.getAll())}
       tray={<FreePlayTableTray view={game.view} />}
