@@ -8,8 +8,58 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import type { TableZoneDefinition as TableZone } from "../types";
+import type {
+  TableSurfaceTexture,
+  TableZoneDefinition as TableZone,
+} from "../types";
 import type { ZoneHostId } from "@dreamboard-games/sdk";
+
+export const TABLE_SURFACE_TEXTURES = [
+  "felt",
+  "marbled",
+  "dots",
+  "linen",
+  "flat",
+] as const satisfies readonly TableSurfaceTexture[];
+
+export const DEFAULT_TABLE_SURFACE: TableSurfaceTexture = "felt";
+
+/** Resolve light/dark tone from a `#rgb` or `#rrggbb` table color for automatic contrast. */
+export function resolveTableTone(
+  color: string | undefined,
+): "light" | "dark" | undefined {
+  if (!color) return undefined;
+  const trimmed = color.trim();
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trimmed);
+  if (!match) return undefined;
+  const raw = match[1];
+  const hex =
+    raw.length === 3
+      ? raw[0] + raw[0] + raw[1] + raw[1] + raw[2] + raw[2]
+      : raw;
+  const r = Number.parseInt(hex.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(hex.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(hex.slice(4, 6), 16) / 255;
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.56 ? "light" : "dark";
+}
+
+export function tableColorVariables(tableColor: string | undefined): {
+  style?: CSSProperties;
+  tone?: "light" | "dark";
+} {
+  if (!tableColor) return {};
+  const tone = resolveTableTone(tableColor);
+  return {
+    tone,
+    style: {
+      "--table": tableColor,
+      ...(tone
+        ? { "--table-foreground": tone === "light" ? "#2b251e" : "#faf8f5" }
+        : {}),
+    } as CSSProperties,
+  };
+}
 
 export interface TablePlayer {
   readonly id: string;
@@ -36,6 +86,10 @@ export interface TableSurfaceProps<G = unknown> {
   readonly tray?: ReactNode;
   /** Optional compact personal tray strip (e.g. viewer's dice & tokens) shown in the bottom dock above the hand. */
   readonly playerTray?: ReactNode;
+  /** Optional custom table color overriding `--table` with automatic foreground contrast. */
+  readonly tableColor?: string;
+  /** Optional tabletop surface micro-texture; defaults to `"felt"`. */
+  readonly tableSurface?: TableSurfaceTexture;
 }
 
 /** Zones that wrap within the room they are given, as beside a seat. */
@@ -83,17 +137,29 @@ function ZoneArea({
 export function TableLayout({
   top,
   dock,
+  tableColor,
+  tableSurface = DEFAULT_TABLE_SURFACE,
   children,
 }: {
   /** Other players' seats and anything shared along the top edge. */
   readonly top?: ReactNode;
   /** The viewer's own area, usually a `TableDock`. */
   readonly dock?: ReactNode;
+  /** Optional custom table color overriding `--table`. */
+  readonly tableColor?: string;
+  /** Tabletop surface texture; defaults to `"felt"`. */
+  readonly tableSurface?: TableSurfaceTexture;
   /** `TableBand`s, top to bottom. */
   readonly children?: ReactNode;
 }) {
+  const { style, tone } = tableColorVariables(tableColor);
   return (
-    <div className="db-table-table">
+    <div
+      className="db-table-table"
+      data-table-surface={tableSurface}
+      data-table-tone={tone}
+      style={style}
+    >
       {top ? <div className="db-table-table-top">{top}</div> : null}
       <div className="db-table-table-middle">{children}</div>
       {dock}
@@ -295,6 +361,8 @@ export function TableSurface({
   utility,
   tray,
   playerTray,
+  tableColor,
+  tableSurface,
 }: TableSurfaceProps) {
   const text = useTableMessages();
   const references = zones.filter(
@@ -568,6 +636,8 @@ export function TableSurface({
   return (
     <TableLayout
       top={top}
+      tableColor={tableColor}
+      tableSurface={tableSurface}
       dock={
         <TableDock
           seat={viewer ? renderPlayer(viewer) : null}
@@ -678,6 +748,8 @@ export function TileTableSurface({
   utility,
   tray,
   playerTray,
+  tableColor,
+  tableSurface,
   renderTile = (player, cards) => (
     <div className="db-table-tile">
       {renderPlayer(player)}
@@ -700,6 +772,8 @@ export function TileTableSurface({
   );
   return (
     <TableLayout
+      tableColor={tableColor}
+      tableSurface={tableSurface}
       top={
         <div className="db-table-tile-top">
           <Slots

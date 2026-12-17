@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { expect, test } from "vitest";
 import {
+  resolveTableTone,
   TableSlot,
   TableSurface,
   TileTableSurface,
@@ -348,4 +349,40 @@ test("a zone reorders its own cards and routes incoming cards to its move fallba
   expect(
     zoneDropRoutes(zone, "A", [anotherZone], { reorder }).positionReorder,
   ).toBe(reorder);
+});
+
+test("TableSurface applies surface texture defaults, custom table color, and automatic light/dark tone", () => {
+  expect(resolveTableTone("#5c4334")).toBe("dark");
+  expect(resolveTableTone("#dfd6c5")).toBe("light");
+  expect(resolveTableTone("#fff")).toBe("light");
+  expect(resolveTableTone("navy")).toBeUndefined();
+
+  const defaultHtml = renderToStaticMarkup(
+    <TableSurface
+      zones={zones}
+      players={[{ id: "A", name: "Alice" }]}
+      viewerId="A"
+      controls={null}
+      renderPlayer={(player) => <b>{player.name}</b>}
+      renderZone={(zone) => <span>{zone.name}</span>}
+    />,
+  );
+  expect(defaultHtml).toContain('data-table-surface="felt"');
+
+  const customHtml = renderToStaticMarkup(
+    <TableSurface
+      zones={zones}
+      players={[{ id: "A", name: "Alice" }]}
+      viewerId="A"
+      tableColor="#dfd6c5"
+      tableSurface="marbled"
+      controls={null}
+      renderPlayer={(player) => <b>{player.name}</b>}
+      renderZone={(zone) => <span>{zone.name}</span>}
+    />,
+  );
+  expect(customHtml).toContain('data-table-surface="marbled"');
+  expect(customHtml).toContain('data-table-tone="light"');
+  expect(customHtml).toContain("--table:#dfd6c5");
+  expect(customHtml).toContain("--table-foreground:#2b251e");
 });

@@ -109,11 +109,22 @@ export interface TableZoneProps<G = unknown> {
     action: TableAction<G>,
   ) => void;
 }
+export type TableSurfaceTexture =
+  "felt" | "marbled" | "dots" | "linen" | "flat";
+
+export type CardActionsLayout = "menu" | "toolbar";
+
 export interface GameTableProps<G = unknown> {
   className?: string;
   ambient?: AmbientInput;
   bindings?: readonly ShortcutBinding<G>[];
   layout?: Partial<Record<IdOf<G, "zoneId">, ZoneLayout>>;
+  /** Optional hex color overriding `--table` with automatic light/dark foreground contrast. */
+  tableColor?: string;
+  /** Optional tabletop surface micro-texture; defaults to `"felt"`. */
+  tableSurface?: TableSurfaceTexture;
+  /** Card action popover layout. Free Play tables default to `"toolbar"`; custom games default to `"menu"`. */
+  cardActionsLayout?: CardActionsLayout;
   actions?: ReactNode;
   turn?: ReactNode;
   /** Optional compact shared tray strip (e.g. dice & tokens) shown above shared zones. */

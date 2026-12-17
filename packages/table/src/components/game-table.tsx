@@ -7,7 +7,8 @@ import {
 import { useAmbientMusic } from "../ambient";
 import { useGame, useGameShortcuts } from "../runtime";
 import type { GameTableProps, TableZoneDefinition, ZoneLayout } from "../types";
-import { TableSurface } from "./table-surface";
+import { TableSurface, tableColorVariables } from "./table-surface";
+import { CardActionsLayoutContext } from "./card-actions";
 import { TableZone } from "./zone";
 import { Controls, PendingAction, SeatSummary } from "./controls";
 import { DealShuffleCue } from "./pile-riffle";
@@ -27,6 +28,9 @@ export function GameTable({
   ambient,
   bindings = EMPTY_BINDINGS,
   layout,
+  tableColor,
+  tableSurface,
+  cardActionsLayout,
   renderZone,
   renderCard,
   renderPlayer,
@@ -83,59 +87,70 @@ export function GameTable({
     ) : null;
   }
   const dragging = Boolean(game.drag.active);
+  const resolvedActionsLayout =
+    cardActionsLayout ??
+    (/\bdb-free-play\b/.test(className) ? "toolbar" : "menu");
+  const { style: tableStyle, tone: tableTone } =
+    tableColorVariables(tableColor);
   return (
-    <FreePlayComponentsProvider>
-      <DealShuffleCue value={shuffle}>
-        <main
-          className={`db-table-game db-table ${className}`}
-          data-phase={game.phase.current ?? undefined}
-          data-dealing={dealing || undefined}
-          data-dragging={dragging || undefined}
-        >
-          <Surface
-            zones={[...definitions.values()]}
-            players={players}
-            viewerId={game.me.id}
-            renderZone={zoneSlot}
-            zoneCount={(zone, hostId) =>
-              game.zones.find(zone.id, hostId)?.count
-            }
-            dragging={dragging}
-            renderPlayer={(player) => {
-              const full = game.players.get(player.id);
-              return renderPlayer ? (
-                renderPlayer(full)
-              ) : (
-                <SeatSummary player={full} />
-              );
-            }}
-            utility={<Controls bindings={bindings} />}
-            tray={tray}
-            playerTray={playerTray}
-            controls={
-              <>
-                {actions}
-                {turn}
-              </>
-            }
-            attached={projected.flatMap(({ id, hostId }) => {
-              const zone = definitions.get(id);
-              if (zone?.scope !== "attached" || parseCardSlotHostId(hostId))
-                return [];
-              return [
-                <div key={JSON.stringify([id, hostId])}>
-                  {zoneSlot(zone, hostId)}
-                </div>,
-              ];
-            })}
-          />
-          {footer}
-          <p className="sr-only" role="status" aria-atomic="true">
-            {status}
-          </p>
-          <PendingAction />
-        </main>
-      </DealShuffleCue>
-    </FreePlayComponentsProvider>
+    <CardActionsLayoutContext.Provider value={resolvedActionsLayout}>
+      <FreePlayComponentsProvider>
+        <DealShuffleCue value={shuffle}>
+          <main
+            className={`db-table-game db-table ${className}`}
+            data-phase={game.phase.current ?? undefined}
+            data-dealing={dealing || undefined}
+            data-dragging={dragging || undefined}
+            data-table-tone={tableTone}
+            style={tableStyle}
+          >
+            <Surface
+              zones={[...definitions.values()]}
+              players={players}
+              viewerId={game.me.id}
+              renderZone={zoneSlot}
+              zoneCount={(zone, hostId) =>
+                game.zones.find(zone.id, hostId)?.count
+              }
+              dragging={dragging}
+              tableColor={tableColor}
+              tableSurface={tableSurface}
+              renderPlayer={(player) => {
+                const full = game.players.get(player.id);
+                return renderPlayer ? (
+                  renderPlayer(full)
+                ) : (
+                  <SeatSummary player={full} />
+                );
+              }}
+              utility={<Controls bindings={bindings} />}
+              tray={tray}
+              playerTray={playerTray}
+              controls={
+                <>
+                  {actions}
+                  {turn}
+                </>
+              }
+              attached={projected.flatMap(({ id, hostId }) => {
+                const zone = definitions.get(id);
+                if (zone?.scope !== "attached" || parseCardSlotHostId(hostId))
+                  return [];
+                return [
+                  <div key={JSON.stringify([id, hostId])}>
+                    {zoneSlot(zone, hostId)}
+                  </div>,
+                ];
+              })}
+            />
+            {footer}
+            <p className="sr-only" role="status" aria-atomic="true">
+              {status}
+            </p>
+            <PendingAction />
+          </main>
+        </DealShuffleCue>
+      </FreePlayComponentsProvider>
+    </CardActionsLayoutContext.Provider>
   );
 }
