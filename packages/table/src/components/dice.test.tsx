@@ -190,3 +190,60 @@ test("Dice supports legacy display props, per-die toggling, and bound interactio
     host.remove();
   }
 });
+
+test("tactile d6 tumbles as a 6-face 3D cube on rollKey change, settles into a beveled face, and exposes spent/active states", async () => {
+  vi.useFakeTimers();
+  const { Dice } = await import("./dice");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <Dice
+          variant="tactile"
+          rollKey={0}
+          dice={[
+            { id: "d1", value: null, label: "Die 1" },
+            { id: "d2", value: null, label: "Die 2" },
+          ]}
+        />,
+      );
+    });
+    expect(host.querySelectorAll(".db-die-bevel-shell")).toHaveLength(2);
+    expect(host.querySelector(".db-die-cube")).toBeNull();
+
+    await act(async () => {
+      root.render(
+        <Dice
+          variant="tactile"
+          rollKey={1}
+          dice={[
+            { id: "d1", value: 1, label: "Die 1", active: true },
+            { id: "d2", value: 5, label: "Die 2", spent: true },
+          ]}
+        />,
+      );
+    });
+
+    const dice = host.querySelectorAll(".db-die");
+    expect(dice[0]?.getAttribute("data-die-variant")).toBe("tactile");
+    expect(dice[0]?.getAttribute("data-rolling")).toBe("true");
+    expect(dice[0]?.getAttribute("data-active")).toBe("true");
+    expect(dice[1]?.getAttribute("data-spent")).toBe("true");
+    expect(host.querySelectorAll(".db-die-cube")).toHaveLength(2);
+    expect(dice[0]?.querySelectorAll(".db-die-face")).toHaveLength(6);
+
+    await act(async () => {
+      vi.advanceTimersByTime(850);
+    });
+    expect(dice[0]?.getAttribute("data-rolling")).toBeNull();
+    expect(dice[1]?.getAttribute("data-rolling")).toBeNull();
+    expect(host.querySelectorAll(".db-die-bevel-shell")).toHaveLength(2);
+    expect(dice[0]?.querySelectorAll(".db-die-pip-one")).toHaveLength(1);
+    expect(dice[1]?.querySelectorAll(".db-die-pip")).toHaveLength(5);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

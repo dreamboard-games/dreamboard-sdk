@@ -23,7 +23,11 @@ type SynthCue =
 
 export type FeedbackCue = SampleCue | SynthCue;
 
+export type FeedbackSoundPack = "default" | "wood";
+
 export interface FeedbackOptions {
+  /** Acoustic voice preset for tabletop cues. `"wood"` tunes dice and piece impacts for wooden boards and meeples. */
+  soundPack?: FeedbackSoundPack;
   sounds?: Partial<
     Record<
       FeedbackCue,
@@ -178,17 +182,114 @@ function playTone(
   }
 }
 
+function playWoodKnock(
+  context: AudioContext,
+  output: AudioNode,
+  at: number,
+  options: {
+    baseHz: number;
+    gain: number;
+    duration?: number;
+    clickHz?: number;
+    clickGain?: number;
+  },
+) {
+  const duration = options.duration ?? 0.048;
+  playTone(context, output, at, {
+    frequency: options.baseHz,
+    endFrequency: options.baseHz * 0.62,
+    duration,
+    gain: options.gain,
+    type: "triangle",
+    filterHz: 1150,
+  });
+  playTone(context, output, at, {
+    frequency: options.baseHz * 1.92,
+    endFrequency: options.baseHz * 1.38,
+    duration: duration * 0.45,
+    gain: options.gain * 0.42,
+    type: "sine",
+    filterHz: 1750,
+  });
+  playNoiseBurst(context, output, at, {
+    duration: 0.015,
+    frequency: options.clickHz ?? 1450,
+    q: 2.0,
+    gain: options.clickGain ?? options.gain * 0.72,
+    attack: 0.002,
+  });
+}
+
+function playDiceRollSequence(
+  context: AudioContext,
+  output: AudioNode,
+  now: number,
+  wood: boolean,
+) {
+  // Subtle cup-shake / board-roll friction bed during initial acceleration.
+  playNoiseBurst(context, output, now, {
+    duration: wood ? 0.24 : 0.16,
+    frequency: wood ? 740 : 1120,
+    endFrequency: wood ? 1050 : 1480,
+    q: 1.5,
+    gain: wood ? 0.045 : 0.032,
+    attack: 0.015,
+  });
+
+  const bounces = wood
+    ? [
+        { offset: 0.0, hz: 420, gain: 0.078, clickHz: 1850 },
+        { offset: 0.065, hz: 510, gain: 0.088, clickHz: 2100 },
+        { offset: 0.13, hz: 465, gain: 0.095, clickHz: 1950 },
+        { offset: 0.195, hz: 545, gain: 0.082, clickHz: 2200 },
+        { offset: 0.27, hz: 440, gain: 0.092, clickHz: 1750 },
+        { offset: 0.355, hz: 490, gain: 0.075, clickHz: 1820 },
+        { offset: 0.455, hz: 385, gain: 0.088, clickHz: 1520 },
+        { offset: 0.565, hz: 325, gain: 0.105, clickHz: 1280 },
+        { offset: 0.655, hz: 285, gain: 0.095, clickHz: 1120 },
+      ]
+    : [
+        { offset: 0.0, hz: 355, gain: 0.088, clickHz: 1950 },
+        { offset: 0.055, hz: 420, gain: 0.084, clickHz: 2200 },
+        { offset: 0.12, hz: 370, gain: 0.08, clickHz: 1820 },
+        { offset: 0.195, hz: 335, gain: 0.085, clickHz: 1620 },
+        { offset: 0.285, hz: 285, gain: 0.098, clickHz: 1380 },
+        { offset: 0.38, hz: 235, gain: 0.108, clickHz: 1180 },
+      ];
+
+  for (const hit of bounces) {
+    playWoodKnock(context, output, now + hit.offset, {
+      baseHz: hit.hz,
+      gain: hit.gain,
+      duration: wood ? 0.044 : 0.036,
+      clickHz: hit.clickHz,
+      clickGain: hit.gain * 0.85,
+    });
+  }
+}
+
 function playSynthCue(
   context: AudioContext,
   output: AudioNode,
   cue: SynthCue,
   step: number,
+  soundPack: FeedbackSoundPack = "default",
 ) {
   const now = context.currentTime;
   const clampedStep = Math.max(0, Math.min(step, 8));
   const pitchScale = 2 ** (clampedStep / 12);
+  const wood = soundPack === "wood";
   switch (cue) {
     case "button.tap":
+      if (wood) {
+        playWoodKnock(context, output, now, {
+          baseHz: 290,
+          gain: 0.095,
+          duration: 0.042,
+          clickHz: 1420,
+        });
+        return;
+      }
       playNoiseBurst(context, output, now, {
         duration: 0.018,
         frequency: 1550,
@@ -205,6 +306,15 @@ function playSynthCue(
       });
       return;
     case "card.select":
+      if (wood) {
+        playWoodKnock(context, output, now, {
+          baseHz: 460 * (1 + (pitchScale - 1) * 0.2),
+          gain: 0.085,
+          duration: 0.036,
+          clickHz: 1950,
+        });
+        return;
+      }
       playNoiseBurst(context, output, now, {
         duration: 0.016,
         frequency: 2300,
@@ -241,6 +351,21 @@ function playSynthCue(
       });
       return;
     case "card.invalid":
+      if (wood) {
+        playWoodKnock(context, output, now, {
+          baseHz: 165,
+          gain: 0.12,
+          duration: 0.062,
+          clickHz: 680,
+        });
+        playWoodKnock(context, output, now + 0.082, {
+          baseHz: 132,
+          gain: 0.11,
+          duration: 0.072,
+          clickHz: 560,
+        });
+        return;
+      }
       playTone(context, output, now, {
         frequency: 130,
         endFrequency: 72,
@@ -333,27 +458,7 @@ function playSynthCue(
       });
       return;
     case "dice.roll":
-      [
-        { offset: 0, freq: 1850, toneHz: 320, gain: 0.095 },
-        { offset: 0.055, freq: 2150, toneHz: 370, gain: 0.085 },
-        { offset: 0.125, freq: 1650, toneHz: 290, gain: 0.08 },
-        { offset: 0.21, freq: 1200, toneHz: 215, gain: 0.11 },
-      ].forEach(({ offset, freq, toneHz, gain }) => {
-        playNoiseBurst(context, output, now + offset, {
-          duration: 0.022,
-          frequency: freq,
-          q: 2.1,
-          gain,
-        });
-        playTone(context, output, now + offset, {
-          frequency: toneHz,
-          endFrequency: toneHz * 0.58,
-          duration: 0.032,
-          gain: gain * 0.85,
-          type: "triangle",
-          filterHz: 1400,
-        });
-      });
+      playDiceRollSequence(context, output, now, wood);
       return;
     case "dice.pickup":
       // Crisp, dry resin lift off felt/cardstock: tiny high-Q click + short muted body tap.
@@ -409,6 +514,16 @@ function playSynthCue(
       });
       return;
     case "piece.hop": {
+      if (wood) {
+        const baseHz = 300 + clampedStep * 28;
+        playWoodKnock(context, output, now, {
+          baseHz,
+          gain: 0.115,
+          duration: 0.054,
+          clickHz: 1500 + clampedStep * 65,
+        });
+        return;
+      }
       const hopHz = (460 + clampedStep * 45) * (1 + (pitchScale - 1) * 0.15);
       playNoiseBurst(context, output, now, {
         duration: 0.015,
@@ -428,6 +543,23 @@ function playSynthCue(
       return;
     }
     case "piece.slide":
+      if (wood) {
+        playNoiseBurst(context, output, now, {
+          duration: 0.14,
+          frequency: 420,
+          endFrequency: 780,
+          q: 1.5,
+          gain: 0.085,
+          attack: 0.02,
+        });
+        playWoodKnock(context, output, now + 0.115, {
+          baseHz: 265,
+          gain: 0.11,
+          duration: 0.052,
+          clickHz: 1320,
+        });
+        return;
+      }
       playNoiseBurst(context, output, now, {
         duration: 0.18,
         frequency: 380,
@@ -578,7 +710,13 @@ export function feedbackFeature<G>(
         .catch(() => {});
       return;
     }
-    playSynthCue(context, destination, cue as SynthCue, step);
+    playSynthCue(
+      context,
+      destination,
+      cue as SynthCue,
+      step,
+      options.soundPack,
+    );
   }
   function playFrame(cue?: FeedbackCue, haptic?: HapticStyle, step = 0) {
     if (!prefs()?.suppressFrameFeedback) play(cue, haptic, step);

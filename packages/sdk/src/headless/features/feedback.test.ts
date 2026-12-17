@@ -302,4 +302,38 @@ describe("feedbackFeature", () => {
     expect(audio.decoded.length).toBe(0);
     game.dispose();
   });
+
+  it("synthesizes warm wooden knocks and extended dice bounces when soundPack is 'wood'", () => {
+    const audio = createFakeAudioContext();
+    const env = createFakeEnvironment();
+    vi.stubGlobal("AudioContext", audio.FakeAudioContext);
+    vi.stubGlobal("document", env.doc);
+    vi.stubGlobal("window", env.win);
+
+    const game = createGameInstance()({
+      source: env.source,
+      features: (core) => ({
+        feedback: feedbackFeature(core, { soundPack: "wood" }),
+      }),
+    });
+    game.feedback.enable();
+    env.unlock();
+
+    const woodCues: FeedbackCue[] = [
+      "button.tap",
+      "card.select",
+      "card.invalid",
+      "dice.roll",
+      "piece.hop",
+      "piece.slide",
+    ];
+    for (const cue of woodCues) {
+      game.feedback.play(cue, undefined, 1);
+    }
+
+    // Wooden dice.roll plays 9 resonant bounces (each with 2 oscillators) + wood impacts for other cues.
+    expect(audio.oscillators.length).toBeGreaterThanOrEqual(24);
+    expect(audio.bufferSources.length).toBeGreaterThanOrEqual(12);
+    game.dispose();
+  });
 });
