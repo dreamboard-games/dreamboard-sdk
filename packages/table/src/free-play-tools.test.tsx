@@ -1265,14 +1265,20 @@ it("rotates cards in 90-degree increments (cumulative CCW/CW) and sends cards to
 
   function Probe() {
     const g = useGame();
-    const card = g.zones
-      .get("hand", g.me!.id)
-      .getCards()
-      .find((entry) => entry.id === firstCardId)!;
+    const cards = g.zones.get("hand", g.me!.id).getCards();
+    const card = cards.find((entry) => entry.id === firstCardId)!;
     return (
       <>
         <button onClick={() => g.cardSelection.toggle(card.id)}>
           Select first
+        </button>
+        <button
+          data-testid="select-reverse"
+          onClick={() =>
+            cards.length >= 2 && g.cardSelection.set([cards[1].id, cards[0].id])
+          }
+        >
+          Select reverse
         </button>
         <FreePlayCardFace card={card} view={g.view} />
         <FreePlaySelectionBar />
@@ -1350,6 +1356,36 @@ it("rotates cards in 90-degree increments (cumulative CCW/CW) and sends cards to
       source.inspect().frame.zones.hand["player-1"]?.cardIds ?? [];
     expect(afterOrder[0]).toBe(secondCardId);
     expect(afterOrder[afterOrder.length - 1]).toBe(firstCardId);
+
+    // Draw one more card so hand has >= 3 cards, select [b, a] in reverse order via UI,
+    // and verify their original zone order [a, b] is preserved at the back.
+    await act(async () => {
+      await source.apply({
+        actor: { seat: 0 },
+        interactionId: "draw",
+        params: {
+          source: freePlaySlotId("deck", "table"),
+          destination: handSlot,
+        },
+      });
+    });
+    const beforeMulti =
+      source.inspect().frame.zones.hand["player-1"]?.cardIds ?? [];
+    expect(beforeMulti.length).toBeGreaterThanOrEqual(3);
+    const [a, b, c] = beforeMulti;
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>('[data-testid="select-reverse"]')!
+        .click(),
+    );
+    const multiSendBtn = Array.from(
+      host.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((btn) => btn.textContent === "Send to back");
+    await act(async () => multiSendBtn!.click());
+    const multiOrder =
+      source.inspect().frame.zones.hand["player-1"]?.cardIds ?? [];
+    expect(multiOrder[0]).toBe(c);
+    expect(multiOrder.slice(-2)).toEqual([a, b]);
   } finally {
     await act(async () => root.unmount());
     source.dispose();

@@ -809,12 +809,26 @@ export function freePlayTools<
         inputs: { cardIds: group(zones) },
         reduce({ tx, input }) {
           const actions: PhysicalTx = tx;
-          for (const cardId of input.params.cardIds) {
-            const loc = tx.state.table.componentLocations[cardId];
-            if (loc?.type !== "InZone") continue;
+          const ordered = input.params.cardIds
+            .map((cardId) => {
+              const loc = tx.state.table.componentLocations[cardId];
+              if (loc?.type !== "InZone") return null;
+              const list = tx.state.table.zones[loc.zoneId]?.[loc.hostId] ?? [];
+              return {
+                cardId,
+                zoneId: loc.zoneId,
+                hostId: loc.hostId,
+                index: list.indexOf(cardId),
+              };
+            })
+            .filter((entry): entry is NonNullable<typeof entry> =>
+              Boolean(entry),
+            )
+            .sort((a, b) => a.index - b.index);
+          for (const { cardId, zoneId, hostId } of ordered) {
             actions.moveComponentToZone({
               componentId: cardId,
-              to: { zoneId: loc.zoneId, hostId: loc.hostId },
+              to: { zoneId, hostId },
               position: "bottom",
             });
           }

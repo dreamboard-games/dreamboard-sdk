@@ -624,6 +624,28 @@ describe("headless features", () => {
     expect(p.captured.size).toBe(0);
   });
 
+  it("releases pointers on cancel and lost-capture when pointerId is an inherited getter", () => {
+    const { game } = setup();
+    const p = pointer();
+    const props = game.viewport.getProps();
+    const proto = {
+      get pointerId() {
+        return 7;
+      },
+    };
+    const nativeLikeCancel = Object.create(proto) as { pointerId: number };
+    props.onPointerDown(p.event({ pointerId: 7, clientX: 40, clientY: 40 }));
+    expect(p.captured.has(7)).toBe(true);
+    props.onPointerCancel(nativeLikeCancel);
+    expect(p.captured.has(7)).toBe(false);
+
+    props.onPointerDown(p.event({ pointerId: 7, clientX: 40, clientY: 40 }));
+    expect(p.captured.has(7)).toBe(true);
+    props.onLostPointerCapture(nativeLikeCancel);
+    expect(p.captured.has(7)).toBe(false);
+    game.dispose();
+  });
+
   it("clamps pan offsets to viewport bounds and resets on double-tap when enabled", () => {
     const game = createGameInstance()({
       source: source(),

@@ -330,13 +330,17 @@ export function panZoomFeature<G>(
       },
       onPointerCancel(event?: Pick<ViewportPointerInput, "pointerId">) {
         finishPointer(
-          event ? { ...event, clientX: 0, clientY: 0 } : undefined,
+          event
+            ? { pointerId: event.pointerId, clientX: 0, clientY: 0 }
+            : undefined,
           true,
         );
       },
       onLostPointerCapture(event?: Pick<ViewportPointerInput, "pointerId">) {
         finishPointer(
-          event ? { ...event, clientX: 0, clientY: 0 } : undefined,
+          event
+            ? { pointerId: event.pointerId, clientX: 0, clientY: 0 }
+            : undefined,
           true,
         );
       },
