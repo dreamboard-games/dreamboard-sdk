@@ -141,7 +141,7 @@ const TACTILE_CUBE_FACES = [
 ] as const;
 
 function TactileD6Pips({ value }: { value: number }) {
-  const pips = D6_PIPS[value] ?? D6_PIPS[1]!;
+  const pips = D6_PIPS[value] ?? D6_PIPS[1];
   return (
     <svg
       viewBox="0 0 48 48"
@@ -182,7 +182,7 @@ function TactileD6Face({
       : null;
   const displayFace = numericValue ?? (staggerIndex % 6) + 1;
   const endRotation =
-    TACTILE_FACE_ROTATIONS[displayFace] ?? TACTILE_FACE_ROTATIONS[1]!;
+    TACTILE_FACE_ROTATIONS[displayFace] ?? TACTILE_FACE_ROTATIONS[1];
 
   if (rolling) {
     const cubeStyle = {
