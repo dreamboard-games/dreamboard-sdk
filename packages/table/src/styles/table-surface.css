@@ -14,6 +14,32 @@
   --surface-hand-w: var(--card-w-hand, clamp(5.5rem, min(28cqi, 14cqh), 11rem));
   /* A row's cards shrink no further than this; below it the middle scrolls. */
   --card-min: 3rem;
+  --table-lamp-center: rgb(255 248 234 / 0.11);
+  --table-lamp-edge: rgb(0 0 0 / 0.32);
+  --table-pattern-ink: color-mix(
+    in srgb,
+    var(--surface-foreground) 14%,
+    transparent
+  );
+  --table-weave-a: color-mix(
+    in srgb,
+    var(--surface-foreground) 4.5%,
+    transparent
+  );
+  --table-weave-b: rgb(0 0 0 / 0.08);
+  --table-marble-light: rgb(255 248 234 / 0.09);
+  --table-marble-dark: rgb(0 0 0 / 0.15);
+  --table-frame-outer: color-mix(
+    in srgb,
+    var(--surface-foreground) 13%,
+    transparent
+  );
+  --table-frame-stitch: color-mix(
+    in srgb,
+    var(--surface-foreground) 17%,
+    transparent
+  );
+  position: relative;
   container-type: size;
   display: flex;
   flex-direction: column;
@@ -24,9 +50,148 @@
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  background: var(--surface-table);
+  background-color: var(--surface-table);
+  background-image:
+    radial-gradient(
+      ellipse 72% 64% at 50% 40%,
+      var(--table-lamp-center) 0%,
+      transparent 56%,
+      var(--table-lamp-edge) 100%
+    ),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+  background-size:
+    100% 100%,
+    140px 140px;
   color: var(--surface-foreground);
   font-family: ui-rounded, system-ui, sans-serif;
+}
+
+.db-table-table[data-table-tone="light"] {
+  --table-lamp-center: rgb(255 252 245 / 0.34);
+  --table-lamp-edge: rgb(74 56 34 / 0.18);
+  --table-pattern-ink: rgb(42 34 24 / 0.15);
+  --table-weave-a: rgb(255 255 255 / 0.22);
+  --table-weave-b: rgb(58 46 32 / 0.075);
+  --table-marble-light: rgb(255 254 250 / 0.36);
+  --table-marble-dark: rgb(92 72 46 / 0.1);
+}
+
+.db-table-table[data-table-surface="marbled"] {
+  background-image:
+    radial-gradient(
+      ellipse 72% 64% at 50% 40%,
+      var(--table-lamp-center) 0%,
+      transparent 56%,
+      var(--table-lamp-edge) 100%
+    ),
+    radial-gradient(
+      ellipse 46% 38% at 22% 28%,
+      var(--table-marble-light) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 42% 48% at 78% 24%,
+      var(--table-marble-dark) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 52% 42% at 68% 76%,
+      var(--table-marble-light) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 44% 38% at 26% 78%,
+      var(--table-marble-dark) 0%,
+      transparent 70%
+    ),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/></filter><rect width='160' height='160' filter='url(%23m)'/></svg>");
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    160px 160px;
+}
+
+.db-table-table[data-table-surface="dots"] {
+  background-image:
+    radial-gradient(
+      ellipse 72% 64% at 50% 40%,
+      var(--table-lamp-center) 0%,
+      transparent 56%,
+      var(--table-lamp-edge) 100%
+    ),
+    radial-gradient(circle, var(--table-pattern-ink) 1.2px, transparent 1.2px);
+  background-size:
+    100% 100%,
+    24px 24px;
+  background-position:
+    0 0,
+    center center;
+}
+
+.db-table-table[data-table-surface="linen"] {
+  background-image:
+    radial-gradient(
+      ellipse 72% 64% at 50% 40%,
+      var(--table-lamp-center) 0%,
+      transparent 56%,
+      var(--table-lamp-edge) 100%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      var(--table-weave-a) 0 1px,
+      transparent 1px 6px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      var(--table-weave-b) 0 1px,
+      transparent 1px 6px
+    );
+  background-size:
+    100% 100%,
+    auto,
+    auto;
+}
+
+.db-table-table[data-table-surface="flat"] {
+  background-image: radial-gradient(
+    ellipse 72% 64% at 50% 40%,
+    var(--table-lamp-center) 0%,
+    transparent 56%,
+    var(--table-lamp-edge) 100%
+  );
+  background-size: 100% 100%;
+}
+
+/* Inset stitched playmat border: frames the table without blocking interaction. */
+.db-table-table::before,
+.db-table-table::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.db-table-table::before {
+  inset: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--table-frame-outer);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+
+.db-table-table::after {
+  inset: 15px;
+  border-radius: 10px;
+  border: 1px dashed var(--table-frame-stitch);
+}
+
+.db-table-table-top,
+.db-table-table-middle,
+.db-table-dock {
+  position: relative;
+  z-index: 1;
 }
 
 /* Zero specificity lets individual regions choose a different size or palette. */

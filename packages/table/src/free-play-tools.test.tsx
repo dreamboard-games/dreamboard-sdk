@@ -7,6 +7,11 @@ import {
   z,
 } from "@dreamboard-games/sdk/reducer";
 import { zoneDropRoutes } from "./components/zone";
+import {
+  CardActions,
+  CardActionsLayoutContext,
+  ZoneCardActions,
+} from "./components/card-actions";
 import { localSource } from "@dreamboard-games/sdk/testing";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -256,6 +261,8 @@ const game = model.assemble({
         flip: unrestricted.flip({ zones: ["hand"] }),
         rotateLeft: unrestricted.rotateLeft({ zones: ["hand", "table"] }),
         rotateRight: unrestricted.rotateRight({ zones: ["hand", "table"] }),
+        addDamage: unrestricted.addDamage({ zones: ["table"] }),
+        removeDamage: unrestricted.removeDamage({ zones: ["table"] }),
         sendToBack: unrestricted.sendToBack({
           zones: ["hand", "deck", "table"],
         }),
@@ -1386,6 +1393,105 @@ it("rotates cards in 90-degree increments (cumulative CCW/CW) and sends cards to
       source.inspect().frame.zones.hand["player-1"]?.cardIds ?? [];
     expect(multiOrder[0]).toBe(c);
     expect(multiOrder.slice(-2)).toEqual([a, b]);
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
+  }
+});
+
+it("renders Free Play CardActions as a floating toolbar with paired Rotate, Damage stepper, and More overflow", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider } = createTable<typeof game>();
+  await source.apply({
+    actor: { seat: 0 },
+    interactionId: "finish",
+    params: {},
+  });
+  const tableCardId = "lead";
+  const anchor = document.createElement("button");
+  anchor.style.setProperty("--table", "#5c4334");
+  host.append(anchor);
+
+  const onInspect = vi.fn();
+  const onClose = vi.fn();
+  const bindings = freePlayZoneProps(
+    { id: "table", layout: { display: "row" } },
+    "table",
+    { move: "sandbox.move" },
+  );
+
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <CardActionsLayoutContext.Provider value="toolbar">
+            <ZoneCardActions.Provider value={bindings}>
+              <CardActions
+                cardId={tableCardId}
+                anchor={anchor}
+                onInspect={onInspect}
+                onClose={onClose}
+              />
+            </ZoneCardActions.Provider>
+          </CardActionsLayoutContext.Provider>
+        </GameProvider>,
+      ),
+    );
+    const toolbar = document.body.querySelector<HTMLElement>(
+      '.db-card-toolbar[data-layout="toolbar"]',
+    );
+    expect(toolbar).not.toBeNull();
+    expect(toolbar!.querySelector(".db-card-action-arrow")).toBeNull();
+
+    const rotateGroup = toolbar!.querySelector(
+      '[role="group"][aria-label="Rotate"]',
+    );
+    expect(rotateGroup).not.toBeNull();
+    expect(
+      rotateGroup!.querySelector('[role="menuitem"][aria-label="Rotate left"]'),
+    ).not.toBeNull();
+    expect(
+      rotateGroup!.querySelector(
+        '[role="menuitem"][aria-label="Rotate right"]',
+      ),
+    ).not.toBeNull();
+
+    const damageGroup = toolbar!.querySelector(
+      '[role="group"][aria-label="Damage"]',
+    );
+    expect(damageGroup).not.toBeNull();
+    expect(damageGroup!.querySelector(".db-toolbar-count")?.textContent).toBe(
+      "0",
+    );
+    const decItem = damageGroup!.querySelector(
+      '[role="menuitem"][aria-label="−1 damage"]',
+    );
+    expect(decItem).not.toBeNull();
+    expect(decItem!.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      damageGroup!.querySelector('[role="menuitem"][aria-label="+1 damage"]'),
+    ).not.toBeNull();
+
+    const inspectItem = toolbar!.querySelector(
+      '[role="menuitem"][aria-label="Inspect card"]',
+    );
+    expect(inspectItem).not.toBeNull();
+    expect(inspectItem!.textContent).toBe("Inspect");
+
+    // Send to back is tucked into the More overflow popover until opened
+    expect(toolbar!.querySelector(".db-toolbar-overflow")).toBeNull();
+    const moreBtn = toolbar!.querySelector<HTMLButtonElement>(
+      'button[aria-label="More actions"]',
+    );
+    expect(moreBtn).not.toBeNull();
+    await act(async () => moreBtn!.click());
+    const overflow = toolbar!.querySelector(".db-toolbar-overflow");
+    expect(overflow).not.toBeNull();
+    expect(overflow!.textContent).toContain("Send to back");
   } finally {
     await act(async () => root.unmount());
     source.dispose();

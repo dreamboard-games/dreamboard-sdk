@@ -16,24 +16,11 @@
   margin: 0;
 }
 
-/* The live table is lit felt: a soft spotlight on the play area, darker
-   toward the edges, with a fine grain. */
+/* The live table inherits the surface texture, lamp lighting, and inset playmat
+   frame from table-surface.css so custom colors and textures match Studio preview. */
 .db-table-game .db-table-table {
   --card-w-pile: var(--card-w);
   padding-top: env(safe-area-inset-top);
-  background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"),
-    radial-gradient(
-      60% 50% at 50% 42%,
-      color-mix(in oklab, #ffd9a8 14%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse at 50% 40%,
-      color-mix(in oklab, var(--brand) 46%, #332e2a),
-      var(--table) 70%,
-      color-mix(in oklab, var(--table) 70%, #000) 100%
-    );
 }
 
 .db-table-game .db-table-zone {
@@ -64,8 +51,21 @@
   min-height: calc(var(--card-w) / (var(--card-aspect)) + 2rem);
   padding: 1.5rem 0.5rem 0.5rem;
   border-radius: var(--row-radius);
-  background: linear-gradient(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.08));
-  box-shadow: var(--recess);
+  background: linear-gradient(rgb(0 0 0 / 0.17), rgb(0 0 0 / 0.09));
+  box-shadow:
+    var(--recess),
+    inset 0 0 0 1px
+      color-mix(in srgb, var(--surface-foreground) 8%, transparent);
+}
+
+.db-table-game
+  .db-table-table[data-table-tone="light"]
+  .db-table-zone[data-display="row"] {
+  background: linear-gradient(rgb(58 44 28 / 0.085), rgb(58 44 28 / 0.045));
+  box-shadow:
+    inset 0 2px 6px rgb(58 44 28 / 0.11),
+    inset 0 0 0 1px rgb(58 44 28 / 0.12),
+    inset 0 -1px 0 rgb(255 255 255 / 0.35);
 }
 
 /* Compact empty opponent, secondary, and viewer table mats stay thin and stationary. */
@@ -119,6 +119,10 @@
     color-mix(in srgb, #000 22%, transparent),
     transparent
   );
+}
+
+.db-table-game .db-table-table[data-table-tone="light"] .db-table-dock {
+  background: linear-gradient(to top, rgb(58 44 28 / 0.11), transparent);
 }
 
 .db-table-game .db-table-hand-zone {
