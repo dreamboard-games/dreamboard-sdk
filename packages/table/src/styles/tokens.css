@@ -135,13 +135,16 @@
     box-shadow: none;
   }
   /* Holds the card's shape until the image loads and reports its own, so a
-     newly shown face never collapses the layout around it. */
+     newly shown face never collapses the layout around it. Keep elevation on
+     box-shadow instead of filter: drop-shadow() so iOS/iPadOS Safari never
+     nests a card-wrapper filter over an image filter. */
   .db-image-card > img {
     display: block;
     width: 100%;
     height: auto;
     aspect-ratio: auto var(--card-aspect);
-    filter: drop-shadow(-1px 2px 4px rgb(0 0 0 / 0.28));
+    border-radius: var(--card-radius);
+    box-shadow: -1px 2px 4px rgb(0 0 0 / 0.28);
   }
   .db-card[data-suit="hearts"],
   .db-card[data-suit="diamonds"] {

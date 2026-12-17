@@ -1110,9 +1110,16 @@ button.db-table-zone-label::after {
 
 /* ── Directional swipe gesture & ghost ── */
 [data-swipe] {
-  touch-action: pan-x pinch-zoom;
+  touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+[data-swipe][data-swipe-scroll="x"] {
+  touch-action: pan-x pinch-zoom;
+}
+[data-swipe][data-returning] {
+  opacity: 0.3;
 }
 .db-card-swipe-ghost {
   position: fixed;
@@ -1121,20 +1128,32 @@ button.db-table-zone-label::after {
   justify-items: center;
   gap: 0.4rem;
   pointer-events: none;
-  opacity: 0.92;
-  transform: scale(1.04);
-  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.42));
-  transition: transform 120ms ease;
-}
-.db-card-swipe-ghost[data-ready] {
-  transform: scale(1.08);
+  opacity: 0.96;
+  will-change: transform;
+  transform-origin: center center;
 }
 .db-card-swipe-ghost[data-settling] {
   opacity: 1;
   transform: none;
 }
+.db-card-swipe-ghost[data-returning] {
+  opacity: 1;
+  transition:
+    transform 210ms cubic-bezier(0.2, 0.9, 0.3, 1),
+    opacity 180ms ease;
+}
 .db-card-swipe-face {
   width: 100%;
+  border-radius: var(--card-radius);
+  box-shadow: 0 14px 28px rgb(0 0 0 / 0.44);
+  transition: box-shadow 120ms ease;
+}
+.db-card-swipe-ghost[data-ready] .db-card-swipe-face {
+  box-shadow: 0 18px 34px rgb(0 0 0 / 0.5);
+}
+.db-card-swipe-ghost[data-settling] .db-card-swipe-face,
+.db-card-swipe-ghost[data-returning] .db-card-swipe-face {
+  box-shadow: 0 8px 16px rgb(0 0 0 / 0.32);
 }
 .db-card-swipe-label {
   padding: 0.2rem 0.65rem;
@@ -1144,13 +1163,20 @@ button.db-table-zone-label::after {
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
 }
 .db-card-swipe-ghost[data-ready] .db-card-swipe-label {
   background: var(--primary, var(--ring));
   color: var(--primary-foreground, #0f172a);
+  transform: scale(1.04);
 }
 @media (prefers-reduced-motion: reduce) {
-  .db-card-swipe-ghost {
+  .db-card-swipe-ghost,
+  .db-card-swipe-face,
+  .db-card-swipe-label {
     transition: none;
   }
 }

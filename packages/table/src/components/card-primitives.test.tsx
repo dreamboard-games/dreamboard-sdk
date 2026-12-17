@@ -266,3 +266,260 @@ test("useCardSwipe distinguishes clean taps from directional swipes and renders 
     host.remove();
   }
 });
+
+test("useCardSwipe locks touchmove, drives GPU transforms without per-move re-renders, commits flicks and diagonal drags, and springs back on cancel", async () => {
+  const { CardSwipeGhost, useCardSwipe } = await import("./card-swipe");
+  const onCommit = vi.fn();
+  const renders = vi.fn();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+
+  function NativeSwipeHarness({ scrollAxis }: { scrollAxis?: "none" | "x" }) {
+    renders();
+    const swipe = useCardSwipe({
+      direction: "down",
+      scrollAxis,
+      onCommit,
+    });
+    return (
+      <>
+        <button type="button" data-test-card="" {...swipe.props}>
+          Card
+        </button>
+        <CardSwipeGhost ghost={swipe.ghost} label="Add to build">
+          <span>Preview</span>
+        </CardSwipeGhost>
+      </>
+    );
+  }
+
+  try {
+    await act(async () => root.render(<NativeSwipeHarness />));
+    const button = host.querySelector<HTMLButtonElement>("[data-test-card]")!;
+    expect(button.getAttribute("data-swipe")).toBe("down");
+    expect(button.hasAttribute("data-swipe-scroll")).toBe(false);
+
+    // 1) Active downward swipe blocks native touchmove (prevents iOS Safari pull-to-refresh)
+    //    and moves the ghost via direct GPU transform without re-rendering per move.
+    const rendersBeforeMove = renders.mock.calls.length;
+    await act(async () => {
+      button.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 10,
+          pointerType: "touch",
+          clientX: 100,
+          clientY: 200,
+        }),
+      );
+      const touchMove = new Event("touchmove", {
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(touchMove);
+      expect(touchMove.defaultPrevented).toBe(true);
+
+      button.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 10,
+          pointerType: "touch",
+          clientX: 105,
+          clientY: 215,
+        }),
+      );
+    });
+    const ghost = document.querySelector<HTMLElement>(".db-card-swipe-ghost");
+    expect(ghost).not.toBeNull();
+    expect(ghost?.style.transform).toContain("translate3d(");
+
+    const rendersAfterGhostMount = renders.mock.calls.length;
+    expect(rendersAfterGhostMount).toBe(rendersBeforeMove + 1);
+
+    // Multiple sub-threshold moves update style.transform directly without extra React renders.
+    await act(async () => {
+      for (const y of [220, 225, 230]) {
+        button.dispatchEvent(
+          new PointerEvent("pointermove", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 10,
+            pointerType: "touch",
+            clientX: 108,
+            clientY: y,
+          }),
+        );
+      }
+    });
+    expect(renders.mock.calls.length).toBe(rendersAfterGhostMount);
+    expect(ghost?.style.transform).toContain("translate3d(8px,");
+
+    // Releasing short of commit springs the ghost back (data-returning) instead of committing,
+    // and the trailing lostpointercapture must not cancel its return cleanup timer.
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 10,
+            pointerType: "touch",
+            clientX: 108,
+            clientY: 230,
+          }),
+        );
+        button.dispatchEvent(
+          new Event("lostpointercapture", { bubbles: true }),
+        );
+      });
+      expect(onCommit).toHaveBeenCalledTimes(0);
+      expect(
+        document.querySelector(".db-card-swipe-ghost[data-returning]"),
+      ).not.toBeNull();
+      expect(button.hasAttribute("data-returning")).toBe(true);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(document.querySelector(".db-card-swipe-ghost")).toBeNull();
+      expect(button.hasAttribute("data-returning")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // 2) Forgiving diagonal drag (e.g. from hand corner toward center: dx=50, dy=45) commits.
+    await act(async () => {
+      button.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 11,
+          clientX: 100,
+          clientY: 200,
+        }),
+      );
+      button.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 11,
+          clientX: 150,
+          clientY: 245,
+        }),
+      );
+      button.dispatchEvent(
+        new PointerEvent("pointerup", {
+          bubbles: true,
+          isPrimary: true,
+          button: 0,
+          pointerId: 11,
+          clientX: 150,
+          clientY: 245,
+        }),
+      );
+    });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+
+    // 3) Short, fast directional flick (24px in 20ms => 1.2 px/ms) commits even below 36px threshold.
+    const nowSpy = vi.spyOn(performance, "now");
+    try {
+      nowSpy.mockReturnValue(1000);
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 12,
+            clientX: 100,
+            clientY: 200,
+          }),
+        );
+      });
+      nowSpy.mockReturnValue(1020);
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointermove", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 12,
+            clientX: 102,
+            clientY: 224,
+          }),
+        );
+        button.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 12,
+            clientX: 102,
+            clientY: 224,
+          }),
+        );
+      });
+      expect(onCommit).toHaveBeenCalledTimes(2);
+
+      // 3b) Fast 24px move followed by a stationary 500ms hold must expire flick velocity and not commit.
+      nowSpy.mockReturnValue(2000);
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 13,
+            clientX: 100,
+            clientY: 200,
+          }),
+        );
+      });
+      nowSpy.mockReturnValue(2010);
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointermove", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 13,
+            clientX: 100,
+            clientY: 224,
+          }),
+        );
+      });
+      nowSpy.mockReturnValue(2510);
+      await act(async () => {
+        button.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            isPrimary: true,
+            button: 0,
+            pointerId: 13,
+            clientX: 100,
+            clientY: 224,
+          }),
+        );
+      });
+      expect(onCommit).toHaveBeenCalledTimes(2);
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    // 4) Opt-in scrollAxis="x" exposes data-swipe-scroll="x" for horizontal scrollers.
+    await act(async () => root.render(<NativeSwipeHarness scrollAxis="x" />));
+    expect(button.getAttribute("data-swipe-scroll")).toBe("x");
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});

@@ -231,7 +231,7 @@ function buildSpotlightCss(
     rules.push(
       `${allTargets} { position: relative; z-index: 25; border-radius: 0.6rem; box-shadow: 0 0 0 2.5px var(--ring), 0 0 0 7px color-mix(in srgb, var(--ring) 30%, transparent), 0 14px 26px rgba(0, 0, 0, 0.36); animation: db-tutorial-card-float 1.45s ease-in-out infinite; }`,
       `.db-hand-card:has(${hasCard}), [data-zone] > :has(${hasCard}) { position: relative; z-index: 30; }`,
-      `[data-zone]:has(${hasCard}) [data-card]${notCards} { opacity: 0.56; filter: saturate(0.72); transition: opacity 180ms ease, filter 180ms ease; }`,
+      `[data-zone]:has(${hasCard}) [data-card]${notCards} { opacity: 0.52; transition: opacity 180ms ease; }`,
     );
   }
   return rules.length ? rules.join("\n") : null;

@@ -279,7 +279,8 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
     if (!departing) element.style.opacity = "0";
     const dx = to.x + to.width / 2 - from.x - from.width / 2;
     const dy = to.y + to.height / 2 - from.y - from.height / 2;
-    ghost.style.filter = "drop-shadow(0 10px 12px rgb(0 0 0 / 0.32))";
+    ghost.style.borderRadius = "var(--card-radius)";
+    ghost.style.boxShadow = "0 10px 18px rgb(0 0 0 / 0.34)";
     let animation: ReturnType<typeof animate>;
     if (departing && gather && gather.count > 1) {
       // Gather onto the stack, hold for a beat, then carry the stack away.

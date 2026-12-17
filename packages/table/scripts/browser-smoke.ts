@@ -428,9 +428,10 @@ try {
         await expect(back.locator("img")).toBeVisible();
         await expect(back).not.toHaveClass(/db-card-back/);
         const fireball = page.getByRole("button", { name: "Inspect Fireball" });
-        await expect(fireball.locator("img")).toHaveCSS(
-          "filter",
-          /drop-shadow/,
+        await expect(fireball.locator("img")).toHaveCSS("filter", "none");
+        await expect(fireball.locator("img")).not.toHaveCSS(
+          "box-shadow",
+          "none",
         );
         await fireball.click();
         const dialog = page.getByRole("dialog", { name: "Card inspection" });
