@@ -6,7 +6,11 @@ import { createTestSource } from "../../testing/sources/test-source.js";
 import { feedbackFeature, type FeedbackCue } from "./feedback.js";
 
 function createFakeAudioContext() {
-  const oscillators: Array<{ type: OscillatorType; starts: number }> = [];
+  const oscillators: Array<{
+    type: OscillatorType;
+    starts: number;
+    frequency: number;
+  }> = [];
   const gains: Array<{ values: number[] }> = [];
   const filters: Array<{ type: BiquadFilterType }> = [];
   const bufferSources: Array<{
@@ -37,7 +41,7 @@ function createFakeAudioContext() {
       };
     }
     createOscillator() {
-      const entry = { type: "sine" as OscillatorType, starts: 0 };
+      const entry = { type: "sine" as OscillatorType, starts: 0, frequency: 0 };
       oscillators.push(entry);
       return {
         get type() {
@@ -47,7 +51,9 @@ function createFakeAudioContext() {
           entry.type = value;
         },
         frequency: {
-          setValueAtTime: vi.fn(),
+          setValueAtTime: vi.fn((value: number) => {
+            entry.frequency = value;
+          }),
           exponentialRampToValueAtTime: vi.fn(),
         },
         connect: vi.fn((target: unknown) => target),
@@ -300,6 +306,77 @@ describe("feedbackFeature", () => {
     game.feedback.play("moment.win");
     expect(audio.oscillators.length).toBe(0);
     expect(audio.decoded.length).toBe(0);
+    game.dispose();
+  });
+
+  it.each([
+    { soundPack: "default", selectHz: 392, bounces: 6 },
+    { soundPack: "wood", selectHz: 460, bounces: 9 },
+  ] as const)(
+    "uses $soundPack voices, shared cues, and authored overrides",
+    ({ soundPack, selectHz, bounces }) => {
+      const audio = createFakeAudioContext();
+      const env = createFakeEnvironment();
+      vi.stubGlobal("AudioContext", audio.FakeAudioContext);
+      vi.stubGlobal("document", env.doc);
+      const custom = vi.fn();
+      const game = createGameInstance()({
+        source: env.source,
+        features: (core) => ({
+          feedback: feedbackFeature(core, {
+            soundPack,
+            sounds: { "piece.hop": custom },
+          }),
+        }),
+      });
+      game.feedback.enable();
+      env.unlock();
+
+      game.feedback.play("piece.hop", undefined, 3);
+      expect(custom).toHaveBeenCalledOnce();
+      expect(audio.oscillators).toHaveLength(0);
+      game.feedback.play("card.select");
+      expect(audio.oscillators[0]?.frequency).toBe(selectHz);
+      game.feedback.play("card.deselect");
+      expect(audio.oscillators.at(-1)?.frequency).toBe(330);
+      const beforeRoll = audio.oscillators.length;
+      game.feedback.play("dice.roll");
+      expect(audio.oscillators.length - beforeRoll).toBe(bounces * 2);
+      game.dispose();
+    },
+  );
+
+  it("synthesizes warm wooden knocks and extended dice bounces when soundPack is 'wood'", () => {
+    const audio = createFakeAudioContext();
+    const env = createFakeEnvironment();
+    vi.stubGlobal("AudioContext", audio.FakeAudioContext);
+    vi.stubGlobal("document", env.doc);
+    vi.stubGlobal("window", env.win);
+
+    const game = createGameInstance()({
+      source: env.source,
+      features: (core) => ({
+        feedback: feedbackFeature(core, { soundPack: "wood" }),
+      }),
+    });
+    game.feedback.enable();
+    env.unlock();
+
+    const woodCues: FeedbackCue[] = [
+      "button.tap",
+      "card.select",
+      "card.invalid",
+      "dice.roll",
+      "piece.hop",
+      "piece.slide",
+    ];
+    for (const cue of woodCues) {
+      game.feedback.play(cue, undefined, 1);
+    }
+
+    // Wooden dice.roll plays 9 resonant bounces (each with 2 oscillators) + wood impacts for other cues.
+    expect(audio.oscillators.length).toBeGreaterThanOrEqual(24);
+    expect(audio.bufferSources.length).toBeGreaterThanOrEqual(12);
     game.dispose();
   });
 });

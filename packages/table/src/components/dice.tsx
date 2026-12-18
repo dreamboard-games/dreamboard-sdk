@@ -6,11 +6,14 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { RuntimeContext } from "../runtime";
 
 export type DieSides = 4 | 6 | 8 | 10 | 12 | 20;
+
+export type DieVariant = "classic" | "tactile";
 
 export type DieFaceState = {
   readonly rolling: boolean;
@@ -23,8 +26,13 @@ export type DieDisplay = {
   value: string | number | null;
   label: string;
   sides?: DieSides | number;
+  variant?: DieVariant;
   locked?: boolean;
   selected?: boolean;
+  /** Marks a die whose roll value has already been spent this turn. */
+  spent?: boolean;
+  /** Highlights a die whose roll value is currently available to spend. */
+  active?: boolean;
   renderFace?: (
     value: string | number | null,
     state: DieFaceState,
@@ -38,6 +46,8 @@ export interface DieProps<G = unknown> extends Omit<
   value: string | number | null;
   label: string;
   sides?: DieSides | number;
+  /** Visual style: `"classic"` polyhedral silhouette or `"tactile"` sculpted 3D-tumble tabletop d6. */
+  variant?: DieVariant;
   /** Changing this value (e.g. turnCount or rollId) triggers the tumble animation and "dice.roll" cue. */
   rollKey?: string | number;
   /** Optional typed interaction key (when bound via createTable) to roll on click. */
@@ -46,6 +56,12 @@ export interface DieProps<G = unknown> extends Omit<
   onRoll?: () => void;
   locked?: boolean;
   selected?: boolean;
+  /** Marks a die whose roll value has already been spent this turn. */
+  spent?: boolean;
+  /** Highlights a die whose roll value is currently available to spend. */
+  active?: boolean;
+  /** Optional index used to stagger multi-die tumbles. */
+  staggerIndex?: number;
   size?: "sm" | "md" | "lg";
   /** Silence the automatic "dice.roll" cue (e.g. when a PresentationBeat already plays it). */
   silent?: boolean;
@@ -57,6 +73,7 @@ export interface DieProps<G = unknown> extends Omit<
 
 export type DiceProps<G = unknown> = Omit<ComponentProps<"ul">, "children"> & {
   dice: readonly DieDisplay[];
+  variant?: DieVariant;
   rollKey?: string | number;
   interaction?: InteractionKey<G>;
   onRoll?: () => void;
@@ -103,6 +120,108 @@ const D6_PIPS: Readonly<
 
 const ROLL_FRAME_OFFSETS_MS = [65, 140, 230, 340] as const;
 const ROLL_SETTLE_MS = 460;
+const TACTILE_ROLL_SETTLE_MS = 740;
+
+const TACTILE_FACE_ROTATIONS: Readonly<Record<number, string>> = {
+  1: "rotateX(0deg) rotateY(0deg)",
+  2: "rotateX(-90deg) rotateY(0deg)",
+  3: "rotateX(0deg) rotateY(-90deg)",
+  4: "rotateX(0deg) rotateY(90deg)",
+  5: "rotateX(90deg) rotateY(0deg)",
+  6: "rotateX(0deg) rotateY(180deg)",
+};
+
+const TACTILE_CUBE_FACES = [
+  { face: 1, className: "db-die-f1" },
+  { face: 2, className: "db-die-f2" },
+  { face: 3, className: "db-die-f3" },
+  { face: 4, className: "db-die-f4" },
+  { face: 5, className: "db-die-f5" },
+  { face: 6, className: "db-die-f6" },
+] as const;
+
+function TactileD6Pips({ value }: { value: number }) {
+  const pips = D6_PIPS[value] ?? D6_PIPS[1];
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      className="db-die-pips-svg"
+      data-die-shape="d6"
+      aria-hidden="true"
+    >
+      {pips.map(([cx, cy], idx) => (
+        <circle
+          key={idx}
+          className={value === 1 ? "db-die-pip db-die-pip-one" : "db-die-pip"}
+          cx={cx}
+          cy={cy}
+          r={value === 1 ? 5.2 : 3.9}
+        />
+      ))}
+    </svg>
+  );
+}
+
+function TactileD6Face({
+  value,
+  rolling,
+  spinVariant,
+  staggerIndex,
+}: {
+  value: string | number | null;
+  rolling: boolean;
+  spinVariant: "a" | "b";
+  staggerIndex: number;
+}) {
+  const numericValue =
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 6
+      ? value
+      : null;
+
+  if (rolling) {
+    const displayFace = numericValue ?? (staggerIndex % 6) + 1;
+    const endRotation =
+      TACTILE_FACE_ROTATIONS[displayFace] ?? TACTILE_FACE_ROTATIONS[1];
+    const cubeStyle = {
+      "--db-die-end": endRotation,
+      "--db-die-delay": `${staggerIndex * 55}ms`,
+    } as CSSProperties;
+    return (
+      <span
+        className="db-die-cube-stage"
+        data-spin={spinVariant}
+        style={cubeStyle}
+        aria-hidden="true"
+      >
+        <span className="db-die-shadow" />
+        <span className="db-die-cube-hop">
+          <span className="db-die-cube">
+            {TACTILE_CUBE_FACES.map(({ face, className }) => (
+              <span key={face} className={`db-die-face ${className}`}>
+                <TactileD6Pips value={face} />
+              </span>
+            ))}
+          </span>
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="db-die-bevel-shell" aria-hidden="true">
+      <span className="db-die-bevel-face">
+        {numericValue !== null ? (
+          <TactileD6Pips value={numericValue} />
+        ) : (
+          <span className="db-die-text">{value ?? "d6"}</span>
+        )}
+      </span>
+    </span>
+  );
+}
 
 function hashRollSeed(rollKey: string | number, sides: number): number {
   const text = `${rollKey}:${sides}`;
@@ -259,10 +378,14 @@ function DieInner({
   value,
   label,
   sides = 6,
+  variant = "classic",
   rollKey,
   onRoll,
   locked = false,
   selected = false,
+  spent = false,
+  active = false,
+  staggerIndex = 0,
   size = "md",
   silent = false,
   renderFace,
@@ -276,7 +399,12 @@ function DieInner({
   submitProps?: ActionProps;
 }) {
   const reduced = useReducedMotion();
+  const useTactileCube = variant === "tactile" && sides === 6 && !renderFace;
   const [tumbleFace, setTumbleFace] = useState<number | null>(null);
+  const [tactileRolling, setTactileRolling] = useState(false);
+  const [spinVariant, setSpinVariant] = useState<"a" | "b">(
+    staggerIndex % 2 === 0 ? "a" : "b",
+  );
   const lastRollKey = useRef<string | number | undefined>(rollKey);
   const playCueRef = useRef(playCue);
   playCueRef.current = playCue;
@@ -291,7 +419,19 @@ function DieInner({
     if (shouldRoll && !silent) playCueRef.current?.();
     if (!shouldRoll || reduced) {
       setTumbleFace(null);
+      setTactileRolling(false);
       return;
+    }
+
+    if (useTactileCube) {
+      setTumbleFace(null);
+      setSpinVariant((prev) => (prev === "a" ? "b" : "a"));
+      setTactileRolling(true);
+      const timer = setTimeout(
+        () => setTactileRolling(false),
+        TACTILE_ROLL_SETTLE_MS + staggerIndex * 55,
+      );
+      return () => clearTimeout(timer);
     }
 
     const seed = hashRollSeed(rollKey, sides);
@@ -306,9 +446,18 @@ function DieInner({
     return () => {
       for (const timer of timers) clearTimeout(timer);
     };
-  }, [rollKey, value, locked, sides, silent, reduced]);
+  }, [
+    rollKey,
+    value,
+    locked,
+    sides,
+    silent,
+    reduced,
+    useTactileCube,
+    staggerIndex,
+  ]);
 
-  const rolling = tumbleFace !== null;
+  const rolling = useTactileCube ? tactileRolling : tumbleFace !== null;
   const displayValue = tumbleFace ?? value;
   const ariaLabel =
     value === null ? `${label}: ready (d${sides})` : `${label}: ${value}`;
@@ -316,11 +465,20 @@ function DieInner({
   const isDisabled = Boolean(disabled || (submitProps && submitProps.disabled));
   const face = renderFace ? (
     renderFace(displayValue, { rolling, locked, sides })
+  ) : useTactileCube ? (
+    <TactileD6Face
+      value={value}
+      rolling={rolling}
+      spinVariant={spinVariant}
+      staggerIndex={staggerIndex}
+    />
   ) : (
     <DieSilhouette sides={sides} value={displayValue} />
   );
 
-  const animatedFace = (
+  const animatedFace = useTactileCube ? (
+    face
+  ) : (
     <motion.span
       className="db-die-motion"
       animate={
@@ -345,9 +503,12 @@ function DieInner({
   const dataAttrs = {
     "data-die-sides": sides,
     "data-die-size": size,
+    "data-die-variant": variant,
     "data-rolling": rolling || undefined,
     "data-locked": locked || undefined,
     "data-selected": selected || undefined,
+    "data-spent": spent || undefined,
+    "data-active": active || undefined,
     "data-rollable": (isInteractive && !isDisabled) || undefined,
   };
 
@@ -421,6 +582,7 @@ export function Die<G = unknown>(props: DieProps<G>) {
 /** Displays one or more polyhedral dice with optional roll animation, interaction binding, and per-die keep/lock toggles. */
 export function Dice<G = unknown>({
   dice,
+  variant = "classic",
   rollKey,
   interaction,
   onRoll,
@@ -443,9 +605,13 @@ export function Dice<G = unknown>({
             value={die.value}
             label={die.label}
             sides={die.sides}
+            variant={die.variant ?? variant}
             rollKey={rollKey}
             locked={die.locked}
             selected={die.selected}
+            spent={die.spent}
+            active={die.active}
+            staggerIndex={index}
             size={size}
             silent={
               silent || index !== (firstUnpinned === -1 ? 0 : firstUnpinned)
