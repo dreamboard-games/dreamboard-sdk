@@ -135,8 +135,13 @@ export function useBoardCallouts<T extends BoardCalloutItem>(
 
   useEffect(() => {
     const activeTimers = timers.current;
+    const seen = seenKeys.current;
     return () => {
-      for (const timer of activeTimers.values()) clearTimeout(timer);
+      // Allow effect replay to schedule a new timer for the initial callout.
+      for (const [key, timer] of activeTimers) {
+        clearTimeout(timer);
+        seen.delete(key);
+      }
       activeTimers.clear();
     };
   }, []);
@@ -149,8 +154,6 @@ export function useBoardCallouts<T extends BoardCalloutItem>(
       const filtered = current.filter((entry) => entry.key !== latest.key);
       return keep === 0 ? [latest] : [...filtered.slice(-keep), latest];
     });
-    const existing = timers.current.get(latest.key);
-    if (existing) clearTimeout(existing);
     const timer = setTimeout(() => {
       timers.current.delete(latest.key);
       setItems((current) =>

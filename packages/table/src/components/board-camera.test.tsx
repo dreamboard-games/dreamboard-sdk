@@ -1,5 +1,5 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import {
@@ -120,6 +120,32 @@ test("useBoardCallouts keeps callouts mounted after latest clears and caps overl
   } finally {
     act(() => root.unmount());
     host.remove();
+    vi.useRealTimers();
+  }
+});
+
+test("an initial callout expires once under StrictMode even if latest stays set", async () => {
+  vi.useFakeTimers();
+  function Probe() {
+    const items = useBoardCallouts({ key: "first" }, { ttlMs: 1000 });
+    return items.map((item) => item.key).join();
+  }
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <Probe />
+        </StrictMode>,
+      );
+    });
+    await act(async () => vi.advanceTimersByTime(999));
+    expect(host.textContent).toBe("first");
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(host.textContent).toBe("");
+  } finally {
+    act(() => root.unmount());
     vi.useRealTimers();
   }
 });
