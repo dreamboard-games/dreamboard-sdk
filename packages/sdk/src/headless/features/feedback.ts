@@ -1,8 +1,13 @@
 import { hapticPatterns, type HapticStyle } from "../../shared/haptics.js";
 import type { CoreInstance } from "../model.js";
 import type { GameEvent } from "../../shared/protocol/frame.js";
+import { diceHits } from "./dice-hits.js";
 import { tableSounds } from "./table-sounds.js";
 
+type DiceContacts =
+  | readonly [number]
+  | readonly [number, number, number]
+  | readonly [number, number, number, number];
 type SampleCue = keyof typeof tableSounds;
 type SynthCue =
   | "button.tap"
@@ -15,13 +20,12 @@ type SynthCue =
   | "moment.settle"
   | "moment.callout"
   | "moment.win"
-  | "dice.roll"
   | "dice.pickup"
   | "dice.place"
   | "piece.hop"
   | "piece.slide";
 
-export type FeedbackCue = SampleCue | SynthCue;
+export type FeedbackCue = SampleCue | SynthCue | "dice.roll";
 
 export type FeedbackSoundPack = "default" | "wood";
 
@@ -230,39 +234,6 @@ type SynthVoice = (sound: {
 
 type SynthPack = Record<SynthCue, SynthVoice>;
 
-function diceRoll(
-  friction: {
-    duration: number;
-    frequency: number;
-    endFrequency: number;
-    gain: number;
-  },
-  knockDuration: number,
-  bounces: readonly {
-    offset: number;
-    hz: number;
-    gain: number;
-    clickHz: number;
-  }[],
-): SynthVoice {
-  return ({ context, output, now }) => {
-    playNoiseBurst(context, output, now, {
-      ...friction,
-      q: 1.5,
-      attack: 0.015,
-    });
-    for (const hit of bounces) {
-      playWoodKnock(context, output, now + hit.offset, {
-        baseHz: hit.hz,
-        gain: hit.gain,
-        duration: knockDuration,
-        clickHz: hit.clickHz,
-        clickGain: hit.gain * 0.85,
-      });
-    }
-  };
-}
-
 const defaultPack: SynthPack = {
   "button.tap"({ context, output, now }) {
     playNoiseBurst(context, output, now, {
@@ -408,18 +379,6 @@ const defaultPack: SynthPack = {
       });
     });
   },
-  "dice.roll": diceRoll(
-    { duration: 0.16, frequency: 1120, endFrequency: 1480, gain: 0.032 },
-    0.036,
-    [
-      { offset: 0.0, hz: 355, gain: 0.088, clickHz: 1950 },
-      { offset: 0.055, hz: 420, gain: 0.084, clickHz: 2200 },
-      { offset: 0.12, hz: 370, gain: 0.08, clickHz: 1820 },
-      { offset: 0.195, hz: 335, gain: 0.085, clickHz: 1620 },
-      { offset: 0.285, hz: 285, gain: 0.098, clickHz: 1380 },
-      { offset: 0.38, hz: 235, gain: 0.108, clickHz: 1180 },
-    ],
-  ),
   "dice.pickup"({ context, output, now, pitchScale }) {
     // Crisp, dry resin lift off felt/cardstock: tiny high-Q click + short muted body tap.
     playNoiseBurst(context, output, now, {
@@ -545,21 +504,6 @@ const synthPacks: Record<FeedbackSoundPack, SynthPack> = {
         clickHz: 560,
       });
     },
-    "dice.roll": diceRoll(
-      { duration: 0.24, frequency: 740, endFrequency: 1050, gain: 0.045 },
-      0.044,
-      [
-        { offset: 0.0, hz: 420, gain: 0.078, clickHz: 1850 },
-        { offset: 0.065, hz: 510, gain: 0.088, clickHz: 2100 },
-        { offset: 0.13, hz: 465, gain: 0.095, clickHz: 1950 },
-        { offset: 0.195, hz: 545, gain: 0.082, clickHz: 2200 },
-        { offset: 0.27, hz: 440, gain: 0.092, clickHz: 1750 },
-        { offset: 0.355, hz: 490, gain: 0.075, clickHz: 1820 },
-        { offset: 0.455, hz: 385, gain: 0.088, clickHz: 1520 },
-        { offset: 0.565, hz: 325, gain: 0.105, clickHz: 1280 },
-        { offset: 0.655, hz: 285, gain: 0.095, clickHz: 1120 },
-      ],
-    ),
     "piece.hop"({ context, output, now, step }) {
       const baseHz = 300 + step * 28;
       playWoodKnock(context, output, now, {
@@ -593,7 +537,8 @@ export function feedbackFeature<G>(
   game: CoreInstance<G>,
   options: FeedbackOptions = {},
 ) {
-  const synth = synthPacks[options.soundPack ?? "default"];
+  const soundPack = options.soundPack ?? "default";
+  const synth = synthPacks[soundPack];
   let audio: AudioContext | undefined;
   let output: GainNode | undefined;
   let active = false;
@@ -653,15 +598,82 @@ export function feedbackFeature<G>(
     samples.clear();
     lastPlayed.clear();
   }
-  function play(cue?: FeedbackCue, haptic?: HapticStyle, step = 0) {
+  // Schedule against the audio clock so decoding and JS frame timing don't
+  // move the impacts. A reroll can cancel even a still-decoding throw.
+  function scheduleDice(
+    context: AudioContext,
+    destination: AudioNode,
+    contactsMs: DiceContacts,
+  ) {
+    const start = context.currentTime;
+    const wood = soundPack === "wood";
+    const sources: AudioBufferSourceNode[] = [];
+    let cancelled = false;
+    const first = Math.floor(Math.random() * diceHits.length);
+    const rate = (wood ? 0.74 : 1.17) * (0.96 + Math.random() * 0.08);
+    // Bring out the wooden table's low resonance beneath the sharp die click.
+    let mix = destination;
+    if (wood) {
+      const body = context.createBiquadFilter();
+      body.type = "lowshelf";
+      body.frequency.setValueAtTime(700, start);
+      body.gain.setValueAtTime(8, start);
+      body.connect(destination);
+      mix = body;
+    }
+    contactsMs.forEach((ms, i) => {
+      const hit = diceHits[(first + i) % diceHits.length];
+      void decodeSample(context, hit)
+        .then((buffer) => {
+          if (cancelled || context !== audio || prefs()?.muted) return;
+          const at = start + ms / 1000;
+          const node = context.createBufferSource();
+          node.buffer = buffer;
+          node.playbackRate.value = rate * (1 + i * 0.035);
+          const gain = context.createGain();
+          gain.gain.setValueAtTime(0.52 * 0.5 ** i, at);
+          if (wood) {
+            const treble = context.createBiquadFilter();
+            treble.type = "lowpass";
+            treble.frequency.setValueAtTime(4000 - 650 * i, at);
+            node.connect(treble).connect(gain);
+          } else {
+            node.connect(gain);
+          }
+          gain.connect(mix);
+          node.start(at);
+          sources.push(node);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+      for (const node of sources) node.stop();
+    };
+  }
+
+  function playCue(
+    cue?: FeedbackCue,
+    haptic?: HapticStyle,
+    step = 0,
+    diceContactsMs?: DiceContacts,
+  ) {
+    const timedDie =
+      cue === "dice.roll" && diceContactsMs && !options.sounds?.[cue];
     if (!active) return;
     if (cue) {
       const windowMs = coalesceMs[cue];
       if (windowMs !== undefined) {
         const now = performance.now();
         const previous = lastPlayed.get(cue) ?? -Infinity;
-        if (now - previous < windowMs) return;
-        lastPlayed.set(cue, now);
+        if (now - previous < windowMs) {
+          // Pool members have distinct landings but share one haptic and
+          // one authored full-roll override.
+          if (!timedDie || diceContactsMs.length === 1) return;
+          haptic = undefined;
+        } else {
+          lastPlayed.set(cue, now);
+        }
       }
     }
     if (
@@ -682,7 +694,10 @@ export function feedbackFeature<G>(
       !cue ||
       !context ||
       !output ||
-      context.state !== "running" ||
+      // WebKit can still be resuming from pointerdown on the first click.
+      // Future impacts can already be queued on its suspended audio clock.
+      (context.state !== "running" &&
+        !(timedDie && context.state === "suspended")) ||
       prefs()?.muted
     )
       return;
@@ -719,6 +734,13 @@ export function feedbackFeature<G>(
         .catch(() => {});
       return;
     }
+    if (cue === "dice.roll") {
+      return scheduleDice(
+        context,
+        destination,
+        diceContactsMs ?? [0, 160, 256],
+      );
+    }
     const clampedStep = Math.max(0, Math.min(step, 8));
     synth[cue as SynthCue]({
       context,
@@ -727,6 +749,13 @@ export function feedbackFeature<G>(
       step: clampedStep,
       pitchScale: 2 ** (clampedStep / 12),
     });
+  }
+  function play(cue?: FeedbackCue, haptic?: HapticStyle, step = 0) {
+    playCue(cue, haptic, step);
+  }
+  /** Schedule one die's contacts relative to launch. Cancel on interruption. */
+  function playDiceRoll(contactsMs: DiceContacts) {
+    return playCue("dice.roll", "medium", 0, contactsMs);
   }
   function playFrame(cue?: FeedbackCue, haptic?: HapticStyle, step = 0) {
     if (!prefs()?.suppressFrameFeedback) play(cue, haptic, step);
@@ -755,7 +784,7 @@ export function feedbackFeature<G>(
     }
   });
   return {
-    root: { feedback: { play, playFrame, enable } },
+    root: { feedback: { play, playDiceRoll, playFrame, enable } },
     dispose() {
       unsubscribe();
       disable();

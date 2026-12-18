@@ -1,15 +1,15 @@
 import type { ActionProps, InteractionKey } from "@dreamboard-games/sdk";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import {
   useContext,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { RuntimeContext } from "../runtime";
+import { RuntimeContext, type TableModel } from "../runtime";
 
 export type DieSides = 4 | 6 | 8 | 10 | 12 | 20;
 
@@ -120,25 +120,17 @@ const D6_PIPS: Readonly<
 
 const ROLL_FRAME_OFFSETS_MS = [65, 140, 230, 340] as const;
 const ROLL_SETTLE_MS = 460;
-const TACTILE_ROLL_SETTLE_MS = 740;
+// Contact keyframes of db-die-arc, in fractions of the full animation.
+const CONTACTS = [0.36, 0.576, 0.7056, 0.78336] as const;
 
-const TACTILE_FACE_ROTATIONS: Readonly<Record<number, string>> = {
-  1: "rotateX(0deg) rotateY(0deg)",
-  2: "rotateX(-90deg) rotateY(0deg)",
-  3: "rotateX(0deg) rotateY(-90deg)",
-  4: "rotateX(0deg) rotateY(90deg)",
-  5: "rotateX(90deg) rotateY(0deg)",
-  6: "rotateX(0deg) rotateY(180deg)",
-};
-
-const TACTILE_CUBE_FACES = [
-  { face: 1, className: "db-die-f1" },
-  { face: 2, className: "db-die-f2" },
-  { face: 3, className: "db-die-f3" },
-  { face: 4, className: "db-die-f4" },
-  { face: 5, className: "db-die-f5" },
-  { face: 6, className: "db-die-f6" },
-] as const;
+function isD6Face(value: DieDisplay["value"]): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 6
+  );
+}
 
 function TactileD6Pips({ value }: { value: number }) {
   const pips = D6_PIPS[value] ?? D6_PIPS[1];
@@ -162,59 +154,19 @@ function TactileD6Pips({ value }: { value: number }) {
   );
 }
 
-function TactileD6Face({
+function D6Face({
   value,
-  rolling,
-  spinVariant,
-  staggerIndex,
+  variant,
 }: {
-  value: string | number | null;
-  rolling: boolean;
-  spinVariant: "a" | "b";
-  staggerIndex: number;
+  value: DieDisplay["value"];
+  variant: DieVariant;
 }) {
-  const numericValue =
-    typeof value === "number" &&
-    Number.isInteger(value) &&
-    value >= 1 &&
-    value <= 6
-      ? value
-      : null;
-
-  if (rolling) {
-    const displayFace = numericValue ?? (staggerIndex % 6) + 1;
-    const endRotation =
-      TACTILE_FACE_ROTATIONS[displayFace] ?? TACTILE_FACE_ROTATIONS[1];
-    const cubeStyle = {
-      "--db-die-end": endRotation,
-      "--db-die-delay": `${staggerIndex * 55}ms`,
-    } as CSSProperties;
-    return (
-      <span
-        className="db-die-cube-stage"
-        data-spin={spinVariant}
-        style={cubeStyle}
-        aria-hidden="true"
-      >
-        <span className="db-die-shadow" />
-        <span className="db-die-cube-hop">
-          <span className="db-die-cube">
-            {TACTILE_CUBE_FACES.map(({ face, className }) => (
-              <span key={face} className={`db-die-face ${className}`}>
-                <TactileD6Pips value={face} />
-              </span>
-            ))}
-          </span>
-        </span>
-      </span>
-    );
-  }
-
+  if (variant === "classic") return <DieSilhouette sides={6} value={value} />;
   return (
     <span className="db-die-bevel-shell" aria-hidden="true">
       <span className="db-die-bevel-face">
-        {numericValue !== null ? (
-          <TactileD6Pips value={numericValue} />
+        {isD6Face(value) ? (
+          <TactileD6Pips value={value} />
         ) : (
           <span className="db-die-text">{value ?? "d6"}</span>
         )}
@@ -223,14 +175,71 @@ function TactileD6Face({
   );
 }
 
-function hashRollSeed(rollKey: string | number, sides: number): number {
-  const text = `${rollKey}:${sides}`;
+// Put the result in front and the previous face at the launch angle.
+// Opposite faces sum to seven. A full turn keeps a repeated result rolling.
+function RollingD6({
+  from,
+  to,
+  variant,
+  direction,
+}: {
+  from: number;
+  to: number;
+  variant: DieVariant;
+  direction: number;
+}) {
+  const adjacent = from !== to && from !== 7 - to;
+  const leading = adjacent ? from : to === 1 || to === 6 ? 2 : 1;
+  const top = direction === 1 ? leading : 7 - leading;
+  // Each opposite pair contributes one of 1, 2, 3. Use the remaining pair.
+  const side = 6 - Math.min(to, 7 - to) - Math.min(top, 7 - top);
+  const degrees = adjacent ? 450 : from === to ? 360 : 540;
+  const faces = [to, 7 - to, top, 7 - top, side, 7 - side];
+  const style = {
+    "--db-die-start": `${-direction * degrees}deg`,
+  } as CSSProperties;
+  // Keep the rounded core in its own 3D context. WebKit can otherwise
+  // paint an intersecting inner plane over the pips during a turn.
+  return (
+    <>
+      <span className="db-die-core" aria-hidden="true" style={style}>
+        {faces.map((_, index) => (
+          <span key={index} />
+        ))}
+      </span>
+      <span className="db-die-cube" aria-hidden="true" style={style}>
+        {faces.map((face, index) => (
+          <span key={index} className="db-die-face">
+            <D6Face value={face} variant={variant} />
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
+function hashRollSeed(rollKey: string | number, salt: number): number {
+  const text = `${rollKey}:${salt}`;
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
+}
+
+// Roll keys make the toss repeatable without coupling its height to the result.
+function d6Toss(rollKey: string | number, index: number, tactile: boolean) {
+  const seed = hashRollSeed(rollKey, index);
+  const lift = (seed % 47) / 46;
+  // Tip the spin axis 33–43° off horizontal so both side faces pass into view.
+  const axisY = (65 + (seed % 29)) / 100;
+  const height = tactile ? 0.66 + 0.46 * lift : 0.44 + 0.32 * lift;
+  // Height is measured in die widths, gravity in die widths per second².
+  // The first flight occupies 36% of db-die-arc, including the ascent.
+  const gravity = tactile ? 56 : 80;
+  const flight = 2 * Math.sqrt((2 * height) / gravity);
+  return { height, axisY, duration: Math.round((flight * 1000) / CONTACTS[0]) };
 }
 
 export function DieSilhouette({
@@ -360,7 +369,7 @@ export function DieSilhouette({
       aria-hidden="true"
     >
       <rect className="db-die-body" x="4" y="4" width="40" height="40" rx="8" />
-      <path className="db-die-facet" d="M10 8.5 H38" />
+      <path className="db-die-facet" d="M7 35 Q7 41 13 41 H35 Q41 41 41 35" />
       {pips ? (
         pips.map(([cx, cy], idx) => (
           <circle key={idx} className="db-die-pip" cx={cx} cy={cy} r="3.4" />
@@ -395,55 +404,74 @@ function DieInner({
   submitProps,
   ...props
 }: Omit<DieProps, "interaction"> & {
-  playCue?: () => void;
+  playCue?: TableModel<unknown>["feedback"]["playDiceRoll"];
   submitProps?: ActionProps;
 }) {
   const reduced = useReducedMotion();
-  const useTactileCube = variant === "tactile" && sides === 6 && !renderFace;
+  const d6 = sides === 6 && !renderFace;
+  const tactile = d6 && variant === "tactile";
+  const cube = tactile || (d6 && isD6Face(value));
+  const { height, axisY, duration } =
+    cube && rollKey !== undefined
+      ? d6Toss(rollKey, staggerIndex, tactile)
+      : { height: 0.44, axisY: 0, duration: ROLL_SETTLE_MS };
+  const delay = Math.min(staggerIndex, 4) * (tactile ? 36 : 18);
+  const seed = rollKey === undefined ? 0 : hashRollSeed(rollKey, sides);
   const [tumbleFace, setTumbleFace] = useState<number | null>(null);
-  const [tactileRolling, setTactileRolling] = useState(false);
-  const [spinVariant, setSpinVariant] = useState<"a" | "b">(
-    staggerIndex % 2 === 0 ? "a" : "b",
-  );
+  const idleFace = (staggerIndex % 6) + 1;
+  const previousValue = useRef(value);
   const lastRollKey = useRef<string | number | undefined>(rollKey);
   const playCueRef = useRef(playCue);
   playCueRef.current = playCue;
 
-  useEffect(() => {
+  // Capture the launch face before the browser can paint the new result.
+  useLayoutEffect(() => {
+    const previous = previousValue.current;
+    previousValue.current = value;
     const shouldRoll =
       rollKey !== undefined &&
       rollKey !== lastRollKey.current &&
       value !== null &&
       !locked;
     if (rollKey !== undefined) lastRollKey.current = rollKey;
-    if (shouldRoll && !silent) playCueRef.current?.();
+    const cancelSound =
+      shouldRoll && !silent
+        ? playCueRef.current?.(
+            reduced
+              ? [0]
+              : [
+                  delay + duration * CONTACTS[0],
+                  delay + duration * CONTACTS[1],
+                  delay + duration * CONTACTS[2],
+                  delay + duration * CONTACTS[3],
+                ],
+          )
+        : undefined;
     if (!shouldRoll || reduced) {
       setTumbleFace(null);
-      setTactileRolling(false);
-      return;
+      return cancelSound;
     }
 
-    if (useTactileCube) {
-      setTumbleFace(null);
-      setSpinVariant((prev) => (prev === "a" ? "b" : "a"));
-      setTactileRolling(true);
-      const timer = setTimeout(
-        () => setTactileRolling(false),
-        TACTILE_ROLL_SETTLE_MS + staggerIndex * 55,
-      );
-      return () => clearTimeout(timer);
+    const settle = setTimeout(() => setTumbleFace(null), duration + delay);
+    const cleanup = () => {
+      clearTimeout(settle);
+      cancelSound?.();
+    };
+    if (cube) {
+      setTumbleFace(isD6Face(previous) ? previous : idleFace);
+      return cleanup;
     }
 
-    const seed = hashRollSeed(rollKey, sides);
+    // Authored faces and other polyhedra retain their intermediate values.
     const numericSides = Math.max(2, Math.floor(sides));
     const faceAt = (index: number) =>
-      ((seed + index * 7 + 1) % numericSides) + 1;
+      ((seed + staggerIndex + index * 7 + 1) % numericSides) + 1;
     setTumbleFace(faceAt(0));
     const timers = ROLL_FRAME_OFFSETS_MS.map((offset, index) =>
-      setTimeout(() => setTumbleFace(faceAt(index + 1)), offset),
+      setTimeout(() => setTumbleFace(faceAt(index + 1)), offset + delay),
     );
-    timers.push(setTimeout(() => setTumbleFace(null), ROLL_SETTLE_MS));
     return () => {
+      cleanup();
       for (const timer of timers) clearTimeout(timer);
     };
   }, [
@@ -453,52 +481,65 @@ function DieInner({
     sides,
     silent,
     reduced,
-    useTactileCube,
+    cube,
+    duration,
+    delay,
     staggerIndex,
+    idleFace,
+    seed,
   ]);
 
-  const rolling = useTactileCube ? tactileRolling : tumbleFace !== null;
-  const displayValue = tumbleFace ?? value;
+  const rolling = tumbleFace !== null;
+  const displayValue = cube ? value : (tumbleFace ?? value);
   const ariaLabel =
     value === null ? `${label}: ready (d${sides})` : `${label}: ${value}`;
   const isInteractive = Boolean(submitProps || onRoll);
   const isDisabled = Boolean(disabled || (submitProps && submitProps.disabled));
   const face = renderFace ? (
     renderFace(displayValue, { rolling, locked, sides })
-  ) : useTactileCube ? (
-    <TactileD6Face
-      value={value}
-      rolling={rolling}
-      spinVariant={spinVariant}
-      staggerIndex={staggerIndex}
-    />
+  ) : tactile ? (
+    <D6Face value={value} variant={variant} />
   ) : (
     <DieSilhouette sides={sides} value={displayValue} />
   );
-
-  const animatedFace = useTactileCube ? (
+  let animatedFace = tactile ? (
     face
   ) : (
-    <motion.span
-      className="db-die-motion"
-      animate={
-        rolling && !reduced
-          ? {
-              scale: [1, 1.14, 0.94, 1.04, 1],
-              rotate: [0, -14, 12, -6, 0],
-              y: [0, -8, 2, -2, 0],
-            }
-          : { scale: 1, rotate: 0, y: 0 }
-      }
-      transition={
-        rolling && !reduced
-          ? { duration: ROLL_SETTLE_MS / 1000, ease: "easeOut" }
-          : { duration: 0.14 }
-      }
-    >
-      {face}
-    </motion.span>
+    <span className="db-die-motion">{face}</span>
   );
+  if (rolling && rollKey !== undefined) {
+    const direction = (seed + staggerIndex) % 2 ? 1 : -1;
+    const style = {
+      "--db-die-duration": `${duration}ms`,
+      "--db-die-delay": `${delay}ms`,
+      "--db-die-direction": direction,
+      "--db-die-axis-y": axisY,
+      "--db-die-drift": `${(seed % 2 ? 1 : -1) * (tactile ? 24 : 16)}%`,
+      "--db-die-height": `${-100 * height}%`,
+    } as CSSProperties;
+    animatedFace = (
+      <span key={rollKey} className="db-die-cube-stage" style={style}>
+        <span className="db-die-shadow" aria-hidden="true" />
+        {cube && (
+          <span className="db-die-rest" aria-hidden="true">
+            {animatedFace}
+          </span>
+        )}
+        <span className="db-die-cube-hop">
+          {cube ? (
+            <RollingD6
+              from={tumbleFace}
+              to={isD6Face(value) ? value : idleFace}
+              variant={variant}
+              direction={direction}
+            />
+          ) : (
+            <span className="db-die-motion">{face}</span>
+          )}
+        </span>
+      </span>
+    );
+  }
 
   const dataAttrs = {
     "data-die-sides": sides,
@@ -563,7 +604,7 @@ function BoundDie<G = unknown>({
         rest.disabled || (interaction ? !action?.getIsAvailable() : false)
       }
       submitProps={submitProps}
-      playCue={() => game.feedback.play("dice.roll", "medium")}
+      playCue={game.feedback.playDiceRoll}
     />
   );
 }
@@ -592,7 +633,6 @@ export function Dice<G = unknown>({
   className = "",
   ...props
 }: DiceProps<G>) {
-  const firstUnpinned = dice.findIndex((die) => !die.locked);
   return (
     <ul
       aria-label="Dice results"
@@ -613,9 +653,7 @@ export function Dice<G = unknown>({
             active={die.active}
             staggerIndex={index}
             size={size}
-            silent={
-              silent || index !== (firstUnpinned === -1 ? 0 : firstUnpinned)
-            }
+            silent={silent}
             renderFace={die.renderFace}
             interaction={onToggleDie ? undefined : interaction}
             onRoll={onToggleDie ? () => onToggleDie(die.id) : onRoll}
