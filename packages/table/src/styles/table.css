@@ -393,9 +393,20 @@ button.db-table-zone-label::after {
   cursor: pointer;
 }
 
-.db-table-table-card:focus-visible {
+.db-table-table-card:focus-visible,
+.db-table-table-card:focus-visible > .db-free-play-card {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
+}
+
+/* Keep focus on the button but paint its ring only on the rotating face. */
+:is(.db-table-table-card, .db-hand-card):focus-visible:has(
+    > .db-free-play-card
+  ) {
+  outline: none;
+}
+:is(.db-table-table-card, .db-hand-card):focus-visible > .db-free-play-card {
+  border-radius: inherit;
 }
 
 .db-table-hand {

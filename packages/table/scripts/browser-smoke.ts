@@ -115,6 +115,24 @@ try {
           page,
           story.id.endsWith("--japanese") ? "ja" : "en",
         );
+      if (
+        name === "desktop" &&
+        story.id ===
+          "table-free-play-dice-card-slots--free-play-table-with-trays-and-slots"
+      ) {
+        const card = page.getByRole("button", { name: "Attack of Goblins" });
+        const face = card.locator(".db-free-play-card");
+        await card.press("q");
+        await expect(face).toHaveAttribute("data-card-rotation", "270");
+        await expect(card).toBeFocused();
+        await expect(card).toHaveCSS("outline-style", "none");
+        await expect(face).toHaveCSS("outline-style", "solid");
+        await card.press("e");
+        await expect(face).not.toHaveAttribute("data-card-rotation");
+        await expect(face).toHaveCSS("outline-style", "solid");
+        await page.keyboard.press("Tab");
+        await expect(face).toHaveCSS("outline-style", "none");
+      }
       if (story.id === "table-tablestage--tutorial-banner") {
         const coach = page.getByRole("region", { name: "Learn the table" });
         const banner = coach.locator(".db-stage-banner");
