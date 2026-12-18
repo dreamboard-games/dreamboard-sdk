@@ -299,7 +299,6 @@ test.each(["classic", "tactile"] as const)(
       const style =
         host.querySelector<HTMLElement>(".db-die-cube-stage")!.style;
       return {
-        axisY: parseFloat(style.getPropertyValue("--db-die-axis-y")),
         height: -parseFloat(style.getPropertyValue("--db-die-height")) / 100,
         duration: parseFloat(style.getPropertyValue("--db-die-duration")),
       };
@@ -307,10 +306,10 @@ test.each(["classic", "tactile"] as const)(
     try {
       const tosses = [];
       await show(2, 0);
-      for (const [key, value, degrees] of [
-        [1, 4, 450],
-        [2, 3, 540],
-        [3, 3, 360],
+      for (const [key, value, previous] of [
+        [1, 4, 2],
+        [2, 3, 4],
+        [3, 3, 3],
       ] as const) {
         const previousCube = host.querySelector(".db-die-cube");
         await show(value, key);
@@ -324,9 +323,14 @@ test.each(["classic", "tactile"] as const)(
         expect(pips[0]).toBe(value);
         expect([...pips].sort()).toEqual([1, 2, 3, 4, 5, 6]);
         for (const i of [0, 2, 4]) expect(pips[i] + pips[i + 1]).toBe(7);
-        const angle = parseInt(cube.style.getPropertyValue("--db-die-start"));
-        expect(Math.abs(angle)).toBe(degrees);
-        if (key === 1) expect(pips[angle < 0 ? 2 : 3]).toBe(2);
+        const launch = cube.querySelectorAll('.db-die-face[display="inline"]');
+        expect(launch).toHaveLength(1);
+        expect(launch[0].querySelectorAll(".db-die-pip")).toHaveLength(
+          previous,
+        );
+        expect(cube.querySelector("clipPath path")?.getAttribute("d")).toBe(
+          cube.querySelector(".db-die-body")?.getAttribute("d"),
+        );
         await act(async () => {
           vi.advanceTimersByTime(200);
         });
@@ -345,7 +349,6 @@ test.each(["classic", "tactile"] as const)(
       expect(host.querySelector(".db-die-cube")).toBeNull();
       expect(host.querySelectorAll(".db-die-pip")).toHaveLength(3);
 
-      expect(new Set(tosses.map((toss) => toss.axisY)).size).toBeGreaterThan(1);
       // Flight time grows with the square root of height, even for rerolls.
       const [low, high] = tosses.slice(1).sort((a, b) => a.height - b.height);
       expect(high.height).toBeGreaterThan(low.height);
@@ -358,6 +361,60 @@ test.each(["classic", "tactile"] as const)(
     } finally {
       await act(async () => root.unmount());
       host.remove();
+    }
+  },
+);
+
+test.each(["classic", "tactile"] as const)(
+  "%s polyhedra roll their own numbered faces and settle on the supplied result",
+  async (variant) => {
+    vi.useFakeTimers();
+    const { Dice } = await import("./dice");
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const shapes = [4, 8, 10, 12, 20];
+    const show = (key: number) =>
+      act(async () => {
+        root.render(
+          <Dice
+            rollKey={key}
+            variant={variant}
+            dice={shapes.map((sides) => ({
+              id: String(sides),
+              label: "Die",
+              sides,
+              value: key ? sides : 2,
+            }))}
+          />,
+        );
+      });
+    try {
+      await show(0);
+      await show(1);
+      for (const sides of shapes) {
+        const die = host.querySelector('[data-die-sides="' + sides + '"]')!;
+        expect(die.getAttribute("aria-label")).toBe("Die: " + sides);
+        const solid = die.querySelector(".db-die-cube-hop svg")!;
+        expect(solid.getAttribute("data-die-shape")).toBe("d" + sides);
+        const labels = Array.from(solid.querySelectorAll("text"), (item) =>
+          Number(item.textContent),
+        );
+        expect(labels.sort((a, b) => a - b)).toEqual(
+          Array.from({ length: sides }, (_, i) => i + 1),
+        );
+        expect(
+          solid.querySelector('.db-die-face g[opacity="1"]')?.textContent,
+        ).toBe("2");
+      }
+      await act(async () => vi.advanceTimersByTime(1300));
+      expect(host.querySelector("[data-rolling]")).toBeNull();
+      expect(
+        Array.from(host.querySelectorAll("text"), (el) =>
+          Number(el.textContent),
+        ),
+      ).toEqual(shapes);
+    } finally {
+      await act(async () => root.unmount());
     }
   },
 );

@@ -285,6 +285,21 @@ button.db-free-play-counter-chip:focus-visible {
   min-width: 0;
 }
 
+/* Horizontal scrolling also clips the vertical axis. Leave space above
+   the tray for the toss without enlarging its layout or drop target. */
+.db-free-play-tray-scroll {
+  display: flex;
+  max-inline-size: 100%;
+  padding-block: 2.4rem 0.7rem;
+  margin-block: -2.4rem -0.7rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+.db-free-play-tray-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 .db-free-play-tray {
   display: inline-flex;
   flex-wrap: nowrap;
@@ -294,17 +309,12 @@ button.db-free-play-counter-chip:focus-visible {
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--table-foreground) 12%, transparent);
   background: color-mix(in srgb, var(--table-foreground) 6%, var(--table));
-  max-inline-size: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex: none;
+  pointer-events: auto;
   transition:
     border-color 140ms ease,
     background-color 140ms ease,
     box-shadow 140ms ease;
-}
-
-.db-free-play-tray::-webkit-scrollbar {
-  display: none;
 }
 
 .db-free-play-tray[data-compact] {

@@ -430,9 +430,6 @@ const definition = model.assemble({
       kind: "player",
       enter(ctx) {
         applyFreePlaySetup(ctx.tx, { counters: { hp: 10 } });
-        for (const dieId of Object.keys(ctx.tx.state.table.dice)) {
-          ctx.tx.roll(manifest.ids.dieId.parse(dieId));
-        }
         ctx.tx.setActivePlayers(ctx.q.player.order());
       },
       interactions: {
@@ -754,6 +751,7 @@ function PolyhedralDiceShowcase() {
                   value={values[sides] ?? null}
                   rollKey={rolls[sides] ?? 0}
                   size="lg"
+                  variant="tactile"
                   label={`Roll large ${label}`}
                   onRoll={() => rollOne(sides)}
                 />
