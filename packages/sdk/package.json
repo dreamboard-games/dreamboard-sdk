@@ -1,6 +1,6 @@
 {
   "name": "@dreamboard-games/sdk",
-  "version": "0.5.0-alpha.69",
+  "version": "0.5.0-alpha.70",
   "description": "TypeScript SDK for deterministic board game and card game reducers, headless gameplay instances, React table integration, and automated Vitest playtesting",
   "type": "module",
   "main": "./dist/index.js",

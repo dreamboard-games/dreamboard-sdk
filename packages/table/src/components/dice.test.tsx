@@ -60,7 +60,7 @@ test("Die animates on rollKey change and settles on the authoritative value", as
     expect(die?.getAttribute("data-rolling")).toBe("true");
 
     await act(async () => {
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(800);
     });
     expect(die?.getAttribute("data-rolling")).toBeNull();
     expect(die?.querySelectorAll(".db-die-pip").length).toBe(4);
@@ -107,7 +107,7 @@ test.each([
     expect(die?.getAttribute("data-rolling")).toBeNull();
     expect(die?.querySelectorAll(".db-die-pip")).toHaveLength(update.value);
     await act(async () => {
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(800);
     });
     expect(die?.querySelectorAll(".db-die-pip")).toHaveLength(update.value);
   } finally {
@@ -237,7 +237,7 @@ test("tactile d6 tumbles as a 6-face 3D cube on rollKey change, settles into a b
     expect(dice[0]?.querySelectorAll(".db-die-face")).toHaveLength(6);
 
     await act(async () => {
-      vi.advanceTimersByTime(850);
+      vi.advanceTimersByTime(1200);
     });
     expect(dice[0]?.getAttribute("data-rolling")).toBeNull();
     expect(dice[1]?.getAttribute("data-rolling")).toBeNull();
@@ -265,7 +265,7 @@ test("a tactile d6 settles on the supplied string instead of placeholder pips", 
     await show(0);
     await show(1);
     expect(host.querySelector(".db-die-cube")).not.toBeNull();
-    await act(async () => vi.advanceTimersByTime(740));
+    await act(async () => vi.advanceTimersByTime(1150));
     expect(host.querySelector(".db-die")?.getAttribute("aria-label")).toBe(
       "Die: 6",
     );
@@ -275,3 +275,89 @@ test("a tactile d6 settles on the supplied string instead of placeholder pips", 
     await act(async () => root.unmount());
   }
 });
+
+test.each(["classic", "tactile"] as const)(
+  "%s d6 rolls continuously from a previous face and restarts on a new roll key",
+  async (variant) => {
+    vi.useFakeTimers();
+    const { Die } = await import("./dice");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const show = (value: number, rollKey: number) =>
+      act(async () => {
+        root.render(
+          <Die
+            variant={variant}
+            value={value}
+            rollKey={rollKey}
+            label="Roll"
+          />,
+        );
+      });
+    const readToss = () => {
+      const style =
+        host.querySelector<HTMLElement>(".db-die-cube-stage")!.style;
+      return {
+        axisY: parseFloat(style.getPropertyValue("--db-die-axis-y")),
+        height: -parseFloat(style.getPropertyValue("--db-die-height")) / 100,
+        duration: parseFloat(style.getPropertyValue("--db-die-duration")),
+      };
+    };
+    try {
+      const tosses = [];
+      await show(2, 0);
+      for (const [key, value, degrees] of [
+        [1, 4, 450],
+        [2, 3, 540],
+        [3, 3, 360],
+      ] as const) {
+        const previousCube = host.querySelector(".db-die-cube");
+        await show(value, key);
+        const cube = host.querySelector<HTMLElement>(".db-die-cube")!;
+        expect(cube).not.toBe(previousCube);
+        tosses.push(readToss());
+        const pips = Array.from(
+          cube.querySelectorAll(".db-die-face"),
+          (face) => face.querySelectorAll(".db-die-pip").length,
+        );
+        expect(pips[0]).toBe(value);
+        expect([...pips].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+        for (const i of [0, 2, 4]) expect(pips[i] + pips[i + 1]).toBe(7);
+        const angle = parseInt(cube.style.getPropertyValue("--db-die-start"));
+        expect(Math.abs(angle)).toBe(degrees);
+        if (key === 1) expect(pips[angle < 0 ? 2 : 3]).toBe(2);
+        await act(async () => {
+          vi.advanceTimersByTime(200);
+        });
+        expect(host.querySelector(".db-die-cube")).toBe(cube);
+      }
+      // The last contact is followed by a grounded rock, then the static face.
+      const lastDuration = tosses[2].duration;
+      await act(async () => {
+        vi.advanceTimersByTime(Math.round(lastDuration * 0.85) - 200);
+      });
+      expect(host.querySelector(".db-die-cube")).not.toBeNull();
+      expect(host.querySelectorAll(".db-die-rest .db-die-pip")).toHaveLength(3);
+      await act(async () => {
+        vi.advanceTimersByTime(lastDuration - Math.round(lastDuration * 0.85));
+      });
+      expect(host.querySelector(".db-die-cube")).toBeNull();
+      expect(host.querySelectorAll(".db-die-pip")).toHaveLength(3);
+
+      expect(new Set(tosses.map((toss) => toss.axisY)).size).toBeGreaterThan(1);
+      // Flight time grows with the square root of height, even for rerolls.
+      const [low, high] = tosses.slice(1).sort((a, b) => a.height - b.height);
+      expect(high.height).toBeGreaterThan(low.height);
+      expect(high.duration / low.duration).toBeCloseTo(
+        Math.sqrt(high.height / low.height),
+        2,
+      );
+      await show(6, 1);
+      expect(readToss()).toEqual(tosses[0]);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  },
+);
