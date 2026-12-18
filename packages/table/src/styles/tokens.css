@@ -580,7 +580,6 @@
     height: 100%;
   }
   .db-die-cube-stage {
-    --db-die-half: calc(var(--db-die-size) * 0.4375);
     pointer-events: none;
     --db-die-rise: cubic-bezier(0.333, 0.667, 0.667, 1);
     --db-die-fall: cubic-bezier(0.333, 0, 0.667, 0.333);
@@ -596,12 +595,13 @@
   .db-die[data-die-variant="tactile"] .db-die-shadow {
     inset: 83% -12% -16%;
   }
+  .db-die[data-die-sides="4"] .db-die-shadow {
+    inset: 61% -9% 9%;
+  }
   .db-die-cube-hop {
-    perspective: calc(9 * var(--db-die-size));
     animation: db-die-arc var(--db-die-timing);
   }
   .db-die[data-die-variant="tactile"] .db-die-cube-stage {
-    --db-die-half: calc(var(--db-die-size) / 2);
     top: -2px;
   }
   /* Bring in the actual resting finish and its shadow behind the cube.
@@ -612,135 +612,33 @@
     animation: db-die-rest var(--db-die-timing);
   }
   .db-die[data-die-variant="tactile"] .db-die-rest {
-    top: 2px;
+    inset: 2px 0 -2px;
   }
   .db-die-rest + .db-die-cube-hop {
     animation-name: db-die-arc, db-die-handoff;
   }
-  .db-die[data-rolling="true"] :is(.db-die-core, .db-die-cube) {
-    position: absolute;
-    inset: 0;
-    transform-style: preserve-3d;
-    translate: 0 0 calc(-1 * var(--db-die-half));
-    animation: db-die-spin var(--db-die-timing);
-  }
   .db-die-cube-hop > .db-die-motion {
     animation: db-die-turn var(--db-die-timing);
   }
-  .db-die[data-rolling="true"] .db-die-core > span {
-    transform-style: preserve-3d;
-  }
-  :is(.db-die-core, .db-die-cube) > span {
-    position: absolute;
-    inset: 0;
-    backface-visibility: hidden;
-    transform: var(--db-die-plane, rotateX(0deg))
-      translateZ(var(--db-die-depth, var(--db-die-half)));
-  }
-  /* Recess the widened faces into the rounded core so their edges stay
-     inside the silhouette even when seen almost edge-on. */
-  .db-die-face {
-    --db-die-depth: calc(0.915 * var(--db-die-half));
-    --db-die-face-scale: 0.89;
-  }
-  .db-die-face > .db-die-svg {
-    /* Classic's 40-unit fill fits a 42-unit body without its outline. */
-    --db-die-face-scale: 0.935;
-  }
-  :is(.db-die-core, .db-die-cube) > :nth-child(2) {
-    --db-die-plane: rotateX(180deg);
-  }
-  :is(.db-die-core, .db-die-cube) > :nth-child(3) {
-    --db-die-plane: rotateX(90deg);
-  }
-  :is(.db-die-core, .db-die-cube) > :nth-child(4) {
-    --db-die-plane: rotateX(-90deg);
-  }
-  :is(.db-die-core, .db-die-cube) > :nth-child(5) {
-    --db-die-plane: rotateY(90deg);
-  }
-  :is(.db-die-core, .db-die-cube) > :nth-child(6) {
-    --db-die-plane: rotateY(-90deg);
-  }
-  /* Two rounded cross-sections behind each face meet inside the die.
-     The wider section sits deeper, so no square plate shows at a corner. */
-  .db-die-core > span::before,
-  .db-die-core > span::after {
-    content: "";
-    position: absolute;
-    background: var(--db-die-core-color, #eddfc2);
-  }
-  .db-die-core > span::before {
-    inset: 1%;
-    border-radius: 19%;
-    transform: translateZ(calc(-0.36 * var(--db-die-half)));
-  }
-  .db-die-core > span::after {
-    inset: 2%;
-    border-radius: 18%;
-    transform: translateZ(calc(-0.225 * var(--db-die-half)));
-  }
-  /* Classic's SVG has a 3-unit margin on a 48-unit viewBox. */
-  .db-die[data-die-variant="classic"] .db-die-core {
-    --db-die-core-color: color-mix(
-      in srgb,
-      var(--db-die-stroke) 25%,
-      var(--db-die-bg)
-    );
-  }
-  .db-die[data-die-variant="classic"] .db-die-core > span::before {
-    inset: 7.125%;
-  }
-  .db-die[data-die-variant="classic"] .db-die-core > span::after {
-    inset: 8%;
-  }
-  .db-die-face > * {
+  .db-die-solid {
     display: block;
-    transform: scale(var(--db-die-face-scale));
+    overflow: visible;
   }
-  /* Only the four faces on the roll axis can start facing the viewer. */
-  .db-die-face:nth-child(-n + 4) > * {
-    animation: db-die-round var(--db-die-timing);
+  .db-die .db-die-solid .db-die-body {
+    stroke-width: 1.15;
   }
-  .db-die-face:first-child {
-    --db-die-land-scale: 1;
+  .db-die[data-die-variant="tactile"] .db-die-solid .db-die-body {
+    fill: #f9f1de;
+    stroke: var(--db-die-border);
   }
-  @keyframes db-die-round {
-    0% {
-      transform: scale(1);
-    }
-    6%,
-    65% {
-      transform: scale(var(--db-die-face-scale));
-    }
-    89%,
-    100% {
-      transform: scale(var(--db-die-land-scale, var(--db-die-face-scale)));
-    }
-  }
-  /* Shade adjoining planes as one solid die, without a rim on every face. */
-  .db-die[data-rolling="true"] .db-die-face .db-die-bevel-shell {
-    border: 0;
-    border-radius: 18%;
-    box-shadow: none;
-  }
-  .db-die-face .db-die-bevel-face {
-    box-shadow: inset 0 0 3px rgb(175 130 73 / 0.1);
-  }
-  .db-die-face:nth-child(n + 3) .db-die-bevel-face {
-    background: linear-gradient(140deg, #f9f1df, #e7d6b4);
-  }
-  .db-die-face:nth-child(n + 5) .db-die-bevel-face {
-    background: linear-gradient(140deg, #f3e4c8, #d9c19a);
-  }
-  .db-die[data-rolling="true"] .db-die-face .db-die-body {
+  .db-die .db-die-solid.db-die-cube .db-die-body {
     stroke: none;
   }
-  .db-die-face:nth-child(n + 3) .db-die-body {
-    fill: color-mix(in srgb, var(--db-die-bg) 91%, #192b35);
-  }
-  .db-die-face:nth-child(n + 5) .db-die-body {
-    fill: color-mix(in srgb, var(--db-die-bg) 80%, #192b35);
+  .db-die[data-die-variant="tactile"] > .db-die-solid,
+  .db-die[data-die-variant="tactile"] .db-die-rest > .db-die-solid {
+    transform: translateY(-2px);
+    filter: drop-shadow(0 2px 0 var(--db-die-lip))
+      drop-shadow(0 3px 4px rgb(0 0 0 / 0.22));
   }
   @keyframes db-die-rest {
     0%,
@@ -789,7 +687,7 @@
 
   /* Half parabolas meet at full speed at the floor, with no eased pause.
      Each impact retains 60% of vertical speed, giving 60% of the flight
-     time and 36% of the height. Match CONTACTS in dice.tsx. After the last
+     time and 36% of the height. Match contacts in die-geometry.ts. After the last
      short hop the small changes in height follow the tilting edges. */
   @keyframes db-die-arc {
     0% {
@@ -801,31 +699,46 @@
       animation-timing-function: var(--db-die-fall);
     }
     36% {
-      transform: translateY(-9%);
+      transform: translateY(var(--db-hit-1, -9%));
       animation-timing-function: var(--db-die-rise);
     }
     46.8% {
-      transform: translateY(calc(0.36 * var(--db-die-height) - 9%));
+      transform: translateY(
+        calc(
+          0.36 * var(--db-die-height) +
+            (var(--db-hit-1, -9%) + var(--db-hit-2, -9%)) / 2
+        )
+      );
       animation-timing-function: var(--db-die-fall);
     }
     57.6% {
-      transform: translateY(-9%);
+      transform: translateY(var(--db-hit-2, -9%));
       animation-timing-function: var(--db-die-rise);
     }
     64.08% {
-      transform: translateY(calc(0.1296 * var(--db-die-height) - 5.5%));
+      transform: translateY(
+        calc(
+          0.1296 * var(--db-die-height) +
+            (var(--db-hit-2, -9%) + var(--db-hit-3, -2%)) / 2
+        )
+      );
       animation-timing-function: var(--db-die-fall);
     }
     70.56% {
-      transform: translateY(-2%);
+      transform: translateY(var(--db-hit-3, -2%));
       animation-timing-function: var(--db-die-rise);
     }
     74.448% {
-      transform: translateY(calc(0.046656 * var(--db-die-height) - 2%));
+      transform: translateY(
+        calc(
+          0.046656 * var(--db-die-height) +
+            (var(--db-hit-3, -2%) + var(--db-hit-4, -2%)) / 2
+        )
+      );
       animation-timing-function: var(--db-die-fall);
     }
     78.336% {
-      transform: translateY(-2%);
+      transform: translateY(var(--db-hit-4, -2%));
       animation-timing-function: ease-out;
     }
     82% {
@@ -845,54 +758,6 @@
     }
   }
 
-  /* Roll a full turn about a diagonal in flight. The remaining pitch
-     carries the launch face onto the first edge. Impacts redirect the
-     spin, then the die rocks back onto its result. */
-  @keyframes db-die-spin {
-    0% {
-      rotate: 1 var(--db-die-axis-y) 0 calc(var(--db-die-direction) * -360deg);
-      transform: rotateZ(0deg) rotateY(0deg)
-        rotateX(calc(var(--db-die-start) + var(--db-die-direction) * 360deg));
-    }
-    36% {
-      rotate: 1 var(--db-die-axis-y) 0 0deg;
-      transform: rotateZ(calc(var(--db-die-direction) * -7deg))
-        rotateY(calc(var(--db-die-direction) * -10deg))
-        rotateX(calc(var(--db-die-direction) * -145deg));
-    }
-    57.6% {
-      transform: rotateZ(calc(var(--db-die-direction) * 9deg))
-        rotateY(calc(var(--db-die-direction) * 32deg))
-        rotateX(calc(var(--db-die-direction) * -34deg));
-    }
-    70.56% {
-      transform: rotateZ(calc(var(--db-die-direction) * -6deg))
-        rotateY(calc(var(--db-die-direction) * -13deg))
-        rotateX(calc(var(--db-die-direction) * 8deg));
-    }
-    78.336% {
-      transform: rotateZ(calc(var(--db-die-direction) * 3.8deg))
-        rotateY(calc(var(--db-die-direction) * 7deg))
-        rotateX(calc(var(--db-die-direction) * -5deg));
-      animation-timing-function: ease-out;
-    }
-    85.5% {
-      transform: rotateZ(calc(var(--db-die-direction) * -1.8deg))
-        rotateY(calc(var(--db-die-direction) * -3deg))
-        rotateX(calc(var(--db-die-direction) * 2deg));
-      animation-timing-function: ease-in-out;
-    }
-    91% {
-      transform: rotateZ(calc(var(--db-die-direction) * 0.6deg))
-        rotateY(calc(var(--db-die-direction) * 1deg))
-        rotateX(calc(var(--db-die-direction) * -0.7deg));
-      animation-timing-function: ease-out;
-    }
-    97%,
-    100% {
-      transform: rotateZ(0deg) rotateY(0deg) rotateX(0deg);
-    }
-  }
   @keyframes db-die-turn {
     0% {
       transform: rotate(calc(var(--db-die-direction) * -360deg));
@@ -956,10 +821,8 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .db-die .db-die-rest,
-    .db-die .db-die-face:nth-child(-n + 4) > *,
     .db-die .db-die-cube-stage,
     .db-die .db-die-cube-hop,
-    .db-die[data-rolling="true"] :is(.db-die-core, .db-die-cube),
     .db-die-cube-hop > .db-die-motion,
     .db-die .db-die-shadow {
       animation: none;

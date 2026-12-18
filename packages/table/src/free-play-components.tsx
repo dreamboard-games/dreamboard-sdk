@@ -997,7 +997,7 @@ function TrayStrip({
       ? freePlaySlotId(firstTrayLoc.zoneId, firstTrayLoc.hostId)
       : null;
 
-  return (
+  const strip = (
     <div
       className="db-free-play-tray"
       data-compact={compact || undefined}
@@ -1028,7 +1028,7 @@ function TrayStrip({
             </button>
           ) : null}
           <ul className="db-free-play-tray-items" aria-label="Dice">
-            {dice.map((die) => {
+            {dice.map((die, index) => {
               if (die.location.kind !== "tray") {
                 const canReturnSelected =
                   interactive &&
@@ -1124,6 +1124,8 @@ function TrayStrip({
                     value={die.value}
                     sides={die.sides}
                     rollKey={die.rollCount}
+                    silent={isDragging}
+                    staggerIndex={index}
                     label={die.name}
                     onRoll={toggle}
                     aria-pressed={isSelected}
@@ -1236,6 +1238,7 @@ function TrayStrip({
       ) : null}
     </div>
   );
+  return <div className="db-free-play-tray-scroll">{strip}</div>;
 }
 
 /** Compact shared dice and tokens tray strip rendered above shared table zones. */
@@ -1474,6 +1477,7 @@ export function FreePlayCardSlotsOverlay({
                       value={die.value}
                       sides={die.sides}
                       rollKey={die.rollCount}
+                      silent={isDragging}
                       label={die.name}
                       selected={isSelected}
                       style={dieColorStyle(die.color)}

@@ -175,12 +175,12 @@ function buildFreePlayDiceGame(privateZone?: "deck" | "reserve") {
         initialState: () => ({}),
         enter(context) {
           if (context.event === "initialize") {
+            const dieId = contract.ids.dieId.parse("hero-d6-1");
+            if (privateZone) context.tx.setDieValue({ dieId, value: 5 });
             applyFreePlaySetup(context.tx, {});
             const first = context.tx.q.player.order()[0];
             if (first) context.tx.setActivePlayers([first]);
             if (privateZone && first) {
-              const dieId = contract.ids.dieId.parse("hero-d6-1");
-              context.tx.setDieValue({ dieId, value: 5 });
               for (const componentId of [
                 dieId,
                 contract.ids.pieceId.parse("wound"),
@@ -221,6 +221,28 @@ async function flush() {
 }
 
 describe("Free Play dice, tokens, and card play slots", () => {
+  test("opening faces come from the game seed and agree across seats", async () => {
+    const { game } = buildFreePlayDiceGame();
+    const opening = async (seed: number) => {
+      const source = await localSource(game, { players: 2, seed });
+      try {
+        const faces = () =>
+          (source.inspect().frame.view as FreePlayView).dice?.map(
+            (die) => die.value,
+          );
+        const values = faces();
+        source.switchSeat("player-2");
+        expect(faces()).toEqual(values);
+        return values;
+      } finally {
+        source.dispose();
+      }
+    };
+    const first = await opening(7);
+    expect(await opening(7)).toEqual(first);
+    expect(await opening(42)).not.toEqual(first);
+  });
+
   test.each(["deck", "reserve"] as const)(
     "filters dice and tokens in %s by seat, including action choices",
     async (zone) => {
@@ -322,6 +344,15 @@ describe("Free Play dice, tokens, and card play slots", () => {
         );
       });
       await flush();
+
+      const opening = viewRef.current?.dice ?? [];
+      expect(opening).toHaveLength(2);
+      for (const die of opening) {
+        expect(die.value).toBeGreaterThanOrEqual(1);
+        expect(die.value).toBeLessThanOrEqual(die.sides);
+        expect(die.rollCount).toBe(0);
+      }
+      expect(host.querySelector('[data-kind="dice"] .db-die-text')).toBeNull();
 
       // Roll all shared dice from the tray strip.
       const rollBtn = host.querySelector<HTMLButtonElement>(

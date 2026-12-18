@@ -11,6 +11,7 @@ type SetupTx = Pick<
   | "state"
   | "moveComponentToZone"
   | "shuffle"
+  | "roll"
   | "setResource"
   | "patchHiddenState"
 >;
@@ -123,6 +124,11 @@ export function applyFreePlaySetup<Tx extends SetupTx>(
     if (amount === undefined) continue;
     for (const playerId of playerOrder)
       tx.setResource({ playerId, resourceId, amount });
+  }
+  // Draw opening faces once from the game RNG, after shuffles and deals.
+  // A preset may already have assigned a face during initialization.
+  for (const die of Object.values(tx.state.table.dice)) {
+    if (die.value == null) tx.roll(die.id);
   }
   const tracked = trackedState(tx.state);
   if (tracked) {

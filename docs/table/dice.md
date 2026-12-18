@@ -2,14 +2,18 @@
 
 Import `Die` or `Dice` from `@dreamboard-games/table` (or use the bound `Die` and `Dice` returned by `createTable`).
 
+## Opening the table
+
+Free Play rolls each unset die once during `applyFreePlaySetup` using the game’s seeded random generator. Preset values are preserved. The opening faces appear immediately, with roll counts starting at zero. A player’s first roll starts the animation and sound. Custom games can still pass `null` to show a die waiting for its first result.
+
 ## Polyhedral & tactile 3D dice
 
 `Die` supports `d4`, `d6`, `d8`, `d10`, `d12`, and `d20` (`sides`). Pass `rollKey` (for example `view.rollCount`) to trigger the roll animation and automatic `"dice.roll"` audio cue whenever a new roll lands.
 
-For a numeric d6, both styles roll from the previous face to the result on a six-sided cube. Each roll key and die index seed the throw height and diagonal spin axis. Both side faces come into view during the toss. Higher throws take longer and rebound farther. The die makes three progressively smaller rebounds, then rocks onto its result. Rolls stagger slightly across the pool and respect reduced motion. Leave about one and a half die widths above the row for the toss.
+Both styles roll numeric dice from the previous face to the supplied result. Each die rotates as one solid shape. The d6 shows pips. The other shapes show numbers on their facets, with the result enlarged as the die settles. Each roll key and die index seed the throw height and diagonal spin axis. Both side faces come into view during the toss. Higher throws take longer and rebound farther. The die makes three progressively smaller rebounds, then rocks onto its result. Rolls stagger slightly across the pool and respect reduced motion. Leave about one and a half die widths above the row for the toss.
 
 - `variant="classic"` (default) gives the outlined die a quick, low toss (about 580–770 ms).
-- `variant="tactile"` gives the ivory d6 a higher toss and a longer landing (about 850–1,110 ms). Other shapes and custom faces use the classic spin.
+- `variant="tactile"` gives ivory dice a higher toss and a longer landing (about 850–1,110 ms). Custom face renderers retain the classic spin.
 - `spent` / `active`: highlight available dice (`data-active="true"`) and dim already-used dice (`data-spent="true"`) in roll-and-move or dice-pool games.
 - `interaction`: bind a typed reducer interaction key so clicking the die rolls it directly.
 
