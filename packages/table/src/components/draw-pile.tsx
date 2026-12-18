@@ -451,6 +451,10 @@ export function DrawPile(props: DrawPileProps) {
             reduced ? { duration: 0 } : cardPickup,
           );
           feedback.play("card.slide", "medium");
+          // Lifting the last card unmounts the button. Keep the rest of the
+          // gesture in the game iframe by transferring capture to the pile.
+          if (latest.current.count === 1)
+            pile.current!.setPointerCapture(event.pointerId);
           setGhost({ box, phase: "drag", snapshot });
           if (dynamicCandidates.length > 0) {
             candidates.current = dynamicCandidates;
