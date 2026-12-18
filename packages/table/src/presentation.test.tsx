@@ -414,3 +414,100 @@ test.each(["finishes", "unmounts", "changes sources"] as const)(
     }
   },
 );
+
+test("usePresentation holds activePlayers and isMyTurn during turn-handoff beats", async () => {
+  vi.useFakeTimers();
+  const { createTable, usePresentation } = await import("./index");
+  const { GameProvider } = createTable<unknown>();
+  const frame = (
+    version: number,
+    currentPhase: string,
+    activePlayers: readonly string[],
+  ) => ({
+    me: "alice",
+    players: [
+      { playerId: "alice", displayName: "Alice" },
+      { playerId: "bob", displayName: "Bob" },
+    ],
+    version,
+    frame: {
+      players: ["alice", "bob"],
+      events: [],
+      view: { version },
+      flow: {
+        currentPhase,
+        activePlayers: [...activePlayers],
+        simultaneousPhase: null,
+      },
+      availableInteractions: [],
+      zones: {},
+    },
+  });
+  const source = createTestSource(frame(1, "move", ["bob"]));
+  const plan = (
+    _previous: { version: number },
+    next: { version: number },
+  ): PresentationBeat<{ version: number }>[] =>
+    next.version === 2 ? [{ id: "bob-step", view: next, durationMs: 400 }] : [];
+  const seen: {
+    phase: string | null;
+    activePlayers: readonly string[];
+    isMyTurn: boolean;
+    beat: string | null;
+  }[] = [];
+  function Probe({ version }: { version: number }) {
+    const view = { version };
+    const { phase, activePlayers, isMyTurn, beat } = usePresentation(
+      view,
+      version,
+      "alice",
+      plan,
+    );
+    seen.push({ phase, activePlayers, isMyTurn, beat: beat?.id ?? null });
+    return null;
+  }
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const show = (version: number) =>
+    act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <Probe version={version} />
+        </GameProvider>,
+      ),
+    );
+  try {
+    await show(1);
+    expect(seen.at(-1)).toEqual({
+      phase: "move",
+      activePlayers: ["bob"],
+      isMyTurn: false,
+      beat: null,
+    });
+
+    // Bob commits the final step and the live turn hands off to Alice in phase "roll".
+    // While Bob's animation beat plays, phase, activePlayers, and isMyTurn all stay held on Bob.
+    await act(async () => source.emit(frame(2, "roll", ["alice"])));
+    await show(2);
+    expect(seen.at(-1)).toEqual({
+      phase: "move",
+      activePlayers: ["bob"],
+      isMyTurn: false,
+      beat: "bob-step",
+    });
+
+    // Once Bob's beat finishes, phase, activePlayers, and isMyTurn update together.
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(seen.at(-1)).toEqual({
+      phase: "roll",
+      activePlayers: ["alice"],
+      isMyTurn: true,
+      beat: null,
+    });
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+  }
+});

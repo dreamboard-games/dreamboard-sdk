@@ -1,5 +1,6 @@
 import { useReducedMotion } from "motion/react";
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -105,8 +106,64 @@ export interface BoardCalloutProps extends BoardPoint {
   lift?: number;
   /** Waits this long so the move reads before the words. Defaults to `260`. */
   delayMs?: number;
-  /** Time on screen after the delay. Defaults to `940`. */
+  /** Time on screen after the delay. Defaults to `1800`. */
   durationMs?: number;
+}
+
+export interface BoardCalloutItem {
+  readonly key: string;
+}
+
+export interface UseBoardCalloutsOptions {
+  /** Lifetime in ms before each callout is removed from the queue. Defaults to `2400`. */
+  readonly ttlMs?: number;
+  /** Maximum overlapping callouts retained at once. Defaults to `3`. */
+  readonly maxItems?: number;
+}
+
+/**
+ * Decouples transient `BoardCallout` items from `usePresentation` beat lifetimes so
+ * callouts stay readable even after the next player or bot begins acting.
+ */
+export function useBoardCallouts<T extends BoardCalloutItem>(
+  latest: T | null | undefined,
+  { ttlMs = 2400, maxItems = 3 }: UseBoardCalloutsOptions = {},
+): readonly T[] {
+  const [items, setItems] = useState<readonly T[]>([]);
+  const seenKeys = useRef(new Set<string>());
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    const activeTimers = timers.current;
+    const seen = seenKeys.current;
+    return () => {
+      // Allow effect replay to schedule a new timer for the initial callout.
+      for (const [key, timer] of activeTimers) {
+        clearTimeout(timer);
+        seen.delete(key);
+      }
+      activeTimers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!latest || seenKeys.current.has(latest.key)) return;
+    seenKeys.current.add(latest.key);
+    setItems((current) => {
+      const keep = Math.max(0, maxItems - 1);
+      const filtered = current.filter((entry) => entry.key !== latest.key);
+      return keep === 0 ? [latest] : [...filtered.slice(-keep), latest];
+    });
+    const timer = setTimeout(() => {
+      timers.current.delete(latest.key);
+      setItems((current) =>
+        current.filter((entry) => entry.key !== latest.key),
+      );
+    }, ttlMs);
+    timers.current.set(latest.key, timer);
+  }, [latest, ttlMs, maxItems]);
+
+  return items;
 }
 
 /**
@@ -121,7 +178,7 @@ export function BoardCallout({
   tone = "neutral",
   lift = 72,
   delayMs = 260,
-  durationMs = 940,
+  durationMs = 1800,
 }: BoardCalloutProps) {
   const text = useRef<SVGTextElement>(null);
   const [textWidth, setTextWidth] = useState(children.length * 9);
