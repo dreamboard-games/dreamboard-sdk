@@ -20,14 +20,22 @@ import {
 
 export function RuleSheet({
   title,
+  surface = "paper",
   children,
 }: {
   title: string;
+  /** `"paper"` uses `--background`/`--foreground`; `"table"` harmonizes with the game's table palette (`--table`/`--table-foreground`). */
+  surface?: "paper" | "table";
   children: ReactNode;
 }) {
   useHostCorners(true);
   return (
-    <article className="db-rule-sheet" aria-label={title} tabIndex={0}>
+    <article
+      className="db-rule-sheet"
+      data-surface={surface}
+      aria-label={title}
+      tabIndex={0}
+    >
       <header>
         <h1>{title}</h1>
       </header>

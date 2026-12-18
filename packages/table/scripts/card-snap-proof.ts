@@ -73,6 +73,7 @@ export async function proveCardSnapping(page: Page, touch: boolean) {
     // A fixed card can be pulled mostly sideways, even from a far edge.
     const fixed = table.locator("button[data-card]").first();
     await expect(fixed).toHaveCSS("touch-action", "none");
+    await fixed.click({ trial: true });
     const origin = center(await box(fixed));
     await pointer("down", origin);
     await pointer("move", { x: origin.x + 42, y: origin.y - 12 });

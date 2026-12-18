@@ -11,6 +11,22 @@
   background: var(--background);
   color: var(--foreground);
 }
+.db-rule-sheet[data-surface="table"] {
+  background: var(--table, var(--background, #152430));
+  color: var(--table-foreground, var(--foreground, #ebf1f5));
+  --background: var(--table, #152430);
+  --foreground: var(--table-foreground, #ebf1f5);
+  --muted-foreground: color-mix(
+    in srgb,
+    var(--table-foreground, #ebf1f5) 68%,
+    transparent
+  );
+  --border: color-mix(
+    in srgb,
+    var(--table-foreground, #ebf1f5) 18%,
+    transparent
+  );
+}
 :root[data-db-stage-corners][data-db-host-corners] .db-rule-sheet {
   padding-top: max(1rem, env(safe-area-inset-top));
   padding-inline: max(1rem, var(--db-host-inset-top, 0px));

@@ -511,3 +511,56 @@ test("usePresentation holds activePlayers and isMyTurn during turn-handoff beats
     vi.useRealTimers();
   }
 });
+
+test("TableStage layout='board' renders bounded board shell, pinned hearth, and table-surface sheets", async () => {
+  const { createTable, RuleSheet, TableSheet, TableStage } =
+    await import("./index");
+  const { GameProvider } = createTable<unknown>();
+  const source = stageSource();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <GameProvider source={source}>
+          <TableStage
+            layout="board"
+            sheetSurface="table"
+            top={<span>Compact Clans</span>}
+            sideRail={<div>Full Standings</div>}
+            footer={<button type="button">Roll 2 Dice</button>}
+            overlay={
+              <TableSheet open title="Rules" surface="table">
+                <RuleSheet title="Guide" surface="table">
+                  Body
+                </RuleSheet>
+              </TableSheet>
+            }
+          >
+            <div>Board Canvas</div>
+          </TableStage>
+        </GameProvider>,
+      );
+    });
+
+    expect(
+      host.querySelector('.db-table-stage[data-layout="board"]'),
+    ).not.toBeNull();
+    expect(host.querySelector(".db-board-sidebar-body")?.textContent).toContain(
+      "Full Standings",
+    );
+    expect(host.querySelector(".db-board-hearth")?.textContent).toContain(
+      "Roll 2 Dice",
+    );
+    expect(
+      document.body.querySelector('.db-stage-sheet[data-surface="table"]'),
+    ).not.toBeNull();
+    expect(
+      document.body.querySelector('.db-rule-sheet[data-surface="table"]'),
+    ).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
