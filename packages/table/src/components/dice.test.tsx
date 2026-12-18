@@ -212,6 +212,8 @@ test("tactile d6 tumbles as a 6-face 3D cube on rollKey change, settles into a b
     });
     expect(host.querySelectorAll(".db-die-bevel-shell")).toHaveLength(2);
     expect(host.querySelector(".db-die-cube")).toBeNull();
+    expect(host.querySelector(".db-die-bevel-face")?.textContent).toBe("d6");
+    expect(host.querySelector(".db-die-pip")).toBeNull();
 
     await act(async () => {
       root.render(
@@ -245,5 +247,31 @@ test("tactile d6 tumbles as a 6-face 3D cube on rollKey change, settles into a b
   } finally {
     await act(async () => root.unmount());
     host.remove();
+  }
+});
+
+test("a tactile d6 settles on the supplied string instead of placeholder pips", async () => {
+  vi.useFakeTimers();
+  const { Die } = await import("./dice");
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    const show = (rollKey: number) =>
+      act(async () => {
+        root.render(
+          <Die variant="tactile" value="6" label="Die" rollKey={rollKey} />,
+        );
+      });
+    await show(0);
+    await show(1);
+    expect(host.querySelector(".db-die-cube")).not.toBeNull();
+    await act(async () => vi.advanceTimersByTime(740));
+    expect(host.querySelector(".db-die")?.getAttribute("aria-label")).toBe(
+      "Die: 6",
+    );
+    expect(host.querySelector(".db-die-bevel-face")?.textContent).toBe("6");
+    expect(host.querySelector(".db-die-pip")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
   }
 });

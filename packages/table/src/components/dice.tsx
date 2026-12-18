@@ -180,11 +180,11 @@ function TactileD6Face({
     value <= 6
       ? value
       : null;
-  const displayFace = numericValue ?? (staggerIndex % 6) + 1;
-  const endRotation =
-    TACTILE_FACE_ROTATIONS[displayFace] ?? TACTILE_FACE_ROTATIONS[1];
 
   if (rolling) {
+    const displayFace = numericValue ?? (staggerIndex % 6) + 1;
+    const endRotation =
+      TACTILE_FACE_ROTATIONS[displayFace] ?? TACTILE_FACE_ROTATIONS[1];
     const cubeStyle = {
       "--db-die-end": endRotation,
       "--db-die-delay": `${staggerIndex * 55}ms`,
@@ -216,7 +216,7 @@ function TactileD6Face({
         {numericValue !== null ? (
           <TactileD6Pips value={numericValue} />
         ) : (
-          <TactileD6Pips value={displayFace} />
+          <span className="db-die-text">{value ?? "d6"}</span>
         )}
       </span>
     </span>
