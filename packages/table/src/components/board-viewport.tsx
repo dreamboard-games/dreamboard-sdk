@@ -47,7 +47,9 @@ const DRAG_THRESHOLD_PX = 6;
 const POST_GESTURE_CLICK_GUARD_MS = 380;
 
 function clientToSvg(svg: SVGSVGElement, point: DOMPointInit) {
-  return svg.getScreenCTM()!.inverse().transformPoint(point);
+  return DOMPoint.fromPoint(point).matrixTransform(
+    svg.getScreenCTM()!.inverse(),
+  );
 }
 
 /** Clamps a pan/zoom state so the viewport never reveals past the board bounds. */
