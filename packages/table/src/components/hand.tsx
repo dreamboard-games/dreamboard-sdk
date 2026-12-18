@@ -333,13 +333,17 @@ export function Hand({
     cardHeight: size.cardHeight || 1,
     ...arc,
   });
-  // Reserve the band the most cards can need, so the table and dock stay put
-  // as cards come and go. A tucked band ends a fixed depth below the fan's
-  // top whatever the count. An open arc's centres rise by at most half the
-  // width * tan(half the edge angle); rotating the faces adds at most a card
-  // width * sin(the edge angle).
+  // Reserve the band the fan needs without letting wide desktop viewports
+  // inflate the hand layer over docked footer controls. A tucked band ends a
+  // fixed depth below the fan's top whatever the count. An open arc's centres
+  // rise by at most half the active span * tan(half the edge angle); rotating
+  // the faces adds at most a card width * sin(the edge angle).
   const edge =
     options.angle === 0 ? 0 : ((options.maxSpread ?? 30) * Math.PI) / 360;
+  const arcSpan = Math.min(
+    Math.max(0, size.width - gutter * 2),
+    Math.max(fan.width, size.card * 7),
+  );
   const height =
     (options.tuck
       ? (1 - options.tuck) * size.cardHeight
@@ -347,7 +351,7 @@ export function Hand({
           size.cardHeight * 1.45,
           size.cardHeight +
             size.card * Math.sin(edge) +
-            (Math.max(0, size.width - gutter * 2) / 2) * Math.tan(edge / 2),
+            (arcSpan / 2) * Math.tan(edge / 2),
         )) + lift;
   function placement(
     index: number,

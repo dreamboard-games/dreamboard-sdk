@@ -12,6 +12,7 @@ import {
 } from "react";
 import { StageBanner } from "./presentation";
 import { useHostCorners } from "./host-insets";
+import { useInTableSheet } from "./table-stage";
 import {
   getTutorialStep,
   type TutorialDefinition,
@@ -28,7 +29,8 @@ export function RuleSheet({
   surface?: "paper" | "table";
   children: ReactNode;
 }) {
-  useHostCorners(true);
+  const inTableSheet = useInTableSheet();
+  useHostCorners(!inTableSheet);
   return (
     <article
       className="db-rule-sheet"
