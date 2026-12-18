@@ -75,6 +75,11 @@ test("MoveHistory renders empty state and turn-grouped entries with badges, deta
       "E6 -> G6",
     );
     expect(items[1]?.getAttribute("data-tone")).toBe("good");
+    // Without artwork, the empty icon slot still occupies the first grid column.
+    expect(items[1]?.firstElementChild?.className).toBe("db-move-history-icon");
+    expect(items[1]?.firstElementChild?.textContent).toBe("");
+    expect(items[1]?.children[1]?.className).toBe("db-move-history-main");
+    expect(items[1]?.children[2]?.className).toBe("db-move-history-route");
   } finally {
     await act(async () => root.unmount());
     host.remove();

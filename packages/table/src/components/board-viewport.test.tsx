@@ -105,3 +105,61 @@ test("BoardViewport ignores desktop mouse zoom by default and supports zoom cont
     host.remove();
   }
 });
+
+test("pinch and pan use the letterboxed SVG coordinate system", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <BoardViewport width={800} height={600}>
+          <rect />
+        </BoardViewport>,
+      );
+    });
+    const svg = host.querySelector("svg")!;
+    // A 400 x 500 viewport at (10, 20) has 100px of padding above and below the board.
+    svg.getBoundingClientRect = () => new DOMRect(10, 20, 400, 500);
+    svg.getScreenCTM = () => new DOMMatrix([0.5, 0, 0, 0.5, 10, 120]);
+    const stage = svg.querySelector(".db-board-viewport-stage")!;
+    const touch = (
+      type: string,
+      pointerId: number,
+      clientX: number,
+      clientY: number,
+    ) =>
+      svg.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerType: "touch",
+          pointerId,
+          clientX,
+          clientY,
+        }),
+      );
+
+    // Double the finger separation around board point (300, 200).
+    await act(async () => {
+      touch("pointerdown", 1, 135, 220);
+      touch("pointerdown", 2, 185, 220);
+      touch("pointermove", 1, 110, 220);
+      touch("pointermove", 2, 210, 220);
+      touch("pointerup", 1, 110, 220);
+      touch("pointerup", 2, 210, 220);
+    });
+    expect(stage.getAttribute("transform")).toBe(
+      "translate(-300, -200) scale(2)",
+    );
+
+    await act(async () => {
+      touch("pointerdown", 3, 160, 220);
+      touch("pointermove", 3, 170, 230);
+      touch("pointerup", 3, 170, 230);
+    });
+    expect(stage.getAttribute("transform")).toBe(
+      "translate(-280, -180) scale(2)",
+    );
+  } finally {
+    act(() => root.unmount());
+  }
+});

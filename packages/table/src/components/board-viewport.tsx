@@ -46,6 +46,10 @@ export interface BoardViewportProps {
 const DRAG_THRESHOLD_PX = 6;
 const POST_GESTURE_CLICK_GUARD_MS = 380;
 
+function clientToSvg(svg: SVGSVGElement, point: DOMPointInit) {
+  return svg.getScreenCTM()!.inverse().transformPoint(point);
+}
+
 /** Clamps a pan/zoom state so the viewport never reveals past the board bounds. */
 export function clampBoardViewport(
   x: number,
@@ -84,7 +88,6 @@ export function BoardViewport({
   svgClassName = "",
   children,
 }: BoardViewportProps) {
-  const svgRef = useRef<SVGSVGElement>(null);
   const [viewport, setViewport] = useState<BoardViewportState>({
     x: 0,
     y: 0,
@@ -109,19 +112,6 @@ export function BoardViewport({
     pinchStartY: 0,
   });
   const suppressClickUntilRef = useRef(0);
-
-  const clientToSvg = useCallback(
-    (clientX: number, clientY: number) => {
-      const svg = svgRef.current;
-      if (!svg) return { x: width / 2, y: height / 2 };
-      const rect = svg.getBoundingClientRect();
-      return {
-        x: ((clientX - rect.left) / Math.max(1, rect.width)) * width,
-        y: ((clientY - rect.top) / Math.max(1, rect.height)) * height,
-      };
-    },
-    [width, height],
-  );
 
   const zoomAt = useCallback(
     (nextScale: number, anchorX: number, anchorY: number) => {
@@ -164,7 +154,10 @@ export function BoardViewport({
         { x: number; y: number },
       ];
       const dist = Math.hypot(b.x - a.x, b.y - a.y);
-      const mid = clientToSvg((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const mid = clientToSvg(event.currentTarget, {
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+      });
       gestureRef.current = {
         ...gestureRef.current,
         active: true,
@@ -216,7 +209,10 @@ export function BoardViewport({
         { x: number; y: number },
       ];
       const dist = Math.hypot(b.x - a.x, b.y - a.y);
-      const mid = clientToSvg((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const mid = clientToSvg(event.currentTarget, {
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+      });
       const nextScale = Math.min(
         maxZoom,
         Math.max(minZoom, state.pinchScale * (dist / state.pinchDist)),
@@ -241,14 +237,16 @@ export function BoardViewport({
 
       state.moved = true;
       setPanning(true);
-      const svg = svgRef.current;
-      const rect = svg?.getBoundingClientRect();
-      const scaleX = rect ? width / Math.max(1, rect.width) : 1;
-      const scaleY = rect ? height / Math.max(1, rect.height) : 1;
+      // A displacement (w = 0) uses the same scale as the pinch midpoint without translation.
+      const delta = clientToSvg(event.currentTarget, {
+        x: dxPx,
+        y: dyPx,
+        w: 0,
+      });
       setViewport(
         clampBoardViewport(
-          state.startX + dxPx * scaleX,
-          state.startY + dyPx * scaleY,
+          state.startX + delta.x,
+          state.startY + delta.y,
           viewport.scale,
           width,
           height,
@@ -302,7 +300,6 @@ export function BoardViewport({
       data-desktop-zoom={desktopZoom || undefined}
     >
       <svg
-        ref={svgRef}
         viewBox={`0 0 ${width} ${height}`}
         className={`db-board-viewport-svg ${svgClassName}`.trim()}
         role="img"

@@ -68,11 +68,9 @@ export function MoveHistory({
                     className="db-move-history-item"
                     data-tone={entry.tone ?? "neutral"}
                   >
-                    {entry.icon && (
-                      <span className="db-move-history-icon" aria-hidden="true">
-                        {entry.icon}
-                      </span>
-                    )}
+                    <span className="db-move-history-icon" aria-hidden="true">
+                      {entry.icon}
+                    </span>
                     <div className="db-move-history-main">
                       <span className="db-move-history-title">
                         {entry.title}
