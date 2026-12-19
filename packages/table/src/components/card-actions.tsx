@@ -1,5 +1,6 @@
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
+import { CardFlip } from "./card-action-icons";
 import { Menu } from "@base-ui/react/menu";
 import { ActionContents, ActionMenuItem } from "./action-menu-item";
 import { isCardTargetInput } from "@dreamboard-games/sdk";
@@ -10,7 +11,6 @@ import {
   Move,
   Play,
   Plus,
-  RefreshCw,
   RotateCcw,
   RotateCw,
   ScanEye,
@@ -111,7 +111,7 @@ const DANGER_ACTION_IDS = new Set(["discard", "trash"]);
 
 const TOOL_ICON_BY_ID: Readonly<Record<string, LucideIcon>> = {
   move: Move,
-  flip: RefreshCw,
+  flip: CardFlip,
   rotateLeft: RotateCcw,
   rotateRight: RotateCw,
   exhaust: RotateCw,

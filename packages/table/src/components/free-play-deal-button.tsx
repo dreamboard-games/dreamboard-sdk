@@ -1,6 +1,6 @@
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
-import { Layers } from "lucide-react";
+import { CardDeal } from "./card-action-icons";
 import { ActionButton, useActionSurface } from "./action-surface";
 import { Dialog } from "@base-ui/react/dialog";
 import { useState } from "react";
@@ -63,7 +63,7 @@ export function FreePlayDealButton({
       <Dialog.Trigger
         render={
           <ActionButton
-            icon={Layers}
+            icon={CardDeal}
             label={text.dealOpen}
             disabled={!available}
           />

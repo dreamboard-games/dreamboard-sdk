@@ -1,6 +1,7 @@
 import { useActionSurface } from "./action-surface";
 import { useTableMessages } from "../table-locale";
-import { FlipHorizontal2, X } from "lucide-react";
+import { X } from "lucide-react";
+import { CardFlip } from "./card-action-icons";
 import { Dialog } from "@base-ui/react/dialog";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -131,7 +132,7 @@ export function CardPreview({
                 aria-pressed={showReverse}
                 onClick={() => setShowReverse((shown) => !shown)}
               >
-                <FlipHorizontal2 aria-hidden="true" size={22} />
+                <CardFlip aria-hidden="true" size={22} />
               </button>
             )}
             <Dialog.Close {...surface} aria-label={text.closeInspection}>

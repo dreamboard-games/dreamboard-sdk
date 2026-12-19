@@ -2,6 +2,7 @@ import {
   TableActionsContext,
   ToolbarContents,
 } from "./components/action-surface";
+import { CardFlip } from "./components/card-action-icons";
 import { freePlaySlotId } from "./free-play-slot";
 import { freePlayMoveText } from "./free-play-messages";
 import { useInteractionPresentation } from "./interaction-presentation";
@@ -13,7 +14,6 @@ import { Popover } from "@base-ui/react/popover";
 import {
   ArrowDownToLine,
   Move,
-  RefreshCw,
   Minus,
   Plus,
   RotateCcw,
@@ -607,7 +607,7 @@ export function FreePlaySelectionBar({
       )}
       {(
         [
-          ["flip", RefreshCw],
+          ["flip", CardFlip],
           ["sendToBack", ArrowDownToLine],
           ["exhaust", RotateCw],
         ] as const

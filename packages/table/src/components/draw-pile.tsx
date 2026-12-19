@@ -28,7 +28,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDownToLine } from "lucide-react";
+import { CardDraw } from "./card-action-icons";
 import { ActionButton, ActionPopover } from "./action-surface";
 import {
   backImageOf,
@@ -618,7 +618,7 @@ export function DrawPile(props: DrawPileProps) {
               >
                 <ActionButton
                   primary
-                  icon={ArrowDownToLine}
+                  icon={CardDraw}
                   label={draw ? actionLabel(draw) : text.draw}
                   keys={hints.flatMap((hint) =>
                     hint.kind === "interaction" && hint.interaction === key

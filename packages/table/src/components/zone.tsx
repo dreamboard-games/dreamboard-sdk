@@ -1,5 +1,6 @@
 import { useTableMessages } from "../table-locale";
-import { Check, SquareDashedMousePointer, Shuffle } from "lucide-react";
+import { Check, SquareDashedMousePointer } from "lucide-react";
+import { CardShuffle } from "./card-action-icons";
 import { ActionContents, ActionMenuItem } from "./action-menu-item";
 import { Popover } from "@base-ui/react/popover";
 import { handFanPresets } from "@dreamboard-games/sdk";
@@ -271,7 +272,7 @@ export function TableZone({
                 render={
                   <ActionButton
                     {...shuffleProps}
-                    icon={Shuffle}
+                    icon={CardShuffle}
                     label={text.shuffle}
                     keys={shuffleKeys}
                     disabled={count < 2 || shuffleProps?.disabled}
@@ -316,7 +317,7 @@ export function TableZone({
                           label={text.shuffle}
                         >
                           <ActionContents
-                            icon={Shuffle}
+                            icon={CardShuffle}
                             label={text.shuffle}
                             keys={shuffleKeys}
                           />
