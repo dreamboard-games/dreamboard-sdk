@@ -332,6 +332,12 @@ export function CardActions({
         open
         modal={false}
         onOpenChange={(open, details) => {
+          // With an external card anchor, Base UI reports More as a sibling.
+          // Keep this root mounted while its submenu opens.
+          if (details.reason === "sibling-open") {
+            details.cancel();
+            return;
+          }
           if (
             !open &&
             !(

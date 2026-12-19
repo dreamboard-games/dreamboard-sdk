@@ -119,6 +119,20 @@ try {
         story.id ===
         "table-free-play-dice-card-slots--free-play-table-with-trays-and-slots"
       ) {
+        const card = page.getByRole("button", { name: "Attack of Goblins" });
+        if (name === "desktop") {
+          const face = card.locator(".db-free-play-card");
+          await card.press("q");
+          await expect(face).toHaveAttribute("data-card-rotation", "270");
+          await expect(card).toBeFocused();
+          await expect(card).toHaveCSS("outline-style", "none");
+          await expect(face).toHaveCSS("outline-style", "solid");
+          await card.press("e");
+          await expect(face).not.toHaveAttribute("data-card-rotation");
+          await expect(face).toHaveCSS("outline-style", "solid");
+          await page.keyboard.press("Tab");
+          await expect(face).toHaveCSS("outline-style", "none");
+        }
         const deck = page.getByRole("button", {
           name: "Encounter Deck actions",
         });
@@ -152,25 +166,21 @@ try {
         if (touch) await shuffle.tap();
         else await shuffle.click();
         await expect(popup).toHaveCount(0);
-        const card = page.getByRole("button", { name: "Attack of Goblins" });
         await card.press("Enter");
         const cardMenu = page.getByRole("menu", { name: "Card actions" });
         await expect(cardMenu).toHaveCSS("background-color", background);
-        await page.keyboard.press("Escape");
+        const more = cardMenu.getByRole("menuitem", { name: "More actions" });
+        if (touch) await more.tap();
+        else await more.click();
+        const overflow = page.getByRole("menu", { name: "More actions" });
+        const sendBack = overflow.getByRole("menuitem", {
+          name: "Send to back",
+        });
+        await expect(sendBack).toBeInViewport({ ratio: 1 });
+        if (touch) await sendBack.tap();
+        else await sendBack.click();
+        await expect(overflow).toHaveCount(0);
         await expect(cardMenu).toHaveCount(0);
-        if (name === "desktop") {
-          const face = card.locator(".db-free-play-card");
-          await card.press("q");
-          await expect(face).toHaveAttribute("data-card-rotation", "270");
-          await expect(card).toBeFocused();
-          await expect(card).toHaveCSS("outline-style", "none");
-          await expect(face).toHaveCSS("outline-style", "solid");
-          await card.press("e");
-          await expect(face).not.toHaveAttribute("data-card-rotation");
-          await expect(face).toHaveCSS("outline-style", "solid");
-          await page.keyboard.press("Tab");
-          await expect(face).toHaveCSS("outline-style", "none");
-        }
       }
       if (story.id === "table-tablestage--tutorial-banner") {
         const coach = page.getByRole("region", { name: "Learn the table" });

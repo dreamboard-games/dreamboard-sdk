@@ -694,10 +694,9 @@ export function FreePlaySelectionBar({
       <button
         type="button"
         className="db-toolbar-item"
-        aria-label={text.clearSelection}
         onClick={() => game.cardSelection.clear()}
       >
-        <ToolbarContents icon={X} label={text.done} />
+        <ToolbarContents icon={X} label={text.clearSelection} />
       </button>
     </div>
   );
