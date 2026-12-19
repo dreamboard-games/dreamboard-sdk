@@ -168,5 +168,5 @@ A zone built with `freePlayZoneProps` keeps its manual actions available alongsi
 
 The toolbar icons were redrawn as simplified, single-color outlines on Lucide’s 24-unit grid.
 
-- Draw adapts [Card Draw by Faithtoken](https://game-icons.net/1x1/faithtoken/card-draw.html) and Deal adapts [Poker Hand by Lorc](https://game-icons.net/1x1/lorc/poker-hand.html). Both originals are from Game-icons.net under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
-- Shuffle and Flip adapt `cards_shuffle` and `card_flip` from [Kenney’s Board Game Icons](https://kenney.nl/assets/board-game-icons) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Draw adapts [Card Draw by Faithtoken](https://game-icons.net/1x1/faithtoken/card-draw.html), Discard adapts [Card Discard by Faithtoken](https://game-icons.net/1x1/faithtoken/card-discard.html), and Deal adapts [Poker Hand by Lorc](https://game-icons.net/1x1/lorc/poker-hand.html). The originals are from Game-icons.net under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Shuffle, Flip, Send to back and Return to hand adapt `cards_shuffle`, `card_flip`, `cards_under` and `cards_return` from [Kenney’s Board Game Icons](https://kenney.nl/assets/board-game-icons) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

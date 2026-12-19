@@ -1,11 +1,16 @@
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
-import { CardDiscard, CardFlip, CardPlay } from "./card-action-icons";
+import {
+  CardDiscard,
+  CardFlip,
+  CardPlay,
+  CardsReturn,
+  CardsUnder,
+} from "./card-action-icons";
 import { Menu } from "@base-ui/react/menu";
 import { ActionContents, ActionMenuItem } from "./action-menu-item";
 import { isCardTargetInput } from "@dreamboard-games/sdk";
 import {
-  SendToBack,
   Ellipsis,
   Minus,
   Move,
@@ -18,7 +23,6 @@ import {
   ShoppingBag,
   Sparkles,
   Trash2,
-  Undo2,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -123,8 +127,8 @@ const TOOL_ICON_BY_ID: Readonly<Record<string, LucideIcon>> = {
   rotateLeft: RotateCcw,
   rotateRight: RotateCw,
   exhaust: RectangleHorizontal,
-  sendToBack: SendToBack,
-  returnToHand: Undo2,
+  sendToBack: CardsUnder,
+  returnToHand: CardsReturn,
   discard: CardDiscard,
   trash: Trash2,
 };

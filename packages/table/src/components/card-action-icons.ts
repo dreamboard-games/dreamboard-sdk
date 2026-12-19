@@ -85,8 +85,37 @@ export const CardPlay = createLucideIcon("CardPlay", [
   ["path", { d: "m15 9 6-6m-6 0h6v6", key: "out" }],
 ]);
 
+export const CardsUnder = createLucideIcon("CardsUnder", [
+  ["path", { d: "M2 9.5 14 2l8 5-12 7.5z", key: "top" }],
+  ["path", { d: "m2 14 7 4.4M22 11.5l-3.2 2", key: "bottom" }],
+  ["path", { d: "M22 20.5q-5 2-9-2.5m4-1-4 1 1 4", key: "under" }],
+]);
+
+export const CardsReturn = createLucideIcon("CardsReturn", [
+  ["path", { d: "M14.9 4.5 22 9 10 16.5l-8-5 2.4-1.5", key: "top" }],
+  ["path", { d: "m2 16 8 5 12-7.5", key: "bottom" }],
+  ["path", { d: "M2 2.5c4.5 0 8 3 9 8m-4-1.7 4 1.7 1.4-3.9", key: "return" }],
+]);
+
 export const CardDiscard = createLucideIcon("CardDiscard", [
-  ["rect", { x: 8, y: 2, width: 8, height: 10, rx: 1.5, key: "card" }],
-  ["path", { d: "M5 12H3L2 21h20l-1-9h-2", key: "tray" }],
-  ["path", { d: "M12 12v6m-3-3 3 3 3-3", key: "down" }],
+  [
+    "path",
+    {
+      d: "M22 1.8h-9L7 4.5 4 8.5M9 7c3.5-2.5 7 .2 5.5 3.2l-1 1.8M22 8h-3l-2 3",
+      key: "hand",
+    },
+  ],
+  [
+    "rect",
+    {
+      x: 3.5,
+      y: 10.8,
+      width: 9,
+      height: 10.5,
+      rx: 1.3,
+      transform: "rotate(-24 8 16)",
+      key: "card",
+    },
+  ],
+  ["path", { d: "m6.2 15.3 3.6 1.4m-1.1-2.5-1.4 3.6", key: "cross" }],
 ]);
