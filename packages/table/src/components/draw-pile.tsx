@@ -28,7 +28,8 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "../ui/button";
+import { ArrowDownToLine } from "lucide-react";
+import { ActionButton, ActionPopover } from "./action-surface";
 import {
   backImageOf,
   CardBack,
@@ -611,16 +612,19 @@ export function DrawPile(props: DrawPileProps) {
               collisionPadding={hostCollisionPadding()}
               className="z-50"
             >
-              <Popover.Popup
-                initialFocus
+              <ActionPopover
                 aria-label={actionsLabel}
                 finalFocus={() => control.current}
-                className="db-card-actions"
               >
-                <Popover.Arrow className="db-card-action-arrow" />
-                <Button
-                  type="button"
-                  className="min-h-11 px-4"
+                <ActionButton
+                  primary
+                  icon={ArrowDownToLine}
+                  label={draw ? actionLabel(draw) : text.draw}
+                  keys={hints.flatMap((hint) =>
+                    hint.kind === "interaction" && hint.interaction === key
+                      ? hint.keys
+                      : [],
+                  )}
                   disabled={!available}
                   data-action="draw"
                   data-interaction={key}
@@ -633,31 +637,14 @@ export function DrawPile(props: DrawPileProps) {
                     rotate.set(0);
                     void submit(box);
                   }}
-                >
-                  {draw ? actionLabel(draw) : text.draw}
-                  {hints
-                    .filter(
-                      (hint) =>
-                        hint.kind === "interaction" && hint.interaction === key,
-                    )
-                    .flatMap((hint) => hint.keys)
-                    .map((name) => (
-                      <kbd
-                        key={name}
-                        aria-hidden="true"
-                        className="db-kbd ml-2"
-                      >
-                        {name}
-                      </kbd>
-                    ))}
-                </Button>
+                />
                 {!available && (
                   <p role="status" className="m-0 px-2 py-1 text-sm">
                     {unavailableReason(draw) ?? text.drawUnavailable}
                   </p>
                 )}
                 {children}
-              </Popover.Popup>
+              </ActionPopover>
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>

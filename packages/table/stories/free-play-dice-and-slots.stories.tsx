@@ -469,6 +469,29 @@ function FreePlayDiceBoard() {
     selected.includes(id) ? [...selected] : [id];
   const bindings: ShortcutBinding<typeof definition>[] = [
     {
+      keys: ["1"],
+      label: "Draw 1 card",
+      target: "zone",
+      zoneId: "deck",
+      kind: "interaction",
+      interaction: "play.draw",
+      inputs: ({ target }) => ({
+        source: freePlaySlotId(target.zoneId, target.hostId),
+        destination: freePlaySlotId("hand", game.me!.id),
+      }),
+    },
+    {
+      keys: ["r"],
+      label: "Shuffle",
+      target: "zone",
+      zoneId: "deck",
+      kind: "interaction",
+      interaction: "play.shuffle",
+      inputs: ({ target }) => ({
+        slot: freePlaySlotId(target.zoneId, target.hostId),
+      }),
+    },
+    {
       keys: ["f"],
       label: "Flip card",
       target: "card",

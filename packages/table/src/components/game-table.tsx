@@ -1,5 +1,5 @@
 import { useTableMessages } from "../table-locale";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import {
   parseCardSlotHostId,
   type ShortcutBinding,
@@ -8,7 +8,7 @@ import { useAmbientMusic } from "../ambient";
 import { useGame, useGameShortcuts } from "../runtime";
 import type { GameTableProps, TableZoneDefinition, ZoneLayout } from "../types";
 import { TableSurface, tableColorVariables } from "./table-surface";
-import { CardActionsLayoutContext } from "./card-actions";
+import { TableActionsContext } from "./action-surface";
 import { TableZone } from "./zone";
 import { Controls, PendingAction, SeatSummary } from "./controls";
 import { DealShuffleCue } from "./pile-riffle";
@@ -60,6 +60,16 @@ export function GameTable({
     document.addEventListener("keydown", clear);
     return () => document.removeEventListener("keydown", clear);
   }, [game.cardSelection]);
+  const resolvedActionsLayout =
+    cardActionsLayout ??
+    (/\bdb-free-play\b/.test(className) ? "toolbar" : "menu");
+  const tableActions = useMemo(
+    () => ({
+      layout: resolvedActionsLayout,
+      ...tableColorVariables(tableColor),
+    }),
+    [resolvedActionsLayout, tableColor],
+  );
   if (!game.snapshot || !game.me)
     return (
       <main className="db-table-game grid place-items-center">
@@ -87,13 +97,8 @@ export function GameTable({
     ) : null;
   }
   const dragging = Boolean(game.drag.active);
-  const resolvedActionsLayout =
-    cardActionsLayout ??
-    (/\bdb-free-play\b/.test(className) ? "toolbar" : "menu");
-  const { style: tableStyle, tone: tableTone } =
-    tableColorVariables(tableColor);
   return (
-    <CardActionsLayoutContext.Provider value={resolvedActionsLayout}>
+    <TableActionsContext.Provider value={tableActions}>
       <FreePlayComponentsProvider>
         <DealShuffleCue value={shuffle}>
           <main
@@ -101,8 +106,8 @@ export function GameTable({
             data-phase={game.phase.current ?? undefined}
             data-dealing={dealing || undefined}
             data-dragging={dragging || undefined}
-            data-table-tone={tableTone}
-            style={tableStyle}
+            data-table-tone={tableActions.tone}
+            style={tableActions.style}
           >
             <Surface
               zones={[...definitions.values()]}
@@ -151,6 +156,6 @@ export function GameTable({
           </main>
         </DealShuffleCue>
       </FreePlayComponentsProvider>
-    </CardActionsLayoutContext.Provider>
+    </TableActionsContext.Provider>
   );
 }

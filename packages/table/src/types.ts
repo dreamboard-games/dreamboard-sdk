@@ -123,7 +123,7 @@ export interface GameTableProps<G = unknown> {
   tableColor?: string;
   /** Optional tabletop surface micro-texture; defaults to `"felt"`. */
   tableSurface?: TableSurfaceTexture;
-  /** Card action popover layout. Free Play tables default to `"toolbar"`; custom games default to `"menu"`. */
+  /** Table action layout and popup styling. Free Play tables default to `"toolbar"`; custom games default to `"menu"`. */
   cardActionsLayout?: CardActionsLayout;
   actions?: ReactNode;
   turn?: ReactNode;

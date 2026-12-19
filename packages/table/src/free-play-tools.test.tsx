@@ -6,12 +6,9 @@ import {
   createGame,
   z,
 } from "@dreamboard-games/sdk/reducer";
+import { TableActionsContext } from "./components/action-surface";
 import { zoneDropRoutes } from "./components/zone";
-import {
-  CardActions,
-  CardActionsLayoutContext,
-  ZoneCardActions,
-} from "./components/card-actions";
+import { CardActions, ZoneCardActions } from "./components/card-actions";
 import { localSource } from "@dreamboard-games/sdk/testing";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -1428,7 +1425,7 @@ it("renders Free Play CardActions as a floating toolbar with paired Rotate, Dama
     await act(async () =>
       root.render(
         <GameProvider source={source}>
-          <CardActionsLayoutContext.Provider value="toolbar">
+          <TableActionsContext.Provider value={{ layout: "toolbar" }}>
             <ZoneCardActions.Provider value={bindings}>
               <CardActions
                 cardId={tableCardId}
@@ -1437,7 +1434,7 @@ it("renders Free Play CardActions as a floating toolbar with paired Rotate, Dama
                 onClose={onClose}
               />
             </ZoneCardActions.Provider>
-          </CardActionsLayoutContext.Provider>
+          </TableActionsContext.Provider>
         </GameProvider>,
       ),
     );

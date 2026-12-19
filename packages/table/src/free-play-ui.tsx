@@ -1,3 +1,7 @@
+import {
+  TableActionsContext,
+  ToolbarContents,
+} from "./components/action-surface";
 import { freePlaySlotId } from "./free-play-slot";
 import { freePlayMoveText } from "./free-play-messages";
 import { useInteractionPresentation } from "./interaction-presentation";
@@ -6,9 +10,24 @@ import type { TableLocale } from "./table-messages";
 import type { AnyCard } from "@dreamboard-games/sdk";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import { ChevronDown, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
+import {
+  ArrowDownToLine,
+  Move,
+  RefreshCw,
+  Minus,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  X,
+} from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { ActionContents, ActionMenuItem } from "./components/action-menu-item";
 import { hostCollisionPadding } from "./components/host-insets";
 import { Seat } from "./components/seat";
@@ -273,6 +292,7 @@ export function FreePlaySeat({
   increaseCounter?: string;
   decreaseCounter?: string;
 }) {
+  const { style } = useContext(TableActionsContext);
   const text = useTableMessages();
   const game = useGame();
   const you = game.me?.id === player.id;
@@ -329,20 +349,31 @@ export function FreePlaySeat({
         const plus = increase?.getSubmitProps(params);
         const editable = Boolean(minus || plus);
         const stepper = (
-          <span className="db-free-play-stepper">
+          <span className={you ? "db-free-play-stepper" : "db-toolbar-pair"}>
             {minus && (
               <button
                 {...minus}
+                className={you ? undefined : "db-toolbar-mini"}
                 disabled={value === 0 || minus.disabled}
                 aria-label={text.decrease(counter.name)}
               >
-                <Minus aria-hidden="true" />
+                <Minus size={14} aria-hidden="true" />
               </button>
             )}
-            <span className="db-free-play-stepper-value">{value}</span>
+            <span
+              className={
+                you ? "db-free-play-stepper-value" : "db-toolbar-count"
+              }
+            >
+              {value}
+            </span>
             {plus && (
-              <button {...plus} aria-label={text.increase(counter.name)}>
-                <Plus aria-hidden="true" />
+              <button
+                {...plus}
+                className={you ? undefined : "db-toolbar-mini"}
+                aria-label={text.increase(counter.name)}
+              >
+                <Plus size={14} aria-hidden="true" />
               </button>
             )}
           </span>
@@ -411,11 +442,12 @@ export function FreePlaySeat({
                 className="z-50"
               >
                 <Popover.Popup
-                  className="db-card-actions db-free-play-counter-popover"
+                  className="db-action-surface db-card-toolbar db-free-play-counter-popover"
+                  style={style}
                   aria-label={text.editCounter(counter.name, player.name)}
                 >
-                  <Popover.Arrow className="db-card-action-arrow" />
-                  <span className="db-free-play-counter-popover-label">
+                  {stepper}
+                  <span className="db-toolbar-caption">
                     {counter.icon && (
                       <span
                         className="db-free-play-counter-icon"
@@ -426,7 +458,6 @@ export function FreePlaySeat({
                     )}
                     {counter.name}
                   </span>
-                  {stepper}
                 </Popover.Popup>
               </Popover.Positioner>
             </Popover.Portal>
@@ -502,6 +533,7 @@ export function FreePlaySelectionBar({
   const text = useTableMessages();
   const game = useGame();
   const { actionLabel, choiceLabel } = useInteractionPresentation();
+  const { style } = useContext(TableActionsContext);
   const cardIds = [...game.cardSelection.cardIds];
   if (!cardIds.length) return null;
   const find = (kind: keyof typeof actions) =>
@@ -520,16 +552,18 @@ export function FreePlaySelectionBar({
     <div
       role="toolbar"
       aria-label={text.selectedCards}
-      className="db-free-play-selection"
+      className="db-action-surface db-card-toolbar db-card-toolbar-row db-free-play-selection"
     >
       <span role="status" className="db-free-play-selection-count">
         {text.selectedCount(cardIds.length)}
       </span>
       {move && choices.length > 0 && (
         <Menu.Root>
-          <Menu.Trigger className="db-free-play-selection-menu">
-            {text.moveTo(actionLabel(move), true)}
-            <ChevronDown aria-hidden="true" />
+          <Menu.Trigger className="db-toolbar-item">
+            <ToolbarContents
+              icon={Move}
+              label={text.moveTo(actionLabel(move), true)}
+            />
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Positioner
@@ -540,7 +574,8 @@ export function FreePlaySelectionBar({
             >
               <Menu.Popup
                 aria-label={text.moveTo(actionLabel(move), false)}
-                className="db-card-actions db-action-menu"
+                className="db-action-surface db-toolbar-overflow"
+                style={style}
               >
                 {choices.map((choice) => {
                   const submit = move.getSubmitProps({
@@ -554,6 +589,7 @@ export function FreePlaySelectionBar({
                       onClick={() => submit.onClick()}
                     >
                       <ActionContents
+                        icon={Move}
                         label={choiceLabel(
                           game,
                           move.key,
@@ -569,11 +605,21 @@ export function FreePlaySelectionBar({
           </Menu.Portal>
         </Menu.Root>
       )}
-      {(["flip", "sendToBack", "exhaust"] as const).map((kind) => {
+      {(
+        [
+          ["flip", RefreshCw],
+          ["sendToBack", ArrowDownToLine],
+          ["exhaust", RotateCw],
+        ] as const
+      ).map(([kind, icon]) => {
         const action = find(kind);
         return action ? (
-          <button key={kind} {...action.getSubmitProps({ cardIds })}>
-            {actionLabel(action)}
+          <button
+            key={kind}
+            className="db-toolbar-item"
+            {...action.getSubmitProps({ cardIds })}
+          >
+            <ToolbarContents icon={icon} label={actionLabel(action)} />
           </button>
         ) : null;
       })}
@@ -585,60 +631,73 @@ export function FreePlaySelectionBar({
               ? `${actionLabel(rotateLeft)} / ${actionLabel(rotateRight)}`
               : actionLabel((rotateLeft ?? rotateRight)!)
           }
-          className="db-free-play-stepper"
+          className="db-toolbar-group"
         >
-          {rotateLeft && (
-            <button
-              {...rotateLeft.getSubmitProps({ cardIds })}
-              aria-label={actionLabel(rotateLeft)}
-              title={`${actionLabel(rotateLeft)} (Q)`}
-            >
-              <RotateCcw aria-hidden="true" />
-            </button>
-          )}
-          {rotateRight && (
-            <button
-              {...rotateRight.getSubmitProps({ cardIds })}
-              aria-label={actionLabel(rotateRight)}
-              title={`${actionLabel(rotateRight)} (E)`}
-            >
-              <RotateCw aria-hidden="true" />
-            </button>
-          )}
+          <span className="db-toolbar-pair">
+            {rotateLeft && (
+              <button
+                className="db-toolbar-mini"
+                {...rotateLeft.getSubmitProps({ cardIds })}
+                aria-label={actionLabel(rotateLeft)}
+                title={`${actionLabel(rotateLeft)} (Q)`}
+              >
+                <RotateCcw size={15} aria-hidden="true" />
+              </button>
+            )}
+            {rotateRight && (
+              <button
+                className="db-toolbar-mini"
+                {...rotateRight.getSubmitProps({ cardIds })}
+                aria-label={actionLabel(rotateRight)}
+                title={`${actionLabel(rotateRight)} (E)`}
+              >
+                <RotateCw size={15} aria-hidden="true" />
+              </button>
+            )}
+          </span>
+          <span aria-hidden="true" className="db-toolbar-caption">
+            {text.rotate}
+          </span>
         </span>
       )}
       {(addDamage || removeDamage) && (
         <span
           role="group"
           aria-label={text.damage}
-          className="db-free-play-stepper"
+          className="db-toolbar-group"
         >
-          {removeDamage && (
-            <button
-              {...removeDamage.getSubmitProps({ cardIds })}
-              aria-label={actionLabel(removeDamage)}
-            >
-              <Minus aria-hidden="true" />
-            </button>
-          )}
-          <span className="db-free-play-stepper-value">{text.damage}</span>
-          {addDamage && (
-            <button
-              {...addDamage.getSubmitProps({ cardIds })}
-              aria-label={actionLabel(addDamage)}
-            >
-              <Plus aria-hidden="true" />
-            </button>
-          )}
+          <span className="db-toolbar-pair">
+            {removeDamage && (
+              <button
+                className="db-toolbar-mini"
+                {...removeDamage.getSubmitProps({ cardIds })}
+                aria-label={actionLabel(removeDamage)}
+              >
+                <Minus size={15} aria-hidden="true" />
+              </button>
+            )}
+            {addDamage && (
+              <button
+                className="db-toolbar-mini"
+                {...addDamage.getSubmitProps({ cardIds })}
+                aria-label={actionLabel(addDamage)}
+              >
+                <Plus size={15} aria-hidden="true" />
+              </button>
+            )}
+          </span>
+          <span aria-hidden="true" className="db-toolbar-caption">
+            {text.damage}
+          </span>
         </span>
       )}
       <button
         type="button"
-        className="db-free-play-selection-clear"
+        className="db-toolbar-item"
         aria-label={text.clearSelection}
         onClick={() => game.cardSelection.clear()}
       >
-        <X aria-hidden="true" />
+        <ToolbarContents icon={X} label={text.done} />
       </button>
     </div>
   );

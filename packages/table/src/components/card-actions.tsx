@@ -34,7 +34,12 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import type { CardActionsLayout, TableZoneProps } from "../types";
+import {
+  TableActionsContext,
+  ToolbarContents,
+  tooltipFor,
+} from "./action-surface";
+import type { TableZoneProps } from "../types";
 import { freePlaySlotId } from "../free-play-slot";
 import { hostCollisionPadding } from "./host-insets";
 
@@ -96,9 +101,6 @@ type CardActionBindings = Pick<
   "reorder" | "insert" | "isPrimaryCardAction"
 >;
 export const ZoneCardActions = createContext<CardActionBindings>({});
-export const CardActionsLayoutContext =
-  createContext<CardActionsLayout>("menu");
-
 const OVERFLOW_ACTION_IDS = new Set([
   "sendToBack",
   "returnToHand",
@@ -202,7 +204,7 @@ export function CardActions({
     return () => cancelAnimationFrame(frame);
   }, []);
   const bindings = useContext(ZoneCardActions);
-  const layout = useContext(CardActionsLayoutContext);
+  const { layout } = useContext(TableActionsContext);
   const hints = useShortcutHints({ kind: "card", value: cardId });
   const card = useGame((game) => game.cards.find(cardId));
   if (!card) return null;
@@ -215,11 +217,6 @@ export function CardActions({
           hint.kind === "interaction" && hint.interaction === action.key,
       )
       .flatMap((hint) => hint.keys);
-  const tooltipFor = (label: string, keys: readonly string[]) =>
-    keys.length
-      ? `${label} (${keys.map((k) => k.toUpperCase()).join(" / ")})`
-      : label;
-
   function choose(action: CardAction) {
     if (onChooseAction) onChooseAction(action);
     else getCardActionInput(action, cardId)?.getSelectHandler(cardId)();
@@ -358,7 +355,7 @@ export function CardActions({
               ref={focusMenu}
               finalFocus={() => (openingInspection.current ? false : anchor)}
               aria-label={text.cardActions}
-              className="db-card-actions db-action-menu db-card-toolbar"
+              className="db-action-surface db-card-toolbar"
               data-layout="toolbar"
               style={surfaceVars}
               onKeyDownCapture={handleKeyDownCapture}
@@ -421,8 +418,7 @@ export function CardActions({
                       aria-keyshortcuts={keys.join(" ") || undefined}
                       onClick={() => choose(action)}
                     >
-                      <Icon size={17} strokeWidth={1.85} aria-hidden="true" />
-                      <span className="db-toolbar-caption">{caption}</span>
+                      <ToolbarContents icon={Icon} label={caption} />
                     </Menu.Item>
                   );
                 })}
@@ -599,10 +595,7 @@ export function CardActions({
                       onInspect();
                     }}
                   >
-                    <ScanEye size={17} strokeWidth={1.85} aria-hidden="true" />
-                    <span className="db-toolbar-caption">
-                      {text.inspectShort}
-                    </span>
+                    <ToolbarContents icon={ScanEye} label={text.inspectShort} />
                   </Menu.Item>
                 ) : null}
 
@@ -613,14 +606,7 @@ export function CardActions({
                       aria-label={text.moreActions}
                       title={text.moreActions}
                     >
-                      <Ellipsis
-                        size={17}
-                        strokeWidth={1.85}
-                        aria-hidden="true"
-                      />
-                      <span className="db-toolbar-caption" aria-hidden="true">
-                        {text.more}
-                      </span>
+                      <ToolbarContents icon={Ellipsis} label={text.more} />
                     </Menu.SubmenuTrigger>
                     <Menu.Portal>
                       <Menu.Positioner
@@ -631,7 +617,7 @@ export function CardActions({
                         className="z-50"
                       >
                         <Menu.Popup
-                          className="db-toolbar-overflow"
+                          className="db-action-surface db-toolbar-overflow"
                           aria-label={text.moreActions}
                           style={surfaceVars}
                         >

@@ -64,6 +64,7 @@ export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
   const amount = dialog.getByRole("spinbutton", {
     name: ja ? "1人あたりの枚数" : "Cards per player",
   });
+  await expect(dialog).toHaveClass(/db-action-surface/);
   await expect(amount).toHaveValue("1");
   await dialog
     .getByRole("button", {
@@ -118,6 +119,7 @@ export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
     .getByRole("menuitem", { name: ja ? "移動" : "Move", exact: true })
     .click();
   const destination = page.getByRole("dialog", { name: ja ? "移動" : "Move" });
+  await expect(destination).toHaveClass(/db-action-surface/);
   await destination.getByRole("button", { name: "Neon Dock" }).click();
   await destination
     .getByRole("button", { name: ja ? "確定" : "Confirm" })
@@ -132,6 +134,13 @@ export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
   await expect(page.locator(".db-zone-actions-tooltip")).toHaveText(
     ja ? "Neon Dockの操作" : "Neon Dock actions",
   );
+  await zoneActions.click();
+  const select = page.getByRole("button", {
+    name: ja ? "カードを選択" : "Select cards",
+    exact: true,
+  });
+  await expect(select.locator(".db-toolbar-caption")).toBeVisible();
+  await page.keyboard.press("Escape");
   await dock
     .getByRole("button", { name: "Silver Station" })
     .click({ modifiers: ["Shift"] });

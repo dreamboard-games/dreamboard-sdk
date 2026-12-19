@@ -1,4 +1,8 @@
 import {
+  TableActionsContext,
+  ToolbarContents,
+} from "./components/action-surface";
+import {
   createContext,
   useCallback,
   useContext,
@@ -405,6 +409,7 @@ function FloatingComponentMenu({
   readonly onReturn: (componentId: string) => void;
   readonly onClose: () => void;
 }) {
+  const { style: surfaceStyle } = useContext(TableActionsContext);
   const menuRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{
     left: number;
@@ -446,7 +451,10 @@ function FloatingComponentMenu({
       const minLeft = Math.min(vw / 2, menuWidth / 2 + padding);
       const maxLeft = Math.max(vw / 2, vw - menuWidth / 2 - padding);
       const left = Math.max(minLeft, Math.min(maxLeft, rawLeft));
-      const placement = rectTop < 72 ? "below" : "above";
+      const placement =
+        rectTop < (menuRef.current?.offsetHeight || 62) + padding
+          ? "below"
+          : "above";
       const top =
         placement === "above" ? rectTop - 10 : rectTop + rectHeight + 10;
       setCoords({ left, top, placement });
@@ -498,7 +506,7 @@ function FloatingComponentMenu({
   return createPortal(
     <div
       ref={menuRef}
-      className="db-free-play-popover"
+      className="db-action-surface db-card-toolbar db-card-toolbar-row db-free-play-popover"
       data-free-play-popover="true"
       data-placement={coords?.placement ?? "above"}
       role="group"
@@ -509,79 +517,67 @@ function FloatingComponentMenu({
             ? `Actions for ${token.name}`
             : undefined
       }
-      style={style}
+      style={{ ...surfaceStyle, ...style }}
       onPointerDown={(event) => event.stopPropagation()}
     >
       {die ? (
         <>
-          <button
-            type="button"
-            className="db-free-play-popover-btn"
-            aria-label="Decrease die value"
-            title="Decrease value (− / ↓)"
-            disabled={(die.value ?? 1) <= 1}
-            onClick={() => onStepDie(die, -1)}
-          >
-            <Minus aria-hidden="true" size={14} />
-          </button>
-          <span
-            className="db-free-play-popover-value"
-            aria-label={`Current value ${die.value ?? "unrolled"} of ${die.sides}`}
-          >
-            {die.value ?? "—"}
+          <span className="db-toolbar-group">
+            <span className="db-toolbar-pair">
+              <button
+                type="button"
+                className="db-toolbar-mini"
+                aria-label="Decrease die value"
+                title="Decrease value (− / ↓)"
+                disabled={(die.value ?? 1) <= 1}
+                onClick={() => onStepDie(die, -1)}
+              >
+                <Minus aria-hidden="true" size={14} />
+              </button>
+              <span
+                className="db-toolbar-count"
+                aria-label={`Current value ${die.value ?? "unrolled"} of ${die.sides}`}
+              >
+                {die.value ?? "—"}
+              </span>
+              <button
+                type="button"
+                className="db-toolbar-mini"
+                aria-label="Increase die value"
+                title="Increase value (+ / ↑)"
+                disabled={(die.value ?? 0) >= die.sides}
+                onClick={() => onStepDie(die, 1)}
+              >
+                <Plus aria-hidden="true" size={14} />
+              </button>
+            </span>
+            <span className="db-toolbar-caption">{die.name}</span>
           </span>
+          <span className="db-toolbar-divider" aria-hidden="true" />
           <button
             type="button"
-            className="db-free-play-popover-btn"
-            aria-label="Increase die value"
-            title="Increase value (+ / ↑)"
-            disabled={(die.value ?? 0) >= die.sides}
-            onClick={() => onStepDie(die, 1)}
-          >
-            <Plus aria-hidden="true" size={14} />
-          </button>
-          <span className="db-free-play-popover-sep" aria-hidden="true" />
-          <button
-            type="button"
-            className="db-free-play-popover-btn db-free-play-popover-action"
+            className="db-toolbar-item"
             aria-label={`Roll ${die.name}`}
+            aria-keyshortcuts="R"
             title="Roll die (R)"
             onClick={() => onRollDie(die.id)}
           >
-            <Dices aria-hidden="true" size={14} />
-            <span>Roll</span>
-            <kbd className="db-free-play-popover-kbd" aria-hidden="true">
-              R
-            </kbd>
+            <ToolbarContents icon={Dices} label="Roll" />
           </button>
-          {selected.fromCardSlot ? (
-            <>
-              <span className="db-free-play-popover-sep" aria-hidden="true" />
-              <button
-                type="button"
-                className="db-free-play-popover-btn db-free-play-popover-action"
-                aria-label={`Return ${die.name} to tray`}
-                title="Return to tray (Backspace)"
-                onClick={() => onReturn(die.id)}
-              >
-                <RotateCcw aria-hidden="true" size={13} />
-                <span>Return</span>
-              </button>
-            </>
-          ) : null}
         </>
-      ) : token && selected.fromCardSlot ? (
+      ) : null}
+      {selected.fromCardSlot && (
         <button
           type="button"
-          className="db-free-play-popover-btn db-free-play-popover-action"
-          aria-label={`Return ${token.name} to tray`}
+          className="db-toolbar-item"
+          aria-label={`Return ${die?.name ?? token?.name} to tray`}
           title="Return to tray (Backspace)"
-          onClick={() => onReturn(token.id)}
+          aria-keyshortcuts="Backspace"
+          onClick={() => onReturn(selected.id)}
         >
-          <RotateCcw aria-hidden="true" size={13} />
-          <span>Return</span>
+          <ToolbarContents icon={RotateCcw} label="Return" />
         </button>
-      ) : null}
+      )}
     </div>,
     document.body,
   );
