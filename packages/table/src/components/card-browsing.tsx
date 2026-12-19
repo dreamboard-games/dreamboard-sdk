@@ -1,3 +1,4 @@
+import { useActionSurface } from "./action-surface";
 import { useTableMessages } from "../table-locale";
 import { Button } from "../ui/button";
 import { Drawer } from "@base-ui/react/drawer";
@@ -98,6 +99,7 @@ export function CardBrowser({
   children: ReactNode;
   renderCards(): ReactNode;
 }) {
+  const surface = useActionSurface("db-hand-sheet");
   const text = useTableMessages();
   const [open, setOpen] = useState(false);
   const game = useGame((game) => game);
@@ -130,10 +132,7 @@ export function CardBrowser({
           <Drawer.Portal>
             <Drawer.Backdrop className="db-hand-sheet-backdrop" />
             <Drawer.Viewport className="db-hand-sheet-viewport">
-              <Drawer.Popup
-                className="db-hand-sheet"
-                finalFocus={() => !game.drag.active}
-              >
+              <Drawer.Popup {...surface} finalFocus={() => !game.drag.active}>
                 <div className="db-hand-sheet-handle" aria-hidden />
                 <div className="db-hand-sheet-header">
                   <Drawer.Title className="db-hand-sheet-title">

@@ -84,6 +84,9 @@ function createBrowsingGame(count: number) {
     view: model.view(() => ({})),
   });
 }
+function cardLabel(card: GameCard) {
+  return card.view?.name ?? "Face-down card";
+}
 function face(card: GameCard, state: CardState) {
   return (
     <Card state={state} className="browsing-story-card">
@@ -149,6 +152,7 @@ function BrowsingDemo({
                   <CardControl
                     cardId={card.id}
                     drag={{ interaction: "play.place" }}
+                    getCardLabel={cardLabel}
                     renderCard={face}
                   />
                 )}
@@ -158,6 +162,7 @@ function BrowsingDemo({
                 zoneId="table"
                 hostId="table"
                 label="Expedition"
+                getCardLabel={cardLabel}
                 renderCard={face}
                 reorder={{ interaction: "play.place" }}
               />

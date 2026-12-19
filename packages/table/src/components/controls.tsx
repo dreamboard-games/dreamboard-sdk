@@ -1,3 +1,5 @@
+import { CircleHelp, X } from "lucide-react";
+import { useActionSurface } from "./action-surface";
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
 import { Dialog } from "@base-ui/react/dialog";
@@ -29,6 +31,7 @@ const CHOICE_LEGENDS: Readonly<
 
 /** Complete a menu action using the SDK's live choice domains. */
 export function PendingAction() {
+  const surface = useActionSurface("db-table-action-dialog");
   const text = useTableMessages();
   const { actionLabel, choiceLabel } = useInteractionPresentation();
   const game = useGame();
@@ -52,7 +55,7 @@ export function PendingAction() {
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="db-table-action-backdrop" />
-        <Dialog.Popup className="db-table-action-dialog">
+        <Dialog.Popup {...surface}>
           <Dialog.Title className="db-table-action-title">
             {actionLabel(action)}
           </Dialog.Title>
@@ -163,6 +166,7 @@ export function Controls({
 }: {
   bindings: readonly ShortcutBinding<Game>[];
 }) {
+  const surface = useActionSurface("db-card-actions db-table-controls");
   const text = useTableMessages();
   // One row per action, however many cards or piles it targets.
   const keyRows = (target: "card" | "zone") =>
@@ -193,7 +197,7 @@ export function Controls({
           />
         }
       >
-        ?
+        <CircleHelp size={17} aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
@@ -203,14 +207,14 @@ export function Controls({
           collisionPadding={hostCollisionPadding()}
           className="z-50"
         >
-          <Popover.Popup className="db-card-actions db-table-controls">
+          <Popover.Popup {...surface}>
             <header>
               <Popover.Title>{text.controls}</Popover.Title>
               <Popover.Close
                 className="db-table-controls-close"
                 aria-label={text.closeControls}
               >
-                ✕
+                <X size={17} aria-hidden="true" />
               </Popover.Close>
             </header>
             <div className="db-table-controls-keys">

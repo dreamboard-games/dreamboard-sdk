@@ -1,12 +1,13 @@
 import { useTableMessages } from "../table-locale";
-import { Shuffle } from "lucide-react";
+import { Check, SquareDashedMousePointer } from "lucide-react";
+import { CardShuffle } from "./card-action-icons";
 import { ActionContents, ActionMenuItem } from "./action-menu-item";
 import { Popover } from "@base-ui/react/popover";
 import { handFanPresets } from "@dreamboard-games/sdk";
 import { useMarqueeSelection } from "@dreamboard-games/sdk/react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "../ui/button";
+import { ActionButton } from "./action-surface";
 import { CardBack } from "./card";
 import { CardControl } from "./card-control";
 import { CardRow } from "./card-row";
@@ -179,27 +180,8 @@ export function TableZone({
       </section>
     );
 
-  const ownedActions =
-    owned && pile && zone.visibility !== "public" && shuffleAction ? (
-      <>
-        <Popover.Close
-          render={
-            <Button
-              {...shuffleProps}
-              variant="outline"
-              disabled={count < 2 || shuffleProps?.disabled}
-            />
-          }
-        >
-          {text.shuffle}
-          {shuffleKeys.map((key) => (
-            <kbd key={key} aria-hidden="true" className="db-kbd ml-2">
-              {key}
-            </kbd>
-          ))}
-        </Popover.Close>
-      </>
-    ) : null;
+  const canShufflePile =
+    owned && pile && zone.visibility !== "public" && !!shuffleAction;
   // A gathered pile opens its actions from the pile itself, so its name is
   // only a caption.
   const collapsed = pile;
@@ -285,7 +267,19 @@ export function TableZone({
         drawPile ? (
           <DrawPile {...zoneAddress} {...draw} label={zone.name}>
             {draw.menu}
-            {ownedActions}
+            {canShufflePile && (
+              <Popover.Close
+                render={
+                  <ActionButton
+                    {...shuffleProps}
+                    icon={CardShuffle}
+                    label={text.shuffle}
+                    keys={shuffleKeys}
+                    disabled={count < 2 || shuffleProps?.disabled}
+                  />
+                }
+              />
+            )}
           </DrawPile>
         ) : (
           <div className="db-table-pile">
@@ -314,7 +308,7 @@ export function TableZone({
                   arriving={arriving}
                   layout={false}
                   moreActions={
-                    ownedActions ? (
+                    canShufflePile ? (
                       <>
                         <p className="db-table-menu-section">{zone.name}</p>
                         <ActionMenuItem
@@ -323,7 +317,7 @@ export function TableZone({
                           label={text.shuffle}
                         >
                           <ActionContents
-                            icon={Shuffle}
+                            icon={CardShuffle}
                             label={text.shuffle}
                             keys={shuffleKeys}
                           />
@@ -375,22 +369,17 @@ export function TableZone({
             document.body,
           )
         : null}
-      {!collapsed &&
-      (ownedActions || selecting || (selectable && cards.length > 0)) ? (
+      {!collapsed && selectable && (selecting || cards.length > 0) ? (
         <ZoneActions label={zone.name} className="db-table-zone-label">
-          {selectable ? (
-            <Popover.Close
-              render={
-                <Button
-                  variant="outline"
-                  onClick={() => setSelecting(!selecting)}
-                />
-              }
-            >
-              {selecting ? text.finishSelecting : text.selectCards}
-            </Popover.Close>
-          ) : null}
-          {ownedActions}
+          <Popover.Close
+            render={
+              <ActionButton
+                icon={selecting ? Check : SquareDashedMousePointer}
+                label={selecting ? text.finishSelecting : text.selectCards}
+                onClick={() => setSelecting(!selecting)}
+              />
+            }
+          />
         </ZoneActions>
       ) : (
         <span className="db-table-zone-label db-table-zone-caption">

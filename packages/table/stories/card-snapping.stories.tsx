@@ -89,6 +89,9 @@ const game = model.assemble({
   },
   view: model.view(() => ({})),
 });
+function cardLabel(card: GameCard) {
+  return card.hidden ? "Face-down card" : `Card ${card.id.slice(-6)}`;
+}
 function face(card: GameCard, state: CardState) {
   return card.hidden ? (
     <CardBack />
@@ -122,6 +125,7 @@ function PileZone({ zoneId }: { zoneId: "discard" | "deck" }) {
             key={top.id}
             cardId={top.id}
             drag={{ interaction: "play.move" }}
+            getCardLabel={cardLabel}
             renderCard={face}
           />
         ) : null}
@@ -161,6 +165,7 @@ function TableZone() {
           cardId={card.id}
           drag={{ interaction: "play.move" }}
           dragDirection="any"
+          getCardLabel={cardLabel}
           renderCard={face}
         />
       ))}
@@ -234,6 +239,7 @@ function Me() {
       zoneId="hand"
       hostId={me}
       label="Your hand"
+      getCardLabel={cardLabel}
       renderCard={face}
       reorder={{ interaction: "play.move" }}
     />

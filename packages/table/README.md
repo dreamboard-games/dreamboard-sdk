@@ -163,3 +163,10 @@ For marker badges and last moves, compose `freePlayStateSchema(contract)` into t
 
 Pass the same zone `layout` to `FreePlaySeat` and `GameTable` to count each opponent’s hands. A seat displays its visible resource balances with their authored names and icons. Supply `status={describeFreePlayMove(game.view, game.players.getAll())}` to announce the most recent move visible to the viewer.
 A zone built with `freePlayZoneProps` keeps its manual actions available alongside the reason a rule action is blocked. Override `TableZone.isPrimaryCardAction` when your game gives a manual tool a custom action name.
+
+## Card action icon credits
+
+The toolbar icons were redrawn as simplified, single-color outlines on Lucide’s 24-unit grid.
+
+- Draw adapts [Card Draw by Faithtoken](https://game-icons.net/1x1/faithtoken/card-draw.html), Discard adapts [Card Discard by Faithtoken](https://game-icons.net/1x1/faithtoken/card-discard.html), and Deal adapts [Poker Hand by Lorc](https://game-icons.net/1x1/lorc/poker-hand.html). The originals are from Game-icons.net under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Shuffle, Flip, Send to back and Return to hand adapt `cards_shuffle`, `card_flip`, `cards_under` and `cards_return` from [Kenney’s Board Game Icons](https://kenney.nl/assets/board-game-icons) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

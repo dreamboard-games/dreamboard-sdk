@@ -1,5 +1,7 @@
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
+import { CardDeal } from "./card-action-icons";
+import { ActionButton, useActionSurface } from "./action-surface";
 import { Dialog } from "@base-ui/react/dialog";
 import { useState } from "react";
 import { useGame } from "../runtime";
@@ -14,6 +16,7 @@ export function FreePlayDealButton({
   interaction: string;
   source: string;
 }) {
+  const dialog = useActionSurface("db-table-action-dialog");
   const text = useTableMessages();
   const { submitError } = useInteractionPresentation();
   const game = useGame();
@@ -58,14 +61,18 @@ export function FreePlayDealButton({
       }}
     >
       <Dialog.Trigger
-        render={<Button variant="outline" disabled={!available} />}
-      >
-        {text.dealOpen}
-      </Dialog.Trigger>
+        render={
+          <ActionButton
+            icon={CardDeal}
+            label={text.dealOpen}
+            disabled={!available}
+          />
+        }
+      />
       <Dialog.Portal>
         <Dialog.Backdrop className="db-table-action-backdrop" />
         <Dialog.Popup
-          className="db-table-action-dialog"
+          {...dialog}
           onKeyDown={(event) => {
             if (
               event.key === "Enter" &&

@@ -1,5 +1,7 @@
+import { useActionSurface } from "./action-surface";
 import { useTableMessages } from "../table-locale";
-import { FlipHorizontal2, X } from "lucide-react";
+import { X } from "lucide-react";
+import { CardFlip } from "./card-action-icons";
 import { Dialog } from "@base-ui/react/dialog";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -24,6 +26,7 @@ export function CardPreview({
   reverse,
   onClose,
 }: CardPreviewProps) {
+  const surface = useActionSurface("db-inspect-close");
   const text = useTableMessages();
   const [showReverse, setShowReverse] = useState(false);
   const reduced = useReducedMotion();
@@ -123,18 +126,16 @@ export function CardPreview({
             {reverse && (
               <button
                 type="button"
-                className="db-inspect-close db-inspect-reverse"
+                {...surface}
+                className={`${surface.className} db-inspect-reverse`}
                 aria-label={text.showReverse}
                 aria-pressed={showReverse}
                 onClick={() => setShowReverse((shown) => !shown)}
               >
-                <FlipHorizontal2 aria-hidden="true" size={22} />
+                <CardFlip aria-hidden="true" size={22} />
               </button>
             )}
-            <Dialog.Close
-              className="db-inspect-close"
-              aria-label={text.closeInspection}
-            >
+            <Dialog.Close {...surface} aria-label={text.closeInspection}>
               <X aria-hidden="true" size={22} />
             </Dialog.Close>
           </Dialog.Popup>

@@ -1,3 +1,5 @@
+import { Plus, Minus } from "lucide-react";
+import { useTableMessages } from "../table-locale";
 import {
   useCallback,
   useRef,
@@ -97,6 +99,7 @@ export function BoardViewport({
   });
   const [panning, setPanning] = useState(false);
 
+  const text = useTableMessages();
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gestureRef = useRef({
     active: false,
@@ -334,22 +337,22 @@ export function BoardViewport({
       {showControls && (
         <div
           className="db-board-viewport-controls"
-          aria-label="Board zoom controls"
+          aria-label={text.zoomControls}
         >
           <button
             type="button"
             onClick={() => zoomAt(viewport.scale / 1.3, width / 2, height / 2)}
             disabled={viewport.scale <= minZoom + 0.01}
-            aria-label="Zoom out"
+            aria-label={text.zoomOut}
           >
-            −
+            <Minus size={16} aria-hidden="true" />
           </button>
           {viewport.scale > 1.02 && (
             <button
               type="button"
               className="db-board-viewport-reset"
               onClick={() => setViewport({ x: 0, y: 0, scale: 1 })}
-              aria-label="Reset zoom"
+              aria-label={text.resetZoom}
             >
               {Math.round(viewport.scale * 100)}%
             </button>
@@ -358,9 +361,9 @@ export function BoardViewport({
             type="button"
             onClick={() => zoomAt(viewport.scale * 1.3, width / 2, height / 2)}
             disabled={viewport.scale >= maxZoom - 0.01}
-            aria-label="Zoom in"
+            aria-label={text.zoomIn}
           >
-            +
+            <Plus size={16} aria-hidden="true" />
           </button>
         </div>
       )}

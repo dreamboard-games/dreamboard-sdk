@@ -18,9 +18,11 @@ export function ActionContents({
 }) {
   return (
     <>
-      <span className="db-action-menu-icon" aria-hidden="true">
-        {Icon ? <Icon size={18} strokeWidth={1.75} /> : null}
-      </span>
+      {Icon && (
+        <span className="db-action-menu-icon" aria-hidden="true">
+          <Icon size={18} strokeWidth={1.75} />
+        </span>
+      )}
       <span>{label}</span>
       <span className="db-action-menu-keys" aria-hidden="true">
         {keys.map((key) => (

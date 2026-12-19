@@ -1,3 +1,4 @@
+import { useTableMessages } from "../table-locale";
 import { DiePips } from "./die-pips";
 import {
   contacts as CONTACTS,
@@ -286,8 +287,8 @@ function DieInner({
 
   const rolling = tumbleFace !== null;
   const displayValue = solid ? value : (tumbleFace ?? value);
-  const ariaLabel =
-    value === null ? `${label}: ready (d${sides})` : `${label}: ${value}`;
+  const text = useTableMessages();
+  const ariaLabel = `${label}: ${value ?? text.dieReady(sides)}`;
   const isInteractive = Boolean(submitProps || onRoll);
   const isDisabled = Boolean(disabled || (submitProps && submitProps.disabled));
   const face = renderFace ? (
@@ -434,7 +435,7 @@ export function Dice<G = unknown>({
 }: DiceProps<G>) {
   return (
     <ul
-      aria-label="Dice results"
+      aria-label={useTableMessages().diceResults}
       {...props}
       className={`db-dice ${className}`.trim()}
     >
