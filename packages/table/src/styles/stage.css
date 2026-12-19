@@ -26,7 +26,26 @@
   > .db-table-table
   > .db-table-table-top {
   min-height: var(--db-host-inset-top, 0px);
-  margin-inline: var(--db-host-inset-top, 0px);
+  margin-inline: calc(var(--db-host-inset-top, 0px) + 0.5rem);
+}
+@media (min-width: 900px) {
+  :root[data-db-stage-corners][data-db-host-corners]
+    .db-table-stage[data-layout="board"]
+    .db-board-shell {
+    padding-inline: calc(var(--db-host-inset-top, 0px) + 0.75rem);
+  }
+  :root[data-db-stage-corners][data-db-host-corners]
+    .db-table-stage[data-layout="board"]
+    .db-board-body {
+    --db-board-size: min(
+      calc(100dvh - 1.75rem),
+      calc(
+        100vw - 2 * var(--db-host-inset-top, 0px) - 2.5rem -
+          var(--db-board-rail-w)
+      ),
+      54rem
+    );
+  }
 }
 .db-table-stage[data-layout="full-bleed"] {
   padding: 0;
@@ -279,10 +298,18 @@
 }
 .db-table-stage .db-table-table-top {
   display: block;
-  padding: 0.25rem 0.5rem;
-  height: clamp(3rem, 12dvh, 6.5rem);
+  box-sizing: border-box;
+  padding: 0.25rem 0.75rem;
+  height: auto;
+  min-height: 2.75rem;
+  max-height: clamp(3.5rem, 14dvh, 5.5rem);
   overflow: auto;
   overscroll-behavior: contain;
+}
+.db-table-stage .db-table-table-top h1 {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+  line-height: 1.2;
 }
 .db-table-stage .db-table-table-middle {
   position: relative;
@@ -302,6 +329,7 @@
 .db-stage-hand:has(> *) {
   flex: none;
   position: relative;
+  z-index: 1;
   height: clamp(4rem, 22dvh, 11rem);
 }
 .db-stage-hand .db-hand {
@@ -314,29 +342,37 @@
   min-height: 1.75rem;
 }
 .db-stage-actions {
+  position: relative;
+  z-index: 2;
   box-sizing: border-box;
   flex: none;
-  height: 4rem;
-  padding: 0.125rem 0.5rem;
+  width: min(100%, var(--db-stage-actions-max-width, 56rem));
+  margin-inline: auto;
+  min-height: 4rem;
+  padding: 0.25rem 0.75rem max(0.375rem, env(safe-area-inset-bottom));
   overflow: visible;
 }
 .db-stage-prompt {
-  height: 1.1rem;
-  line-height: 1.1rem;
+  min-height: 1.15rem;
+  line-height: 1.25;
+  text-align: center;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
 }
 .db-stage-buttons {
   display: flex;
-  align-items: stretch;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
   gap: 0.375rem;
-  height: calc(100% - 1.1rem);
+  min-height: 2.5rem;
+  padding-top: 0.2rem;
   overflow: visible;
 }
 .db-stage-buttons > * {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   transition:
     transform var(--duration-quick, 120ms) var(--ease-out, ease-out),
@@ -486,7 +522,7 @@
 }
 @media (max-height: 480px) {
   .db-stage-actions {
-    height: 3.25rem;
+    min-height: 3.25rem;
   }
   .db-stage-hand:has(> *) {
     height: 20dvh;

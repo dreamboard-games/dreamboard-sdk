@@ -39,6 +39,9 @@ interface Staging {
 const Staged = createContext<Staging | null>(null);
 export const useStagedCard = () => useContext(Staged);
 
+const InTableSheet = createContext(false);
+export const useInTableSheet = () => useContext(InTableSheet);
+
 export type TableStageLayout = "docked" | "full-bleed" | "board";
 export type TableSheetSurface = "paper" | "table";
 
@@ -398,7 +401,9 @@ export function TableSheet({
               </Drawer.Close>
             </header>
             <Drawer.Content className="db-stage-sheet-body">
-              {children}
+              <InTableSheet.Provider value={true}>
+                {children}
+              </InTableSheet.Provider>
             </Drawer.Content>
           </Drawer.Popup>
         </Drawer.Viewport>
