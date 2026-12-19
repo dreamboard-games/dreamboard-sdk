@@ -340,9 +340,10 @@ export function Hand({
   // the faces adds at most a card width * sin(the edge angle).
   const edge =
     options.angle === 0 ? 0 : ((options.maxSpread ?? 30) * Math.PI) / 360;
+  // Reserve the draw slot before preview so opening it cannot move the deck.
   const arcSpan = Math.min(
     Math.max(0, size.width - gutter * 2),
-    Math.max(fan.width, size.card * 7),
+    Math.max(nextFan.width, size.card * 7),
   );
   const height =
     (options.tuck
