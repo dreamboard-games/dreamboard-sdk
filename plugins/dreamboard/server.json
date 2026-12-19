@@ -1,10 +1,15 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "games.dreamboard/studio",
-  "title": "Dreamboard - AI Board Game and Card Game Creator",
-  "description": "Create board and card games with AI. Playtest with rules enforced in your browser or print a deck.",
-  "version": "1.0.0",
+  "title": "Dreamboard Studio — Board Game & Card Game Design MCP",
+  "description": "Board and card game design MCP: editable decks, print-and-play PDFs, and rules-enforced playtests.",
+  "version": "1.0.1",
   "websiteUrl": "https://dreamboard.games/mcp",
+  "repository": {
+    "url": "https://github.com/dreamboard-games/board-game-design-mcp",
+    "source": "github",
+    "id": "1502640291"
+  },
   "remotes": [
     {
       "type": "streamable-http",
