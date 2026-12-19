@@ -1,3 +1,4 @@
+import { useTableMessages } from "./table-locale";
 import {
   TableActionsContext,
   ToolbarContents,
@@ -18,7 +19,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
-import { Dices, Minus, Plus, RotateCcw } from "lucide-react";
+import { Dice5, Dices, Inbox, Minus, Plus } from "lucide-react";
 import type { AnyCard, CardSlotComponentKind } from "@dreamboard-games/sdk";
 import { cardPickup, cardSettle, useSnapTick } from "./components/card";
 import { Die } from "./components/dice";
@@ -409,6 +410,7 @@ function FloatingComponentMenu({
   readonly onReturn: (componentId: string) => void;
   readonly onClose: () => void;
 }) {
+  const text = useTableMessages();
   const { style: surfaceStyle } = useContext(TableActionsContext);
   const menuRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{
@@ -512,9 +514,9 @@ function FloatingComponentMenu({
       role="group"
       aria-label={
         die
-          ? `Adjust ${die.name}`
+          ? text.adjustDie(die.name)
           : token
-            ? `Actions for ${token.name}`
+            ? text.zoneActions(token.name)
             : undefined
       }
       style={{ ...surfaceStyle, ...style }}
@@ -527,8 +529,9 @@ function FloatingComponentMenu({
               <button
                 type="button"
                 className="db-toolbar-mini"
-                aria-label="Decrease die value"
-                title="Decrease value (− / ↓)"
+                aria-label={text.decrease(text.dieValue)}
+                aria-keyshortcuts="- ArrowDown"
+                title={`${text.decrease(text.dieValue)} (− / ↓)`}
                 disabled={(die.value ?? 1) <= 1}
                 onClick={() => onStepDie(die, -1)}
               >
@@ -536,15 +539,19 @@ function FloatingComponentMenu({
               </button>
               <span
                 className="db-toolbar-count"
-                aria-label={`Current value ${die.value ?? "unrolled"} of ${die.sides}`}
+                aria-label={text.currentDieValue(
+                  die.value ?? text.unrolled,
+                  die.sides,
+                )}
               >
                 {die.value ?? "—"}
               </span>
               <button
                 type="button"
                 className="db-toolbar-mini"
-                aria-label="Increase die value"
-                title="Increase value (+ / ↑)"
+                aria-label={text.increase(text.dieValue)}
+                aria-keyshortcuts="+ ArrowUp"
+                title={`${text.increase(text.dieValue)} (+ / ↑)`}
                 disabled={(die.value ?? 0) >= die.sides}
                 onClick={() => onStepDie(die, 1)}
               >
@@ -557,12 +564,12 @@ function FloatingComponentMenu({
           <button
             type="button"
             className="db-toolbar-item"
-            aria-label={`Roll ${die.name}`}
+            aria-label={text.rollDie(die.name)}
             aria-keyshortcuts="R"
-            title="Roll die (R)"
+            title={`${text.rollDie(die.name)} (R)`}
             onClick={() => onRollDie(die.id)}
           >
-            <ToolbarContents icon={Dices} label="Roll" />
+            <ToolbarContents icon={Dice5} label={text.roll} />
           </button>
         </>
       ) : null}
@@ -570,12 +577,12 @@ function FloatingComponentMenu({
         <button
           type="button"
           className="db-toolbar-item"
-          aria-label={`Return ${die?.name ?? token?.name} to tray`}
-          title="Return to tray (Backspace)"
+          aria-label={text.returnToTray(die?.name ?? token!.name)}
+          title={`${text.returnToTray(die?.name ?? token!.name)} (Backspace)`}
           aria-keyshortcuts="Backspace"
           onClick={() => onReturn(selected.id)}
         >
-          <ToolbarContents icon={RotateCcw} label="Return" />
+          <ToolbarContents icon={Inbox} label={text.return} />
         </button>
       )}
     </div>,
@@ -973,6 +980,7 @@ function TrayStrip({
 }) {
   const game = useGame();
   const ctx = useContext(FreePlayComponentsContext);
+  const text = useTableMessages();
   const trayDice = dice.filter((die) => die.location.kind === "tray");
   if (dice.length === 0 && tokens.length === 0) return null;
 
@@ -1017,13 +1025,13 @@ function TrayStrip({
                   submitInteraction(game, "rollTray", { tray: rollTrayId });
                 }
               }}
-              aria-label="Roll all dice"
+              aria-label={text.rollAllDice}
             >
               <Dices aria-hidden="true" size={14} />
-              <span>Roll</span>
+              <span>{text.rollAll}</span>
             </button>
           ) : null}
-          <ul className="db-free-play-tray-items" aria-label="Dice">
+          <ul className="db-free-play-tray-items" aria-label={text.dice}>
             {dice.map((die, index) => {
               if (die.location.kind !== "tray") {
                 const canReturnSelected =
@@ -1044,8 +1052,8 @@ function TrayStrip({
                       tabIndex={canReturnSelected ? 0 : undefined}
                       aria-label={
                         canReturnSelected
-                          ? `Return ${die.name} to tray`
-                          : `${die.name} (placed on card)`
+                          ? text.returnToTray(die.name)
+                          : text.placedOnCard(die.name)
                       }
                       onClick={
                         canReturnSelected && ctx
@@ -1138,7 +1146,7 @@ function TrayStrip({
       ) : null}
       {tokens.length > 0 ? (
         <div className="db-free-play-tray-group" data-kind="tokens">
-          <ul className="db-free-play-tray-items" aria-label="Tokens">
+          <ul className="db-free-play-tray-items" aria-label={text.tokens}>
             {tokens.map((token) => {
               if (token.location.kind !== "tray") {
                 const canReturnSelected =
@@ -1160,8 +1168,8 @@ function TrayStrip({
                       tabIndex={canReturnSelected ? 0 : undefined}
                       aria-label={
                         canReturnSelected
-                          ? `Return ${token.name} to tray`
-                          : `${token.name} (placed on card)`
+                          ? text.returnToTray(token.name)
+                          : text.placedOnCard(token.name)
                       }
                       onClick={
                         canReturnSelected && ctx
@@ -1243,6 +1251,7 @@ export function FreePlayTableTray({
 }: {
   readonly view: FreePlayView | null;
 }) {
+  const text = useTableMessages();
   const sharedDice = (view?.dice ?? []).filter((die) => die.ownerId === null);
   const sharedTokens = (view?.tokens ?? []).filter(
     (token) => token.ownerId === null,
@@ -1253,7 +1262,7 @@ export function FreePlayTableTray({
       dice={sharedDice}
       tokens={sharedTokens}
       interactive
-      trayLabel="Shared dice and tokens"
+      trayLabel={text.sharedTray}
     />
   );
 }
@@ -1271,6 +1280,7 @@ export function FreePlayPlayerTray({
   readonly compact?: boolean;
 }) {
   const game = useGame();
+  const text = useTableMessages();
   const resolvedPlayerId = playerId ?? game.me?.id;
   if (!resolvedPlayerId) return null;
   const resolvedInteractive = interactive ?? resolvedPlayerId === game.me?.id;
@@ -1286,7 +1296,7 @@ export function FreePlayPlayerTray({
       dice={playerDice}
       tokens={playerTokens}
       interactive={resolvedInteractive}
-      trayLabel="Player dice and tokens"
+      trayLabel={text.playerTray}
       compact={compact}
     />
   );
@@ -1309,6 +1319,7 @@ export function FreePlayCardSlotsOverlay({
 }) {
   const game = useGame();
   const ctx = useContext(FreePlayComponentsContext);
+  const text = useTableMessages();
   const declaredSlots = (card.view?.slots ?? []).filter(
     (slot) => (slot.face ?? "front") === "front",
   );
@@ -1412,7 +1423,10 @@ export function FreePlayCardSlotsOverlay({
                     role="button"
                     tabIndex={0}
                     aria-pressed={isSelected}
-                    aria-label={`${die.name}: ${die.value ?? "unrolled"} on ${slot.name ?? slot.id}`}
+                    aria-label={text.onSlot(
+                      `${die.name}: ${die.value ?? text.unrolled}`,
+                      slot.name ?? slot.id,
+                    )}
                     className="db-free-play-slot-occupant db-free-play-slot-die"
                     data-free-play-component-id={die.id}
                     data-selected={isSelected || undefined}
@@ -1508,7 +1522,7 @@ export function FreePlayCardSlotsOverlay({
                     data-free-play-component-id={token.id}
                     data-selected={isSelected || undefined}
                     data-dragging={isDragging || undefined}
-                    aria-label={`${token.name} on ${slot.name ?? slot.id}`}
+                    aria-label={text.onSlot(token.name, slot.name ?? slot.id)}
                     onClickCapture={ignorePointerClick}
                     onClick={(event) => {
                       event.stopPropagation();

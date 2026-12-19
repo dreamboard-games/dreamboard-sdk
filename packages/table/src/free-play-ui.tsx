@@ -1,8 +1,14 @@
 import {
   TableActionsContext,
   ToolbarContents,
+  tooltipFor,
 } from "./components/action-surface";
-import { CardFlip } from "./components/card-action-icons";
+import {
+  cardToolIcon,
+  cardToolId,
+  readCardMarker,
+  useCardShortcutKeys,
+} from "./components/card-actions";
 import { freePlaySlotId } from "./free-play-slot";
 import { freePlayMoveText } from "./free-play-messages";
 import { useInteractionPresentation } from "./interaction-presentation";
@@ -11,15 +17,7 @@ import type { TableLocale } from "./table-messages";
 import type { AnyCard } from "@dreamboard-games/sdk";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
-import {
-  ArrowDownToLine,
-  Move,
-  Minus,
-  Plus,
-  RotateCcw,
-  RotateCw,
-  X,
-} from "lucide-react";
+import { Move, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   useContext,
@@ -146,7 +144,7 @@ export function freePlayZoneProps(
   const refillConfig = zone.layout?.refill;
   return {
     isPrimaryCardAction: ({ id, key }: { id: string; key: string }) =>
-      !tableTools.has(id) && !boundTools.includes(key),
+      !tableTools.has(cardToolId(id)) && !boundTools.includes(key),
     ...(bindings.move && {
       fallbackDrop: {
         interaction: bindings.move,
@@ -427,7 +425,10 @@ export function FreePlaySeat({
                   type="button"
                   className="db-free-play-counter db-free-play-counter-chip"
                   data-editable="true"
-                  aria-label={text.editCounter(counter.name, player.name)}
+                  aria-label={text.editCounter(
+                    `${counter.name} ${value}`,
+                    player.name,
+                  )}
                 />
               }
             >
@@ -535,6 +536,7 @@ export function FreePlaySelectionBar({
   const { actionLabel, choiceLabel } = useInteractionPresentation();
   const { style } = useContext(TableActionsContext);
   const cardIds = [...game.cardSelection.cardIds];
+  const keysFor = useCardShortcutKeys(cardIds[0]);
   if (!cardIds.length) return null;
   const find = (kind: keyof typeof actions) =>
     actions[kind]
@@ -589,7 +591,6 @@ export function FreePlaySelectionBar({
                       onClick={() => submit.onClick()}
                     >
                       <ActionContents
-                        icon={Move}
                         label={choiceLabel(
                           game,
                           move.key,
@@ -605,23 +606,33 @@ export function FreePlaySelectionBar({
           </Menu.Portal>
         </Menu.Root>
       )}
-      {(
-        [
-          ["flip", CardFlip],
-          ["sendToBack", ArrowDownToLine],
-          ["exhaust", RotateCw],
-        ] as const
-      ).map(([kind, icon]) => {
+      {(["flip", "sendToBack", "exhaust"] as const).map((kind) => {
         const action = find(kind);
-        return action ? (
+        if (!action) return null;
+        const exhausted =
+          kind === "exhaust" &&
+          cardIds.every((id) => readCardMarker(game.cards.get(id))?.exhausted);
+        const label =
+          kind === "exhaust"
+            ? exhausted
+              ? text.ready
+              : text.exhaust
+            : actionLabel(action);
+        const keys = keysFor(action);
+        return (
           <button
             key={kind}
             className="db-toolbar-item"
             {...action.getSubmitProps({ cardIds })}
+            title={tooltipFor(label, keys)}
+            aria-keyshortcuts={keys.join(" ") || undefined}
           >
-            <ToolbarContents icon={icon} label={actionLabel(action)} />
+            <ToolbarContents
+              icon={cardToolIcon(kind, exhausted)}
+              label={label}
+            />
           </button>
-        ) : null;
+        );
       })}
       {(rotateLeft || rotateRight) && (
         <span
@@ -639,9 +650,10 @@ export function FreePlaySelectionBar({
                 className="db-toolbar-mini"
                 {...rotateLeft.getSubmitProps({ cardIds })}
                 aria-label={actionLabel(rotateLeft)}
-                title={`${actionLabel(rotateLeft)} (Q)`}
+                title={tooltipFor(actionLabel(rotateLeft), keysFor(rotateLeft))}
+                aria-keyshortcuts={keysFor(rotateLeft).join(" ") || undefined}
               >
-                <RotateCcw size={15} aria-hidden="true" />
+                <RotateCcw size={15} strokeWidth={1.9} aria-hidden="true" />
               </button>
             )}
             {rotateRight && (
@@ -649,9 +661,13 @@ export function FreePlaySelectionBar({
                 className="db-toolbar-mini"
                 {...rotateRight.getSubmitProps({ cardIds })}
                 aria-label={actionLabel(rotateRight)}
-                title={`${actionLabel(rotateRight)} (E)`}
+                title={tooltipFor(
+                  actionLabel(rotateRight),
+                  keysFor(rotateRight),
+                )}
+                aria-keyshortcuts={keysFor(rotateRight).join(" ") || undefined}
               >
-                <RotateCw size={15} aria-hidden="true" />
+                <RotateCw size={15} strokeWidth={1.9} aria-hidden="true" />
               </button>
             )}
           </span>
@@ -673,7 +689,7 @@ export function FreePlaySelectionBar({
                 {...removeDamage.getSubmitProps({ cardIds })}
                 aria-label={actionLabel(removeDamage)}
               >
-                <Minus size={15} aria-hidden="true" />
+                <Minus size={14} strokeWidth={2.2} aria-hidden="true" />
               </button>
             )}
             {addDamage && (
@@ -682,7 +698,7 @@ export function FreePlaySelectionBar({
                 {...addDamage.getSubmitProps({ cardIds })}
                 aria-label={actionLabel(addDamage)}
               >
-                <Plus size={15} aria-hidden="true" />
+                <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
               </button>
             )}
           </span>

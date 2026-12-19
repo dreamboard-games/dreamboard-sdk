@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { TableSheet } from "./table-stage";
 
@@ -20,26 +21,6 @@ export interface CardReaderSheetProps<T> {
   readonly previousLabel?: string;
   readonly nextLabel?: string;
   readonly className?: string;
-}
-
-function ReaderChevron({ direction }: { direction: "left" | "right" }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {direction === "left" ? (
-        <path d="m15 18-6-6 6-6" />
-      ) : (
-        <path d="m9 18 6-6-6-6" />
-      )}
-    </svg>
-  );
 }
 
 /**
@@ -112,7 +93,7 @@ export function CardReaderSheet<T>({
                 aria-label={previousLabel}
                 onClick={() => step(-1)}
               >
-                <ReaderChevron direction="left" />
+                <ChevronLeft aria-hidden="true" />
               </button>
             )}
             <div className="db-card-reader-face">{renderCard(current)}</div>
@@ -123,7 +104,7 @@ export function CardReaderSheet<T>({
                 aria-label={nextLabel}
                 onClick={() => step(1)}
               >
-                <ReaderChevron direction="right" />
+                <ChevronRight aria-hidden="true" />
               </button>
             )}
           </div>

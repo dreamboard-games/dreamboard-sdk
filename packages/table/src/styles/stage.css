@@ -199,6 +199,8 @@
   display: inline-flex;
 }
 .db-board-viewport-controls button {
+  display: grid;
+  place-items: center;
   appearance: none;
   border: 0;
   background: transparent;
@@ -210,6 +212,12 @@
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
+}
+@media (pointer: coarse) {
+  .db-board-viewport-controls button {
+    min-width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 .db-board-viewport-controls button:disabled {
   opacity: 0.35;

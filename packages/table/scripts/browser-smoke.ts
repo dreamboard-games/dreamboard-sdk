@@ -163,6 +163,11 @@ try {
         const background = await popup.evaluate(
           (el) => getComputedStyle(el).backgroundColor,
         );
+        if (touch) {
+          const step = page.getByRole("button", { name: "Increase HP" });
+          expect((await step.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+          expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        }
         if (touch) await shuffle.tap();
         else await shuffle.click();
         await expect(popup).toHaveCount(0);
@@ -177,6 +182,10 @@ try {
           name: "Send to back",
         });
         await expect(sendBack).toBeInViewport({ ratio: 1 });
+        if (touch)
+          expect((await sendBack.boundingBox())!.height).toBeGreaterThanOrEqual(
+            44,
+          );
         if (touch) await sendBack.tap();
         else await sendBack.click();
         await expect(overflow).toHaveCount(0);

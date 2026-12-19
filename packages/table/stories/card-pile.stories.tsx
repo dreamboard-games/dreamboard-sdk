@@ -86,6 +86,9 @@ const game = model.assemble({
   },
   view: model.view(() => ({})),
 });
+function cardLabel(card: GameCard) {
+  return card.hidden ? "Face-down card" : `Moving card ${card.id}`;
+}
 function face(card: GameCard, state: CardState) {
   return card.hidden ? (
     <CardBack />
@@ -123,6 +126,7 @@ function Zone({ definition }: { definition: (typeof zones)[number] }) {
             cardId={card.id}
             disabled={arriving}
             drag={{ interaction: "play.move" }}
+            getCardLabel={cardLabel}
             renderCard={face}
           />
         )}

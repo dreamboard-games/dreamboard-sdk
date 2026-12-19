@@ -345,6 +345,17 @@ button.db-free-play-counter-chip:focus-visible {
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .db-free-play-stepper button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  button.db-free-play-counter-chip,
+  .db-free-play-tray-roll {
+    min-height: 2.75rem;
+  }
+}
+
 .db-free-play-tray-roll:hover:not(:disabled),
 .db-free-play-tray-roll:focus-visible {
   background: color-mix(in srgb, var(--table-foreground) 18%, transparent);

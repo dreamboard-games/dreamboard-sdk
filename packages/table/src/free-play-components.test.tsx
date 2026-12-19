@@ -1,3 +1,4 @@
+import { TableLocaleProvider } from "./table-locale";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, describe, expect, test, vi } from "vitest";
@@ -358,7 +359,7 @@ describe("Free Play dice, tokens, and card play slots", () => {
       const rollBtn = host.querySelector<HTMLButtonElement>(
         'button[aria-label="Roll all dice"]',
       );
-      expect(rollBtn).not.toBeNull();
+      expect(rollBtn?.textContent).toBe("Roll all");
       await act(async () => {
         rollBtn!.click();
       });
@@ -386,7 +387,9 @@ describe("Free Play dice, tokens, and card play slots", () => {
           const popover = document.body.querySelector(
             '[aria-label="Adjust Hero d6"]',
           );
-          expect(popover).not.toBeNull();
+          expect(
+            popover?.querySelector('[aria-label="Roll Hero d6"]')?.textContent,
+          ).toBe("Roll");
           // Popover portals to document.body so the tray layout never shifts.
           expect(
             host.querySelector('[aria-label="Adjust Hero d6"]'),
@@ -634,6 +637,53 @@ describe("Free Play dice, tokens, and card play slots", () => {
       await act(async () => {
         root.unmount();
       });
+      source.dispose();
+      host.remove();
+    }
+  });
+
+  test("localizes both the tray and its portalled die controls", async () => {
+    const { game } = buildFreePlayDiceGame();
+    const { GameProvider, useGame } = createTable<typeof game>();
+    const source = await localSource(game, { players: 1, seed: 7 });
+    function Tray() {
+      const g = useGame();
+      return (
+        <FreePlayComponentsProvider>
+          <FreePlayTableTray view={g.view} />
+        </FreePlayComponentsProvider>
+      );
+    }
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <GameProvider source={source}>
+            <TableLocaleProvider locale="ja">
+              <Tray />
+            </TableLocaleProvider>
+          </GameProvider>,
+        ),
+      );
+      expect(
+        host.querySelector('[aria-label="ダイスをすべて振る"]')?.textContent,
+      ).toBe("すべて振る");
+      await act(async () =>
+        host.querySelector<HTMLButtonElement>("button.db-die")!.click(),
+      );
+      const popup = document.querySelector('[aria-label="Hero d6の目を変更"]');
+      expect(
+        popup?.querySelector('[aria-label="Hero d6を振る"]')?.textContent,
+      ).toBe("振る");
+      expect(
+        popup
+          ?.querySelector('[aria-label="ダイスの目を増やす"]')
+          ?.getAttribute("title"),
+      ).toContain("ダイスの目を増やす");
+    } finally {
+      await act(async () => root.unmount());
       source.dispose();
       host.remove();
     }

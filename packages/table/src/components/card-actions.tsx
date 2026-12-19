@@ -1,15 +1,16 @@
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
-import { CardFlip } from "./card-action-icons";
+import { CardDiscard, CardFlip, CardPlay } from "./card-action-icons";
 import { Menu } from "@base-ui/react/menu";
 import { ActionContents, ActionMenuItem } from "./action-menu-item";
 import { isCardTargetInput } from "@dreamboard-games/sdk";
 import {
-  ArrowDownToLine,
+  SendToBack,
   Ellipsis,
   Minus,
   Move,
-  Play,
+  RectangleHorizontal,
+  RectangleVertical,
   Plus,
   RotateCcw,
   RotateCw,
@@ -107,23 +108,34 @@ const OVERFLOW_ACTION_IDS = new Set([
   "discard",
   "trash",
 ]);
-const DANGER_ACTION_IDS = new Set(["discard", "trash"]);
+// Battler targets one card at a time. Keep its interaction keys and input
+// contracts intact while presenting the same tools as the multi-card actions.
+export function cardToolId(id: string) {
+  if (id === "toggleExhaustion") return "exhaust";
+  if (id === "damageCard") return "addDamage";
+  if (id === "healCard") return "removeDamage";
+  return id;
+}
 
 const TOOL_ICON_BY_ID: Readonly<Record<string, LucideIcon>> = {
   move: Move,
   flip: CardFlip,
   rotateLeft: RotateCcw,
   rotateRight: RotateCw,
-  exhaust: RotateCw,
-  toggleExhaustion: RotateCw,
-  sendToBack: ArrowDownToLine,
+  exhaust: RectangleHorizontal,
+  sendToBack: SendToBack,
   returnToHand: Undo2,
-  discard: Trash2,
+  discard: CardDiscard,
   trash: Trash2,
 };
 
+export function cardToolIcon(id: string, exhausted = false) {
+  if (id === "exhaust" && exhausted) return RectangleVertical;
+  return TOOL_ICON_BY_ID[id] ?? Sparkles;
+}
+
 function primaryIconFor(id: string): LucideIcon {
-  if (id === "playCard" || id === "play") return Play;
+  if (id === "playCard" || id === "play") return CardPlay;
   if (id === "buy") return ShoppingBag;
   return Sparkles;
 }
@@ -148,7 +160,7 @@ interface CardActionMarker {
   readonly damage?: number;
 }
 
-function readCardMarker(card: Card): CardActionMarker | undefined {
+export function readCardMarker(card: Card): CardActionMarker | undefined {
   const view = card.game.view as {
     markers?: Readonly<Record<string, readonly CardActionMarker[]>>;
   } | null;
@@ -158,6 +170,18 @@ function readCardMarker(card: Card): CardActionMarker | undefined {
 function cardMarkerRotation(marker: CardActionMarker | undefined): number {
   if (typeof marker?.rotation === "number") return marker.rotation;
   return marker?.exhausted ? 90 : 0;
+}
+
+export function useCardShortcutKeys(cardId: CardId | undefined) {
+  const hints = useShortcutHints(
+    cardId === undefined ? null : { kind: "card", value: cardId },
+  );
+  return (action: CardAction) =>
+    hints.flatMap((hint) =>
+      hint.kind === "interaction" && hint.interaction === action.key
+        ? hint.keys
+        : [],
+    );
 }
 
 export interface CardActionsProps {
@@ -205,18 +229,11 @@ export function CardActions({
   }, []);
   const bindings = useContext(ZoneCardActions);
   const { layout } = useContext(TableActionsContext);
-  const hints = useShortcutHints({ kind: "card", value: cardId });
+  const keysFor = useCardShortcutKeys(cardId);
   const card = useGame((game) => game.cards.find(cardId));
   if (!card) return null;
   const actions = getCardActions(card, bindings);
   const blocked = getBlockedCardAction(card, bindings);
-  const keysFor = (action: CardAction) =>
-    hints
-      .filter(
-        (hint) =>
-          hint.kind === "interaction" && hint.interaction === action.key,
-      )
-      .flatMap((hint) => hint.keys);
   function choose(action: CardAction) {
     if (onChooseAction) onChooseAction(action);
     else getCardActionInput(action, cardId)?.getSelectHandler(cardId)();
@@ -238,12 +255,7 @@ export function CardActions({
     const matching = actions.filter(
       (action) =>
         getCardActionInput(action, cardId) &&
-        hints.some(
-          (hint) =>
-            hint.kind === "interaction" &&
-            hint.interaction === action.key &&
-            hint.keys.includes(event.key),
-        ),
+        keysFor(action).includes(event.key),
     );
     if (matching.length !== 1) return;
     if (onChooseAction) {
@@ -282,8 +294,10 @@ export function CardActions({
     const rotateLeft = actions.find((a) => a.id === "rotateLeft");
     const rotateRight = actions.find((a) => a.id === "rotateRight");
     const hasRotatePair = Boolean(rotateLeft && rotateRight);
-    const addDamage = actions.find((a) => a.id === "addDamage");
-    const removeDamage = actions.find((a) => a.id === "removeDamage");
+    const addDamage = actions.find((a) => cardToolId(a.id) === "addDamage");
+    const removeDamage = actions.find(
+      (a) => cardToolId(a.id) === "removeDamage",
+    );
     const hasDamageGroup = Boolean(addDamage || removeDamage);
 
     const groupedIds = new Set<string>();
@@ -296,7 +310,7 @@ export function CardActions({
       groupedIds.add("removeDamage");
     }
 
-    const ungrouped = actions.filter((a) => !groupedIds.has(a.id));
+    const ungrouped = actions.filter((a) => !groupedIds.has(cardToolId(a.id)));
     const primaryActions = ungrouped.filter(
       (a) =>
         (bindings.isPrimaryCardAction?.(a) ?? false) &&
@@ -401,26 +415,24 @@ export function CardActions({
                 {inlineActions.map((action) => {
                   const label = actionLabel(action);
                   const keys = keysFor(action);
-                  const isExhaust =
-                    action.id === "exhaust" || action.id === "toggleExhaustion";
-                  const Icon = TOOL_ICON_BY_ID[action.id] ?? Sparkles;
-                  const caption = isExhaust
-                    ? marker?.exhausted
-                      ? text.ready
-                      : text.exhaust
-                    : label;
+                  const tool = cardToolId(action.id);
+                  const Icon = cardToolIcon(tool, marker?.exhausted);
+                  const caption =
+                    tool === "exhaust"
+                      ? marker?.exhausted
+                        ? text.ready
+                        : text.exhaust
+                      : label;
                   return (
                     <Menu.Item
                       key={action.key}
-                      label={label}
-                      aria-label={label}
-                      title={tooltipFor(label, keys)}
+                      label={caption}
+                      aria-label={caption}
+                      title={tooltipFor(caption, keys)}
                       className="db-action-menu-item db-toolbar-item"
                       data-action="card-action"
                       data-interaction={action.key}
-                      data-tone={
-                        DANGER_ACTION_IDS.has(action.id) ? "danger" : undefined
-                      }
+                      data-tone={action.id === "trash" ? "danger" : undefined}
                       aria-keyshortcuts={keys.join(" ") || undefined}
                       onClick={() => choose(action)}
                     >
@@ -630,7 +642,7 @@ export function CardActions({
                           {overflowActions.map((action) => {
                             const label = actionLabel(action);
                             const keys = keysFor(action);
-                            const Icon = TOOL_ICON_BY_ID[action.id];
+                            const Icon = cardToolIcon(action.id);
                             return (
                               <ActionMenuItem
                                 key={action.key}
@@ -638,9 +650,7 @@ export function CardActions({
                                 data-action="card-action"
                                 data-interaction={action.key}
                                 data-tone={
-                                  DANGER_ACTION_IDS.has(action.id)
-                                    ? "danger"
-                                    : undefined
+                                  action.id === "trash" ? "danger" : undefined
                                 }
                                 aria-keyshortcuts={keys.join(" ") || undefined}
                                 onClick={() => choose(action)}

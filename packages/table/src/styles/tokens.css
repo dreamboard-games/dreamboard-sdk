@@ -1466,7 +1466,7 @@
   }
   .db-action-menu-item {
     display: grid;
-    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.625rem;
     min-height: 44px;
@@ -1477,6 +1477,9 @@
     text-align: left;
     outline: none;
     cursor: pointer;
+  }
+  .db-action-menu-item:has(> .db-action-menu-icon) {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
   }
   .db-action-menu-item[data-highlighted] {
     background: var(--muted);
@@ -1709,6 +1712,9 @@
     text-align: center;
   }
 
+  .db-card-toolbar .db-toolbar-item[data-tone="danger"] .db-toolbar-caption {
+    color: inherit;
+  }
   .db-toolbar-item:hover .db-toolbar-caption,
   .db-toolbar-item[data-highlighted] .db-toolbar-caption,
   .db-toolbar-group:hover .db-toolbar-caption {
@@ -1742,6 +1748,11 @@
     color: rgb(246 239 228 / 0.92);
   }
 
+  @media (pointer: coarse) {
+    .db-toolbar-overflow .db-action-menu-item {
+      min-height: 2.75rem;
+    }
+  }
   .db-toolbar-overflow .db-action-menu-item[data-highlighted],
   .db-toolbar-overflow .db-action-menu-item:hover {
     background: rgb(255 255 255 / 0.1);

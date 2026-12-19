@@ -1,3 +1,4 @@
+import { CircleHelp, X } from "lucide-react";
 import { useActionSurface } from "./action-surface";
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
@@ -196,7 +197,7 @@ export function Controls({
           />
         }
       >
-        ?
+        <CircleHelp size={17} aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
@@ -213,7 +214,7 @@ export function Controls({
                 className="db-table-controls-close"
                 aria-label={text.closeControls}
               >
-                ✕
+                <X size={17} aria-hidden="true" />
               </Popover.Close>
             </header>
             <div className="db-table-controls-keys">

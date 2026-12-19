@@ -78,3 +78,15 @@ export const CardFlip = createLucideIcon("CardFlip", [
   ],
   ["path", { d: "M15.5 5c9 0 9 9-5 9m3-3.5-3 3.5 4 2.5", key: "turn" }],
 ]);
+
+// The card outline distinguishes playing a card from starting media.
+export const CardPlay = createLucideIcon("CardPlay", [
+  ["rect", { x: 2, y: 7, width: 10, height: 14, rx: 2, key: "card" }],
+  ["path", { d: "m15 9 6-6m-6 0h6v6", key: "out" }],
+]);
+
+export const CardDiscard = createLucideIcon("CardDiscard", [
+  ["rect", { x: 8, y: 2, width: 8, height: 10, rx: 1.5, key: "card" }],
+  ["path", { d: "M5 12H3L2 21h20l-1-9h-2", key: "tray" }],
+  ["path", { d: "M12 12v6m-3-3 3 3 3-3", key: "down" }],
+]);

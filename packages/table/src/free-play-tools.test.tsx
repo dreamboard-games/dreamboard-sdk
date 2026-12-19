@@ -8,7 +8,12 @@ import {
 } from "@dreamboard-games/sdk/reducer";
 import { TableActionsContext } from "./components/action-surface";
 import { zoneDropRoutes } from "./components/zone";
-import { CardActions, ZoneCardActions } from "./components/card-actions";
+import {
+  CardActions,
+  ZoneCardActions,
+  cardToolIcon,
+  cardToolId,
+} from "./components/card-actions";
 import { localSource } from "@dreamboard-games/sdk/testing";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -654,18 +659,20 @@ it("explains a blocked play alongside manual tools and exhausts an unselected op
     await act(async () =>
       root.render(
         <GameProvider source={source}>
-          {(["player-1", "player-2"] as const).map((hostId) => (
-            <TableZone
-              key={hostId}
-              zone={zone}
-              hostId={asPlayerId(hostId)}
-              {...freePlayZoneProps(zone, hostId, {
-                move: "playing.relocate",
-                reorder: "playing.order",
-                insert: "playing.placeAt",
-              })}
-            />
-          ))}
+          <TableActionsContext.Provider value={{ layout: "toolbar" }}>
+            {(["player-1", "player-2"] as const).map((hostId) => (
+              <TableZone
+                key={hostId}
+                zone={zone}
+                hostId={asPlayerId(hostId)}
+                {...freePlayZoneProps(zone, hostId, {
+                  move: "playing.relocate",
+                  reorder: "playing.order",
+                  insert: "playing.placeAt",
+                })}
+              />
+            ))}
+          </TableActionsContext.Provider>
         </GameProvider>,
       ),
     );
@@ -689,6 +696,9 @@ it("explains a blocked play alongside manual tools and exhausts an unselected op
       true,
     );
 
+    await act(async () => card("club").click());
+    expect(command("Ready")?.getAttribute("aria-label")).toBe("Ready");
+    await act(async () => command("Ready")!.click());
     await act(async () => card("other").click());
     expect(document.querySelector('[role="menu"] [role="status"]')).toBeNull();
     await act(async () => command("Exhaust")!.click());
@@ -835,7 +845,7 @@ it("shows opponent counters as compact chips and edits them in a popover", async
       document.querySelector('button[aria-label="Increase Score"]'),
     ).toBeNull();
     const chip = host.querySelector<HTMLButtonElement>(
-      'button.db-free-play-counter-chip[aria-label="Edit player-2\'s Score"]',
+      'button.db-free-play-counter-chip[aria-label="Edit player-2\'s Score 2"]',
     );
     expect(chip).not.toBeNull();
     expect(chip?.textContent).toContain("Score");
@@ -846,6 +856,7 @@ it("shows opponent counters as compact chips and edits them in a popover", async
     );
     expect(plus).not.toBeNull();
     await act(async () => plus!.click());
+    expect(chip!.getAttribute("aria-label")).toBe("Edit player-2's Score 3");
     expect(source.inspect().frame.view).toHaveProperty(
       ["balances", "player-2", "score"],
       3,
@@ -1310,7 +1321,8 @@ it("rotates cards in 90-degree increments (cumulative CCW/CW) and sends cards to
     const sendToBackBtn = Array.from(
       host.querySelectorAll<HTMLButtonElement>("button"),
     ).find((btn) => btn.textContent === "Send to back");
-    expect(rotateLeftBtn).not.toBeNull();
+    expect(rotateLeftBtn!.title).toBe("Rotate left");
+    expect(rotateLeftBtn!.hasAttribute("aria-keyshortcuts")).toBe(false);
     expect(rotateRightBtn).not.toBeNull();
     expect(sendToBackBtn).not.toBeNull();
 
@@ -1395,6 +1407,20 @@ it("rotates cards in 90-degree increments (cumulative CCW/CW) and sends cards to
     source.dispose();
     host.remove();
   }
+});
+
+it("keeps Battler commands on the manual tools and gives Discard its own icon", () => {
+  const bindings = freePlayZoneProps({ id: "battlefield" }, "player-1");
+  for (const [id, tool] of [
+    ["toggleExhaustion", "exhaust"],
+    ["damageCard", "addDamage"],
+    ["healCard", "removeDamage"],
+  ] as const) {
+    expect(cardToolId(id)).toBe(tool);
+    expect(bindings.isPrimaryCardAction({ id, key: `play.${id}` })).toBe(false);
+  }
+  expect(cardToolIcon("discard")).not.toBe(cardToolIcon("trash"));
+  expect(cardToolIcon("exhaust")).not.toBe(cardToolIcon("exhaust", true));
 });
 
 it("renders Free Play CardActions as a floating toolbar with paired Rotate, Damage stepper, and More overflow", async () => {

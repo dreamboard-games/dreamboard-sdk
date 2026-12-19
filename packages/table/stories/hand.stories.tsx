@@ -310,7 +310,13 @@ function Table({
                 ? renderWideCard
                 : renderCard
           }
-          getCardLabel={cardLabel}
+          getCardLabel={
+            appearance === "text"
+              ? () => "Ember guardian"
+              : appearance === "wide"
+                ? () => "Mountain passage"
+                : cardLabel
+          }
         />
       </div>
       <TurnBanner />
