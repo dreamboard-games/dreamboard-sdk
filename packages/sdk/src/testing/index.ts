@@ -14,3 +14,4 @@ export * from "./sources/index.js";
 
 export * from "./candidate-verification.js";
 export { verifyTutorial } from "./verify-tutorial.js";
+export { devScenarioSource, verifyDevScenarios } from "./dev-scenarios.js";

@@ -1,4 +1,5 @@
 import { createBotCapability } from "./bot-strategies";
+import { createDevScenariosCapability } from "./define-dev-scenarios";
 import type * as Wire from "../../shared/runtime-types";
 import { REDUCER_CONTRACT_VERSION } from "../../shared/worker-contract";
 import type { GameEvent, GameOutcome } from "../../shared/domain/results";
@@ -136,80 +137,102 @@ export function createReducerBundle<
   const executor = createReducerExecutor(scope, interactions, lifecycle);
   const projection = createProjectionBuilder(scope, interactions);
   let submissionCounter = 0;
+  const initialize: ReducerBundle["initialize"] = async ({
+    table,
+    playerIds,
+    rngSeed,
+    options,
+  }) => {
+    const parsed = codec.parseInitialTable(table, playerIds);
+    const result = lifecycle.initializeSession(
+      { ...parsed, rngSeed, options: codec.parseInitialOptions(options) },
+      executor.complete,
+    );
+    return {
+      state: codec.serializeState(result.state),
+      ...(result.terminal ? { terminal: wireOutcome(result.terminal) } : {}),
+      events: wireEvents(result.events),
+    };
+  };
+  const dispatch: ReducerBundle["dispatch"] = async ({
+    state,
+    input: rawInput,
+    referenceBasis,
+  }) => {
+    const input = parseInput(rawInput);
+    if (!codec.isStatePlayer(state, input.playerId))
+      return {
+        kind: "reject",
+        errorCode: "NOT_YOUR_TURN",
+        message: "Player is not seated in this session.",
+      };
+    const combinedState = scope.toCombinedState(parseState(state));
+    const submissionId = `sub-${++submissionCounter}`;
+    scope.diagnostics.event({
+      type: "submitReceived",
+      submissionId,
+      playerId: input.playerId,
+      interactionId: input.interactionId,
+      phase: String(combinedState.flow.currentPhase),
+    });
+    const result = executor.dispatch(combinedState, input, referenceBasis);
+    if (result.type === "reject") {
+      result.message ??= scope.errorMessages.get(result.errorCode);
+      scope.diagnostics.event({
+        type: "submitRejected",
+        submissionId,
+        errorCode: result.errorCode,
+        ...(result.message ? { message: result.message } : {}),
+      });
+    } else {
+      scope.diagnostics.event({
+        type: "submitAccepted",
+        submissionId,
+        trace: summarizeDispatchTrace(result.trace),
+      });
+      const from = combinedState.flow.currentPhase;
+      const to = result.state.flow.currentPhase;
+      if (String(from) !== String(to))
+        scope.diagnostics.event({
+          type: "phaseTransition",
+          from: String(from),
+          to: String(to),
+          reason: "effect",
+        });
+    }
+    return toWireDispatchResult(result, (next) =>
+      codec.serializeState(scope.toSessionState(next)),
+    );
+  };
+  const project: ReducerBundle["project"] = ({
+    state,
+    playerIds,
+    referenceBasis,
+  }) => {
+    const perspectives = codec.parseStatePerspectives(state, playerIds);
+    // eslint-disable-next-line no-restricted-syntax -- This game-bound projector assembles the seat bundle from parsed session and player IDs; the wire facade erases its generic view type.
+    return projection.project({
+      state: scope.toSessionState(
+        executor.reconcilePending(
+          scope.toCombinedState(parseState(state)),
+          referenceBasis,
+        ),
+      ),
+      playerIds: perspectives,
+      referenceBasis,
+    }) as unknown as Wire.SeatProjectionBundle;
+  };
   return {
     ...createBotCapability(options.botStrategies),
+    ...createDevScenariosCapability(definition, options.devScenarios, {
+      initialize,
+      dispatch,
+      project,
+      validateState: (state) => codec.serializeState(codec.parseState(state)),
+    }),
     reducerContractVersion: REDUCER_CONTRACT_VERSION,
-    async initialize({ table, playerIds, rngSeed, options }) {
-      const parsed = codec.parseInitialTable(table, playerIds);
-      const result = lifecycle.initializeSession(
-        { ...parsed, rngSeed, options: codec.parseInitialOptions(options) },
-        executor.complete,
-      );
-      return {
-        state: codec.serializeState(result.state),
-        ...(result.terminal ? { terminal: wireOutcome(result.terminal) } : {}),
-        events: wireEvents(result.events),
-      };
-    },
-    async dispatch({ state, input: rawInput, referenceBasis }) {
-      const input = parseInput(rawInput);
-      if (!codec.isStatePlayer(state, input.playerId))
-        return {
-          kind: "reject",
-          errorCode: "NOT_YOUR_TURN",
-          message: "Player is not seated in this session.",
-        };
-      const combinedState = scope.toCombinedState(parseState(state));
-      const submissionId = `sub-${++submissionCounter}`;
-      scope.diagnostics.event({
-        type: "submitReceived",
-        submissionId,
-        playerId: input.playerId,
-        interactionId: input.interactionId,
-        phase: String(combinedState.flow.currentPhase),
-      });
-      const result = executor.dispatch(combinedState, input, referenceBasis);
-      if (result.type === "reject") {
-        result.message ??= scope.errorMessages.get(result.errorCode);
-        scope.diagnostics.event({
-          type: "submitRejected",
-          submissionId,
-          errorCode: result.errorCode,
-          ...(result.message ? { message: result.message } : {}),
-        });
-      } else {
-        scope.diagnostics.event({
-          type: "submitAccepted",
-          submissionId,
-          trace: summarizeDispatchTrace(result.trace),
-        });
-        const from = combinedState.flow.currentPhase;
-        const to = result.state.flow.currentPhase;
-        if (String(from) !== String(to))
-          scope.diagnostics.event({
-            type: "phaseTransition",
-            from: String(from),
-            to: String(to),
-            reason: "effect",
-          });
-      }
-      return toWireDispatchResult(result, (next) =>
-        codec.serializeState(scope.toSessionState(next)),
-      );
-    },
-    project({ state, playerIds, referenceBasis }) {
-      const perspectives = codec.parseStatePerspectives(state, playerIds);
-      // eslint-disable-next-line no-restricted-syntax -- This game-bound projector assembles the seat bundle from parsed session and player IDs; the wire facade erases its generic view type.
-      return projection.project({
-        state: scope.toSessionState(
-          executor.reconcilePending(
-            scope.toCombinedState(parseState(state)),
-            referenceBasis,
-          ),
-        ),
-        playerIds: perspectives,
-        referenceBasis,
-      }) as unknown as Wire.SeatProjectionBundle;
-    },
+    initialize,
+    dispatch,
+    project,
   };
 }

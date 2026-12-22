@@ -35,6 +35,12 @@ export type BotDecision = z.infer<typeof Schemas.BotDecisionSchema>;
 export type BotStrategyMetadata = z.infer<
   typeof Schemas.BotStrategyMetadataSchema
 >;
+export type DevScenarioMetadata = z.infer<
+  typeof Schemas.DevScenarioMetadataSchema
+>;
+export type DevScenarioSetupResult = z.infer<
+  typeof Schemas.DevScenarioSetupResultSchema
+>;
 export type GameInputInteraction = z.infer<
   typeof Schemas.GameInputInteractionSchema
 >;

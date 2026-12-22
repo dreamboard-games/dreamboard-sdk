@@ -152,4 +152,45 @@ describe("nextRandomInt", () => {
     expect(new Set(withNull).size).toBeGreaterThan(1);
     expect(new Set(withLargeNegative).size).toBeGreaterThan(1);
   });
+
+  test("pops scripted queue values FIFO using minInclusive domain and falls back to PRNG", () => {
+    const start: RuntimeRngState = {
+      ...emptyRng(99),
+      queue: [6, 6],
+    };
+    const [o1, rng1] = nextRandomInt(6, start, {
+      kind: "integer",
+      parameters: { minInclusive: 1, maxInclusive: 6 },
+    });
+    expect(o1).toBe(5); // die face 6 -> offset 5
+    expect(rng1.queue).toEqual([6]);
+
+    const [o2, rng2] = nextRandomInt(6, rng1, {
+      kind: "integer",
+      parameters: { minInclusive: 1, maxInclusive: 6 },
+    });
+    expect(o2).toBe(5);
+    expect(rng2.queue).toBeUndefined();
+
+    // Third draw falls back to normal deterministic PRNG at cursor 2
+    const [o3] = nextRandomInt(6, rng2, {
+      kind: "integer",
+      parameters: { minInclusive: 1, maxInclusive: 6 },
+    });
+    const [expected] = nextRandomInt(6, { ...emptyRng(99), cursor: 2 });
+    expect(o3).toBe(expected);
+  });
+
+  test("throws when a queued RNG value is out of bounds", () => {
+    const start: RuntimeRngState = {
+      ...emptyRng(1),
+      queue: [7],
+    };
+    expect(() =>
+      nextRandomInt(6, start, {
+        kind: "integer",
+        parameters: { minInclusive: 1, maxInclusive: 6 },
+      }),
+    ).toThrow(/out of range \[1, 6\]/);
+  });
 });

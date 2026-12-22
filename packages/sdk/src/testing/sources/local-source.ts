@@ -55,6 +55,7 @@ export async function localSource<
     seed: number;
     as?: string;
     options?: OptionsOfContract<Game["contract"]>;
+    rngQueue?: readonly number[];
   },
 ): Promise<LocalSource<Game>> {
   const setup = game.contract.manifest.normalSetup;
@@ -66,11 +67,24 @@ export async function localSource<
     rngSeed: options.seed,
     options: options.options,
   });
+  const initialState =
+    options.rngQueue && options.rngQueue.length > 0
+      ? {
+          ...initial.state,
+          runtime: {
+            ...initial.state.runtime,
+            rng: {
+              ...initial.state.runtime.rng,
+              queue: [...options.rngQueue],
+            },
+          },
+        }
+      : initial.state;
   return createLocalProvider(
     game,
     runtime,
     playerIds,
-    { state: initial.state, terminal: initial.terminal ?? null },
+    { state: initialState, terminal: initial.terminal ?? null },
     options.as ?? playerIds[0],
   );
 }
@@ -380,6 +394,25 @@ export function createLocalProvider<
       committedCause = undefined;
       revision++;
       replaceLifetime();
+    },
+    setRngQueue(queue) {
+      assertOpen();
+      const validated = z.array(z.number().int()).parse([...queue]);
+      const nextRng = {
+        ...checkpoint.state.runtime.rng,
+        ...(validated.length > 0 ? { queue: validated } : {}),
+      };
+      if (validated.length === 0) delete nextRng.queue;
+      checkpoint = immutableCopy({
+        ...checkpoint,
+        state: {
+          ...checkpoint.state,
+          runtime: {
+            ...checkpoint.state.runtime,
+            rng: nextRng,
+          },
+        },
+      });
     },
     inspect() {
       assertOpen();

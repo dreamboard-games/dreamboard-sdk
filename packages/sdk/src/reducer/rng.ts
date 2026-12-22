@@ -38,8 +38,26 @@ export function nextRandomInt(
     throw new Error("Random bound must be a positive safe integer.");
   }
   const seed = rng.seed ?? 1;
-  const raw = hashSeedCursor(seed, rng.cursor);
-  const value = raw % bound;
+  let value: number;
+  let nextQueue: number[] | undefined;
+  if (rng.queue && rng.queue.length > 0) {
+    const [head, ...rest] = rng.queue;
+    const min =
+      typeof operation.parameters.minInclusive === "number"
+        ? operation.parameters.minInclusive
+        : 0;
+    const offset = head - min;
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset >= bound) {
+      throw new Error(
+        `Queued RNG value ${head} is out of range [${min}, ${min + bound - 1}].`,
+      );
+    }
+    value = offset;
+    nextQueue = rest.length > 0 ? rest : undefined;
+  } else {
+    const raw = hashSeedCursor(seed, rng.cursor);
+    value = raw % bound;
+  }
   const draw: RuntimeRngDraw = {
     index: rng.draws.length,
     cursorBefore: rng.cursor,
@@ -49,19 +67,17 @@ export function nextRandomInt(
       parameters: { ...operation.parameters },
     },
   };
-  return [
-    value,
-    {
-      ...rng,
-      cursor: rng.cursor + 1,
-      trace: [
-        ...rng.trace,
-        `cursor=${rng.cursor};bound=${bound};value=${value}`,
-      ],
-      draws: [...rng.draws, draw],
-    },
-    draw,
-  ];
+  const nextRng: RuntimeRngState = {
+    seed: rng.seed,
+    cursor: rng.cursor + 1,
+    trace: [
+      ...rng.trace,
+      `cursor=${rng.cursor};bound=${bound};value=${value}`,
+    ],
+    draws: [...rng.draws, draw],
+    ...(nextQueue ? { queue: nextQueue } : {}),
+  };
+  return [value, nextRng, draw];
 }
 
 /**

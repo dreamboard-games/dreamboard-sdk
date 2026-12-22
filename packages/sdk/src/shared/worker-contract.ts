@@ -1,5 +1,8 @@
 import type { PluginGameplayFrame } from "./protocol/frame.js";
-import { BotStrategyCatalogSchema } from "./runtime-schema.js";
+import {
+  BotStrategyCatalogSchema,
+  DevScenarioCatalogSchema,
+} from "./runtime-schema.js";
 import * as z from "zod";
 import type * as Wire from "./runtime-types.js";
 
@@ -15,6 +18,11 @@ export interface ReducerBundleContract {
     strategyId: string;
     frame: PluginGameplayFrame;
   }): Wire.BotDecision;
+  /** Optional developer scenario capability on the existing ABI. */
+  readonly devScenarios?: readonly Wire.DevScenarioMetadata[];
+  setupDevScenario?(input: {
+    scenarioId: string;
+  }): MaybePromise<Wire.DevScenarioSetupResult>;
   initialize(
     input: Wire.InitializeRequest,
   ): MaybePromise<Wire.InitializeResult>;
@@ -34,11 +42,19 @@ const bundleSchema = z
     project: callable,
     botStrategies: BotStrategyCatalogSchema.optional(),
     decideBot: callable.optional(),
+    devScenarios: DevScenarioCatalogSchema.optional(),
+    setupDevScenario: callable.optional(),
   })
   .refine(
     (bundle) =>
       (bundle.botStrategies === undefined) === (bundle.decideBot === undefined),
     "Bot strategies and decideBot must be provided together.",
+  )
+  .refine(
+    (bundle) =>
+      (bundle.devScenarios === undefined) ===
+      (bundle.setupDevScenario === undefined),
+    "Dev scenarios and setupDevScenario must be provided together.",
   );
 
 export function assertReducerBundleContract(
@@ -60,6 +76,11 @@ export function assertReducerBundleContract(
   if (!method || method === "botStrategies" || method === "decideBot") {
     throw new Error(
       `Reducer bundle ${source} has an invalid bot strategy contract: ${result.error.message}`,
+    );
+  }
+  if (method === "devScenarios" || method === "setupDevScenario") {
+    throw new Error(
+      `Reducer bundle ${source} has an invalid dev scenario contract: ${result.error.message}`,
     );
   }
   throw new Error(`Reducer bundle ${source} is missing ${String(method)}().`);

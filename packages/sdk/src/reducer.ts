@@ -56,6 +56,14 @@ export {
 } from "./reducer/schema-helpers";
 export { FrameworkErrorCodes } from "./reducer/model";
 export { defineBots } from "./reducer/bundle/define-bots";
+export {
+  defineDevScenarios,
+  type DefinedDevScenarios,
+  type DevScenarioAction,
+  type DevScenarioDefinition,
+  type DevScenarioDomainState,
+  type DevScenarioStatePatch,
+} from "./reducer/bundle/define-dev-scenarios";
 export { createReducerBundle } from "./reducer/bundle";
 export type { ReducerBundle, ReducerBundleOptions } from "./reducer/bundle";
 export { noopDiagnosticsSink } from "./reducer/diagnostics";
