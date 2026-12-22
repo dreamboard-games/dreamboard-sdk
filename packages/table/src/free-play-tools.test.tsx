@@ -1542,6 +1542,132 @@ it("renders Free Play CardActions as a floating toolbar with paired Rotate, Dama
   }
 });
 
+it("keeps the card toolbar open while damage and counters change", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, useGame } = createTable<typeof game>();
+  await source.apply({
+    actor: { seat: 0 },
+    interactionId: "finish",
+    params: {},
+  });
+  const anchor = document.createElement("button");
+  host.append(anchor);
+  const onAction = vi.fn();
+  const onClose = vi.fn();
+  const item = (name: string) =>
+    document.body.querySelector<HTMLElement>(
+      `.db-card-toolbar [role="menuitem"][aria-label="${name}"]`,
+    )!;
+  const count = (id: string) =>
+    document.body.querySelector(`[data-count="${id}"]`)?.textContent;
+  function Toolbar() {
+    const game = useGame();
+    return (
+      <CardActions
+        cardId="lead"
+        anchor={anchor}
+        onChooseAction={(route) =>
+          game.interactions
+            .get(route.key as "sandbox.addDamage")
+            .getSubmitProps({ cardIds: ["lead"] })
+            .onClick()
+        }
+        onAction={onAction}
+        onClose={onClose}
+      />
+    );
+  }
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <TableActionsContext.Provider value={{ layout: "toolbar" }}>
+            <Toolbar />
+          </TableActionsContext.Provider>
+        </GameProvider>,
+      ),
+    );
+    const damage = item("+1 damage");
+    await act(async () => damage.click());
+    await act(async () => damage.click());
+    await act(async () => item("Add counter").click());
+    expect([count("damage"), count("counters")]).toEqual(["2", "1"]);
+    // The same button stays in place, so focus and a second tap still land.
+    expect(item("+1 damage")).toBe(damage);
+    const remove = item("Remove counter");
+    await act(async () => remove.click());
+    expect(count("counters")).toBe("0");
+    expect(item("Remove counter")).toBe(remove);
+    expect(onAction).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => item("Rotate right").click());
+    expect(onAction).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
+  }
+});
+
+it("keeps cards selected while damage and counters change", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const { GameProvider, useGame } = createTable<typeof game>();
+  await source.apply({
+    actor: { seat: 0 },
+    interactionId: "finish",
+    params: {},
+  });
+  let selected: readonly string[] = [];
+  function App() {
+    const game = useGame();
+    selected = game.cardSelection.cardIds;
+    return (
+      <>
+        <button
+          data-select
+          onClick={() => game.cardSelection.set(["lead", "heart"])}
+        />
+        <FreePlaySelectionBar />
+      </>
+    );
+  }
+  const button = (name: string) =>
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+  try {
+    await act(async () =>
+      root.render(
+        <GameProvider source={source}>
+          <App />
+        </GameProvider>,
+      ),
+    );
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>("[data-select]")!.click(),
+    );
+    const damage = button("+1 damage");
+    await act(async () => damage.click());
+    await act(async () => damage.click());
+    await act(async () => button("Add counter").click());
+    expect(button("+1 damage")).toBe(damage);
+    expect(selected).toEqual(["lead", "heart"]);
+    // Any other update still clears the selection.
+    await act(async () => button("Rotate right").click());
+    expect(selected).toEqual([]);
+    expect(host.querySelector('[role="toolbar"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    source.dispose();
+    host.remove();
+  }
+});
+
 it("reads markers saved before card counters existed", () => {
   const saved = {
     freePlay: {
