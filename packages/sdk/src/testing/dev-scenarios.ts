@@ -51,7 +51,10 @@ export async function verifyDevScenarios<
     bundle.project({
       state: setup.state,
       playerIds: [...setup.playerIds],
-      referenceBasis: { sessionId: `verify-dev-scenario:${scenario.id}`, version: 1 },
+      referenceBasis: {
+        sessionId: `verify-dev-scenario:${scenario.id}`,
+        version: 1,
+      },
     });
   }
 }

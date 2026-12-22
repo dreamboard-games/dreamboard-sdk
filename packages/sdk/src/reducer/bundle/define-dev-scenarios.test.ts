@@ -46,7 +46,7 @@ function createDiceTestGame() {
         lastRoll: z.array(z.number().int()),
         trialActive: z.boolean(),
       }),
-      private: z.object({}),
+      private: z.object({ secretBonus: z.number().int() }),
       hidden: z.object({}),
     },
     phases: {
@@ -65,7 +65,7 @@ function createDiceTestGame() {
         lastRoll: [],
         trialActive: false,
       }),
-      private: () => ({}),
+      private: () => ({ secretBonus: 0 }),
       hidden: () => ({}),
     },
     phases: {
@@ -108,11 +108,12 @@ function createDiceTestGame() {
         },
       }),
     },
-    view({ state }) {
+    view({ state, playerId }) {
       return {
         glory: state.publicState.glory,
         lastRoll: state.publicState.lastRoll,
         trialActive: state.publicState.trialActive,
+        mySecretBonus: state.privateState[playerId]?.secretBonus ?? 0,
       };
     },
   });
@@ -212,5 +213,27 @@ describe("defineDevScenarios & rngQueue", () => {
     expect(() =>
       defineDevScenarios(game, [{ id: "bad", title: "Too many", players: 9 }]),
     ).toThrow(/outside manifest limits/i);
+  });
+
+  test("applies object patchState.privateState cleanly", async () => {
+    const game = createDiceTestGame();
+    const devScenarios = defineDevScenarios(game, [
+      {
+        id: "private-patch",
+        title: "Private State Patch",
+        players: 2,
+        patchState: {
+          privateState: {
+            "player-1": { secretBonus: 7 },
+          },
+        },
+      },
+    ]);
+
+    await verifyDevScenarios(game, devScenarios);
+    const src = await devScenarioSource(game, devScenarios, "private-patch");
+    expect(
+      (src.inspect().frame.view as { mySecretBonus: number }).mySecretBonus,
+    ).toBe(7);
   });
 });

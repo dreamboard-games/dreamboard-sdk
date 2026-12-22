@@ -70,10 +70,7 @@ export function nextRandomInt(
   const nextRng: RuntimeRngState = {
     seed: rng.seed,
     cursor: rng.cursor + 1,
-    trace: [
-      ...rng.trace,
-      `cursor=${rng.cursor};bound=${bound};value=${value}`,
-    ],
+    trace: [...rng.trace, `cursor=${rng.cursor};bound=${bound};value=${value}`],
     draws: [...rng.draws, draw],
     ...(nextQueue ? { queue: nextQueue } : {}),
   };

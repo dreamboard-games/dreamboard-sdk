@@ -1,6 +1,9 @@
 import { computePluginActionSetVersion } from "../../shared/protocol/digest.js";
 import { materializePluginGameplayFrame } from "../../shared/protocol/projection.js";
-import { RuntimeJsonSchema, type RuntimeJson } from "../../shared/runtime-json.js";
+import {
+  RuntimeJsonSchema,
+  type RuntimeJson,
+} from "../../shared/runtime-json.js";
 import {
   DevScenarioCatalogSchema,
   DevScenarioSetupResultSchema,
@@ -33,13 +36,19 @@ export type DevScenarioDomainState<Game> = GameStateOf<Game>;
 
 export type DevScenarioStatePatch<Game> = {
   readonly publicState?: Partial<
-    DevScenarioDomainState<Game> extends { publicState: infer Pub } ? Pub : Record<string, unknown>
+    DevScenarioDomainState<Game> extends { publicState: infer Pub }
+      ? Pub
+      : Record<string, unknown>
   >;
-  readonly playerState?: Partial<
-    DevScenarioDomainState<Game> extends { playerState: infer PS } ? PS : Record<string, unknown>
+  readonly privateState?: Partial<
+    DevScenarioDomainState<Game> extends { privateState: infer PS }
+      ? PS
+      : Record<string, unknown>
   >;
   readonly hiddenState?: Partial<
-    DevScenarioDomainState<Game> extends { hiddenState: infer HS } ? HS : Record<string, unknown>
+    DevScenarioDomainState<Game> extends { hiddenState: infer HS }
+      ? HS
+      : Record<string, unknown>
   >;
   readonly flow?: Partial<
     FlowState<PhaseNamesOfDefinition<Game>, PlayerIdOfState<GameStateOf<Game>>>
@@ -132,22 +141,22 @@ function applyDomainPatch(
       ...(patch.publicState as Record<string, unknown>),
     };
   }
-  if (patch.playerState && typeof patch.playerState === "object") {
-    const current = (domain.playerState as Record<string, unknown>) ?? {};
+  if (patch.privateState && typeof patch.privateState === "object") {
+    const current = (domain.privateState as Record<string, unknown>) ?? {};
     const next: Record<string, unknown> = { ...current };
     for (const [playerId, value] of Object.entries(
-      patch.playerState as Record<string, unknown>,
+      patch.privateState as Record<string, unknown>,
     )) {
       if (value && typeof value === "object" && !Array.isArray(value)) {
         next[playerId] = {
-          ...((current[playerId]) ?? {}),
+          ...(current[playerId] ?? {}),
           ...(value as Record<string, unknown>),
         };
       } else {
         next[playerId] = value;
       }
     }
-    domain.playerState = next;
+    domain.privateState = next;
   }
   if (patch.hiddenState && typeof patch.hiddenState === "object") {
     domain.hiddenState = {
@@ -179,7 +188,9 @@ export function createDevScenariosCapability<
     initialize: ReducerBundleContract["initialize"];
     dispatch: ReducerBundleContract["dispatch"];
     project: ReducerBundleContract["project"];
-    validateState: (state: Wire.ReducerSessionState) => Wire.ReducerSessionState;
+    validateState: (
+      state: Wire.ReducerSessionState,
+    ) => Wire.ReducerSessionState;
   },
 ): Pick<ReducerBundleContract, "devScenarios" | "setupDevScenario"> {
   if (!registration) return {};
@@ -302,10 +313,7 @@ export function createDevScenariosCapability<
             applyDomainPatch(domain, returned);
           }
         } else {
-          applyDomainPatch(
-            domain,
-            scenario.patchState,
-          );
+          applyDomainPatch(domain, scenario.patchState);
         }
         state = {
           ...state,
