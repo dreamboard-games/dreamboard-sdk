@@ -45,6 +45,11 @@ const move = z.object({
     "removeCounter",
     "createCopy",
     "removeCopy",
+    "lookAtTop",
+    "putOnTop",
+    "putOnBottom",
+    "discardLooked",
+    "finishLooking",
     "increaseCounter",
     "decreaseCounter",
     "rollDie",
@@ -56,8 +61,18 @@ const move = z.object({
   cardId: z.string().optional(),
   counterId: z.string().optional(),
   targetPlayerId: z.string().optional(),
+  /** How many cards a private look covers. Never which ones. */
+  count: z.int().positive().optional(),
+});
+const look = z.object({
+  kind: z.enum(["top"]),
+  zoneId: z.string(),
+  hostId: z.string(),
+  count: z.int().positive(),
+  cardIds: z.array(z.string()),
 });
 export type FreePlayMove = z.infer<typeof move>;
+export type FreePlayLook = z.infer<typeof look>;
 export type FreePlayMarker = z.infer<typeof marker>;
 export type FreePlayComponentHome = z.infer<typeof componentHome>;
 
@@ -74,6 +89,8 @@ export type FreePlayState = {
   markers: Record<string, FreePlayMarker>;
   rollCounts?: Record<string, number>;
   componentHomes?: Record<string, FreePlayComponentHome>;
+  /** Cards each player is privately looking at. The deck itself stays usable. */
+  looks?: Record<string, FreePlayLook>;
 };
 
 export function freePlayStateSchema<C extends ContractWithPhases["manifest"]>(
@@ -85,6 +102,7 @@ export function freePlayStateSchema<C extends ContractWithPhases["manifest"]>(
       markers: z.partialRecord(contract.ids.cardId, marker),
       rollCounts: z.record(z.string(), z.int().nonnegative()).optional(),
       componentHomes: z.record(z.string(), componentHome).optional(),
+      looks: z.record(z.string(), look).optional(),
     }),
   });
 }
@@ -403,6 +421,26 @@ export function freePlayView({
         ? latest
         : summary;
   }
+  // Only the looking player's own view carries faces. Everyone else learns who
+  // is looking, where, and at how many cards.
+  const looks = Object.entries(tracked?.looks ?? {}).map(
+    ([looker, { kind, zoneId, hostId, count }]) => ({
+      playerId: looker,
+      kind,
+      zoneId,
+      hostId,
+      count,
+    }),
+  );
+  const own = tracked?.looks?.[playerId];
+  const lookedCards = own?.cardIds.map((id) => {
+    const { name, text, frontImage } = table.cards[id];
+    return {
+      ...(name === undefined ? {} : { name }),
+      ...(text === undefined ? {} : { text }),
+      ...(frontImage === undefined ? {} : { frontImage }),
+    };
+  });
   return {
     slots,
     counters,
@@ -412,6 +450,8 @@ export function freePlayView({
     ...(Object.values(table.cards).some(isFreePlayCopy)
       ? { copiesLeft: spareCopies(table, manifest).length }
       : {}),
+    ...(looks.length ? { looks } : {}),
+    ...(lookedCards ? { lookedCards } : {}),
     ...(dice.length ? { dice } : {}),
     ...(tokens.length ? { tokens } : {}),
     ...(Object.keys(cardSlotContents).length ? { cardSlotContents } : {}),

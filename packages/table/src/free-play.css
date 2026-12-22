@@ -594,3 +594,57 @@ button.db-free-play-counter-chip:focus-visible {
     animation: none;
   }
 }
+
+/* The private view of looked-at cards. */
+.db-free-play-look-dialog {
+  width: min(44rem, calc(100vw - 2rem));
+}
+
+.db-free-play-look-cards {
+  --card-w: 8rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
+  gap: 1rem 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.db-free-play-look-cards > li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.5rem;
+}
+
+.db-free-play-look-face {
+  display: block;
+  width: var(--card-w);
+  height: auto;
+  border-radius: var(--card-radius);
+}
+
+.db-free-play-look-places {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  width: 100%;
+  gap: 0.25rem;
+}
+
+.db-free-play-look-places button {
+  padding-inline: 0.125rem;
+  font-size: 0.75rem;
+}
+
+@media (pointer: coarse) {
+  .db-free-play-look-places button {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .db-free-play-look-cards {
+    --card-w: 7rem;
+  }
+}

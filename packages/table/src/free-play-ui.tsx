@@ -123,6 +123,9 @@ const tableTools = new Set([
   "removeCounter",
   "createCopy",
   "removeCopy",
+  "lookAtTop",
+  "placeLookedCard",
+  "finishLooking",
   "rollDie",
   "rollTray",
   "setDieValue",
@@ -280,7 +283,7 @@ export function describeFreePlayMove(
   )[0];
   if (!latest) return;
   const actor = players.find((player) => player.id === latest[0]);
-  if (actor) return freePlayMoveText(actor.name, latest[1].kind, locale);
+  if (actor) return freePlayMoveText(actor.name, latest[1], locale);
 }
 
 export function FreePlaySeat({
@@ -743,3 +746,7 @@ export function FreePlaySelectionBar({
 }
 
 export { FreePlayDealButton } from "./components/free-play-deal-button";
+export {
+  FreePlayLookButton,
+  FreePlayLookDialog,
+} from "./components/free-play-look";

@@ -21,6 +21,9 @@ const en = {
   removeCounter: "Remove counter",
   createCopy: "Create copy",
   removeCopy: "Remove copy",
+  lookAtTop: "Look at top cards",
+  placeLookedCard: "Put card back",
+  finishLooking: "Finish looking",
   increaseCounter: "+1 counter",
   decreaseCounter: "−1 counter",
   rollDie: "Roll die",
@@ -50,6 +53,9 @@ const ja: typeof en = {
   removeCounter: "カードからカウンターを取り除く",
   createCopy: "コピーを作る",
   removeCopy: "コピーを取り除く",
+  lookAtTop: "上のカードを見る",
+  placeLookedCard: "カードを戻す",
+  finishLooking: "見るのを終える",
   increaseCounter: "カウンターを1増やす",
   decreaseCounter: "カウンターを減らす",
   rollDie: "ダイスを振る",
@@ -102,7 +108,10 @@ export const freePlayErrors = {
   },
 };
 
-const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
+const moveText: Record<
+  TableLocale,
+  Record<FreePlayMove["kind"], string | ((count: number) => string)>
+> = {
   en: {
     deal: "dealt cards to everyone",
     draw: "drew a card",
@@ -122,6 +131,14 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
     removeCounter: "removed counters from cards",
     createCopy: "created a copy of a card",
     removeCopy: "removed a copy",
+    lookAtTop: (count) =>
+      count === 1
+        ? "looked at the top card of a deck"
+        : `looked at the top ${count} cards of a deck`,
+    putOnTop: "put 1 card on top of a deck",
+    putOnBottom: "put 1 card on the bottom of a deck",
+    discardLooked: "discarded 1 card from a deck",
+    finishLooking: "finished looking at a deck",
     increaseCounter: "increased a counter",
     decreaseCounter: "decreased a counter",
     rollDie: "rolled a die",
@@ -149,6 +166,11 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
     removeCounter: "カードからカウンターを取り除きました",
     createCopy: "カードのコピーを作りました",
     removeCopy: "コピーを取り除きました",
+    lookAtTop: (count) => `山札の上から${count}枚を見ました`,
+    putOnTop: "カードを1枚、山札の上に置きました",
+    putOnBottom: "カードを1枚、山札の下に置きました",
+    discardLooked: "山札のカードを1枚捨てました",
+    finishLooking: "山札を見終えました",
     increaseCounter: "カウンターを増やしました",
     decreaseCounter: "カウンターを減らしました",
     rollDie: "ダイスを振りました",
@@ -161,9 +183,10 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
 
 export function freePlayMoveText(
   name: string,
-  kind: FreePlayMove["kind"],
+  { kind, count = 1 }: Pick<FreePlayMove, "kind" | "count">,
   locale: TableLocale,
 ) {
-  const action = moveText[locale][kind];
+  const text = moveText[locale][kind];
+  const action = typeof text === "string" ? text : text(count);
   return locale === "ja" ? `${name}さんが${action}。` : `${name} ${action}`;
 }

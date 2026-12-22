@@ -15,6 +15,7 @@ import { Hand } from "./hand";
 import { DrawPile } from "./draw-pile";
 import { DropArea } from "./drop-area";
 import { CardPile } from "./card-pile";
+import { PileLook } from "./pile-look";
 import { PileRiffle } from "./pile-riffle";
 import { ZoneActions } from "./zone-actions";
 import type { TableZoneProps } from "../types";
@@ -331,6 +332,7 @@ export function TableZone({
             />
             <div className="db-table-pile-riffle">
               <PileRiffle {...zoneAddress} openingBack={openingBack} />
+              <PileLook {...zoneAddress} />
             </div>
           </div>
         )

@@ -31,6 +31,8 @@ export {
   describeFreePlayMove,
   FreePlaySeat,
   FreePlayDealButton,
+  FreePlayLookButton,
+  FreePlayLookDialog,
   FreePlayCardFace,
   FreePlaySelectionBar,
   freePlayZoneProps,
