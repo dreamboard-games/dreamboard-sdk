@@ -1,4 +1,5 @@
-import { useTableMessages } from "../table-locale";
+import { freePlayErrors } from "../free-play-messages";
+import { useTablePresentation } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
 import {
   CardDiscard,
@@ -11,6 +12,8 @@ import { Menu } from "@base-ui/react/menu";
 import { ActionContents, ActionMenuItem } from "./action-menu-item";
 import { isCardTargetInput } from "@dreamboard-games/sdk";
 import {
+  CopyMinus,
+  CopyPlus,
   Ellipsis,
   Minus,
   Move,
@@ -108,6 +111,8 @@ type CardActionBindings = Pick<
 >;
 export const ZoneCardActions = createContext<CardActionBindings>({});
 const OVERFLOW_ACTION_IDS = new Set([
+  "createCopy",
+  "removeCopy",
   "sendToBack",
   "returnToHand",
   "discard",
@@ -132,6 +137,8 @@ const TOOL_ICON_BY_ID: Readonly<Record<string, LucideIcon>> = {
   returnToHand: CardsReturn,
   discard: CardDiscard,
   trash: Trash2,
+  createCopy: CopyPlus,
+  removeCopy: CopyMinus,
 };
 
 export function cardToolIcon(id: string, exhausted = false) {
@@ -217,7 +224,7 @@ export function CardActions({
   onInspect,
   children,
 }: CardActionsProps) {
-  const text = useTableMessages();
+  const { locale, messages: text } = useTablePresentation();
   const { actionLabel, unavailableReason } = useInteractionPresentation();
   const openingInspection = useRef(false);
   // The SDK gesture button is an external anchor, so this menu mounts already open.
@@ -240,6 +247,15 @@ export function CardActions({
   if (!card) return null;
   const actions = getCardActions(card, bindings);
   const blocked = getBlockedCardAction(card, bindings);
+  const copiesUsed =
+    (card.game.view as { copiesLeft?: number } | null)?.copiesLeft === 0;
+  const outOfCopies = (action: CardAction) =>
+    copiesUsed && action.id === "createCopy";
+  const notice = blocked
+    ? text.cardActionBlocked(actionLabel(blocked))
+    : actions.some(outOfCopies)
+      ? freePlayErrors.copyLimit[locale]
+      : undefined;
   function choose(action: CardAction) {
     if (onChooseAction) onChooseAction(action);
     else getCardActionInput(action, cardId)?.getSelectHandler(cardId)();
@@ -435,9 +451,9 @@ export function CardActions({
               style={surfaceVars}
               onKeyDownCapture={handleKeyDownCapture}
             >
-              {blocked ? (
+              {notice ? (
                 <p role="status" className="db-card-toolbar-status">
-                  {text.cardActionBlocked(actionLabel(blocked))}
+                  {notice}
                 </p>
               ) : null}
               <div className="db-card-toolbar-row">
@@ -484,6 +500,7 @@ export function CardActions({
                       label={caption}
                       aria-label={caption}
                       title={tooltipFor(caption, keys)}
+                      disabled={outOfCopies(action)}
                       className="db-action-menu-item db-toolbar-item"
                       data-action="card-action"
                       data-interaction={action.key}
@@ -642,6 +659,7 @@ export function CardActions({
                               <ActionMenuItem
                                 key={action.key}
                                 label={label}
+                                disabled={outOfCopies(action)}
                                 data-action="card-action"
                                 data-interaction={action.key}
                                 data-tone={
@@ -707,16 +725,18 @@ export function CardActions({
             onKeyDownCapture={handleKeyDownCapture}
           >
             <Menu.Arrow className="db-card-action-arrow" />
-            {blocked ? (
+            {notice ? (
               <p role="status" className="m-0 px-2 py-1 text-sm">
-                {text.cardActionBlocked(actionLabel(blocked))}
+                {notice}
               </p>
             ) : null}
             {actions.map((action) => (
               <ActionMenuItem
                 key={action.key}
                 label={actionLabel(action)}
-                disabled={!getCardActionInput(action, cardId)}
+                disabled={
+                  outOfCopies(action) || !getCardActionInput(action, cardId)
+                }
                 title={
                   !getCardActionInput(action, cardId)
                     ? unavailableReason(action)

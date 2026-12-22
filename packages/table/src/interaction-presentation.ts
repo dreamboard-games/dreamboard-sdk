@@ -40,6 +40,8 @@ export function useInteractionPresentation() {
       if (fallback === freePlayErrors.counterZero.en)
         return freePlayErrors.counterZero[locale];
     }
+    if (tool === "createCopy" && fallback === freePlayErrors.copyLimit.en)
+      return freePlayErrors.copyLimit[locale];
     if (
       (tool === "reorder" || tool === "place") &&
       fallback === freePlayErrors[tool].en

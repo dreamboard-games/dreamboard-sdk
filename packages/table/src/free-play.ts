@@ -1,3 +1,4 @@
+export { freePlayCopyCards } from "./free-play-copies";
 export { freePlaySlotId } from "./free-play-slot";
 export {
   freePlayTools,

@@ -13,6 +13,7 @@ import {
   FreePlayDealButton,
   FreePlaySeat,
   FreePlaySelectionBar,
+  freePlayCopyCards,
   freePlaySlotId,
   freePlayStateSchema,
   freePlayTools,
@@ -57,6 +58,7 @@ const manifest = compileManifest({
       ],
       cardSchema: z.object({}),
     },
+    { ...freePlayCopyCards, cardSchema: z.object({}) },
   ],
 });
 const model = createGame({
@@ -91,6 +93,8 @@ const definition = model.assemble({
         removeDamage: tools.removeDamage(zones),
         addCounter: tools.addCounter(zones),
         removeCounter: tools.removeCounter(zones),
+        createCopy: tools.createCopy(zones),
+        removeCopy: tools.removeCopy(zones),
         reveal: play.interaction({
           presentation: { label: "Flip" },
           inputs: { cardId: play.inputs.card({ from: ["hand"] }) },
@@ -120,6 +124,8 @@ const freePlayActions = {
   "play.removeDamage": "removeDamage",
   "play.addCounter": "addCounter",
   "play.removeCounter": "removeCounter",
+  "play.createCopy": "createCopy",
+  "play.removeCopy": "removeCopy",
 } as const;
 
 function Board({ locale }: { locale?: TableLocale }) {

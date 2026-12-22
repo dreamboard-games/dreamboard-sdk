@@ -1,3 +1,4 @@
+import { isFreePlayCopy } from "./free-play-copies";
 import { freePlayPlayer } from "./free-play-messages";
 import {
   parseCardSlotHostId,
@@ -42,6 +43,8 @@ const move = z.object({
     "removeDamage",
     "addCounter",
     "removeCounter",
+    "createCopy",
+    "removeCopy",
     "increaseCounter",
     "decreaseCounter",
     "rollDie",
@@ -197,6 +200,36 @@ function zoneVisibleTo(
   );
 }
 
+export function cardFaceVisibleTo(
+  table: PhysicalState["table"],
+  manifest: Manifest,
+  cardId: string,
+  playerId: string,
+) {
+  const loc = table.componentLocations[cardId];
+  if (
+    loc?.type !== "InZone" ||
+    !zoneVisibleTo(manifest, loc.zoneId, loc.hostId, playerId)
+  )
+    return false;
+  const vis = table.visibility[cardId];
+  return !vis || vis.faceUp || Boolean(vis.visibleTo?.includes(playerId));
+}
+
+/** Blank cards still available to `createCopy`, in the manifest's order. */
+export function spareCopies(
+  table: PhysicalState["table"],
+  manifest: Manifest,
+): string[] {
+  // Manifest order survives saving; a stored record's key order may not.
+  return manifest.literals.cardIds.filter(
+    (id) =>
+      Object.hasOwn(table.cards, id) &&
+      isFreePlayCopy(table.cards[id]) &&
+      table.componentLocations[id]?.type === "Detached",
+  );
+}
+
 export function visibleCardSlot(
   table: PhysicalState["table"],
   manifest: Manifest,
@@ -210,14 +243,7 @@ export function visibleCardSlot(
     !zoneVisibleTo(manifest, zoneId, table.ownerOfCard[parsed.cardId], playerId)
   )
     return null;
-  const loc = table.componentLocations[parsed.cardId];
-  if (
-    loc?.type !== "InZone" ||
-    !zoneVisibleTo(manifest, loc.zoneId, loc.hostId, playerId)
-  )
-    return null;
-  const vis = table.visibility[parsed.cardId];
-  return !vis || vis.faceUp || vis.visibleTo?.includes(playerId)
+  return cardFaceVisibleTo(table, manifest, parsed.cardId, playerId)
     ? parsed
     : null;
 }
@@ -383,6 +409,9 @@ export function freePlayView({
     balances,
     markers,
     moves,
+    ...(Object.values(table.cards).some(isFreePlayCopy)
+      ? { copiesLeft: spareCopies(table, manifest).length }
+      : {}),
     ...(dice.length ? { dice } : {}),
     ...(tokens.length ? { tokens } : {}),
     ...(Object.keys(cardSlotContents).length ? { cardSlotContents } : {}),

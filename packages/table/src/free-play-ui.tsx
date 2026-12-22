@@ -121,6 +121,8 @@ const tableTools = new Set([
   "removeDamage",
   "addCounter",
   "removeCounter",
+  "createCopy",
+  "removeCopy",
   "rollDie",
   "rollTray",
   "setDieValue",

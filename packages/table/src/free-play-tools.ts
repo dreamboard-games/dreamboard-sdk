@@ -3,6 +3,7 @@ import {
   freePlayErrors,
   freePlayPlayer,
 } from "./free-play-messages";
+import { freePlayCopyCards, isFreePlayCopy } from "./free-play-copies";
 import {
   cardSlotHostId,
   many,
@@ -20,12 +21,14 @@ import {
   type z,
 } from "@dreamboard-games/sdk/reducer";
 import {
+  cardFaceVisibleTo,
   freePlayCardRotation,
   freePlayCardSlotTargetId,
   parseFreePlayCardSlotTargetId,
   resolveComponentLocation,
   visibleCardSlot,
   slotList,
+  spareCopies,
   trackedState,
   type FreePlayMove,
   type PhysicalState,
@@ -41,6 +44,7 @@ type PhysicalTx = Pick<
   | "moveComponentToDetached"
   | "shuffle"
   | "flipCard"
+  | "copyCardFace"
   | "roll"
   | "setDieValue"
   | "patchHiddenState"
@@ -168,6 +172,11 @@ type GroupAction<C extends ContractWithPhases, S extends z.ZodType<object>> = <
 >(options: {
   zones: Z;
 }) => PhaseAction<C, S, { cardIds: Group<C, Z> }>;
+type CardAction<C extends ContractWithPhases, S extends z.ZodType<object>> = <
+  const Z extends readonly ZoneOf<C>[],
+>(options: {
+  zones: Z;
+}) => PhaseAction<C, S, { cardId: PhaseCardInput<C, Z> }>;
 type CounterAction<
   C extends ContractWithPhases,
   S extends z.ZodType<object>,
@@ -252,6 +261,12 @@ export interface FreePlayTools<
   removeDamage: GroupAction<C, S>;
   addCounter: GroupAction<C, S>;
   removeCounter: GroupAction<C, S>;
+  /**
+   * Copies a face-up public card onto a blank card beside it. Needs
+   * `freePlayCopyCards` in the manifest; without it the action stays hidden.
+   */
+  createCopy: CardAction<C, S>;
+  removeCopy: CardAction<C, S>;
   increaseCounter: CounterAction<C, S>;
   decreaseCounter: CounterAction<C, S>;
   rollDie(): PhaseAction<C, S, { dieId: ChoiceInput<string> }>;
@@ -278,6 +293,9 @@ export function freePlayTools<
   S extends z.ZodType<object>,
 >(phase: PhaseAuthoring<C, S>): FreePlayTools<C, S> {
   const { manifest } = phase;
+  const hasCopies = manifest.literals.cardSetIds.some(
+    (id: string) => id === freePlayCopyCards.id,
+  );
   type CardOptions = Parameters<typeof phase.inputs.card>[0];
   type Zone = CardOptions["from"][number];
   type Zones = { zones: readonly Zone[] };
@@ -865,6 +883,76 @@ export function freePlayTools<
     removeDamage: (options) => markerAction("removeDamage", options),
     addCounter: (options) => markerAction("addCounter", options),
     removeCounter: (options) => markerAction("removeCounter", options),
+    createCopy({ zones }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.createCopy },
+        inputs: {
+          cardId: phase.inputs.card({
+            from: zones,
+            where: {
+              id: "copyable",
+              errorCode: "INVALID_PARAMS",
+              test: ({ state, targetId }) => {
+                const loc = state.table.componentLocations[targetId];
+                // A copy is public, so its original must be face up for everyone.
+                return (
+                  hasCopies &&
+                  loc.type === "InZone" &&
+                  manifest.zoneDefinitions[loc.zoneId].visibility ===
+                    "public" &&
+                  state.table.visibility[targetId]?.faceUp !== false
+                );
+              },
+            },
+          }),
+        },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const { table }: PhysicalState = tx.state;
+          const cardId: string = input.params.cardId;
+          const copyId = spareCopies(table, manifest)[0];
+          if (copyId === undefined)
+            return tx.reject("INVALID_PARAMS", freePlayErrors.copyLimit.en);
+          const loc = table.componentLocations[cardId];
+          if (loc.type !== "InZone" || !allowed(tx.state, copyId, loc.zoneId))
+            return tx.reject("INVALID_PARAMS", freePlayErrors.place.en);
+          const { zoneId, hostId } = loc;
+          actions.copyCardFace({ from: cardId, to: copyId });
+          actions.moveComponentToZone({
+            componentId: copyId,
+            to: { zoneId, hostId },
+            position: table.zones[zoneId][hostId].indexOf(cardId) + 1,
+          });
+          track(actions, input.playerId, { kind: "createCopy", cardId });
+        },
+      });
+    },
+    removeCopy({ zones }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.removeCopy },
+        inputs: {
+          cardId: phase.inputs.card({
+            from: zones,
+            where: {
+              id: "copy",
+              errorCode: "INVALID_PARAMS",
+              // Offering this on a hidden card would reveal that it is a copy.
+              test: ({ state, playerId, targetId }) =>
+                isFreePlayCopy(state.table.cards[targetId]) &&
+                cardFaceVisibleTo(state.table, manifest, targetId, playerId),
+            },
+          }),
+        },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const cardId: string = input.params.cardId;
+          actions.moveComponentToDetached({ componentId: cardId });
+          const markers = { ...trackedState(tx.state)?.markers };
+          delete markers[cardId];
+          track(actions, input.playerId, { kind: "removeCopy" }, { markers });
+        },
+      });
+    },
     increaseCounter: (options: { counters: readonly Resource[] }) =>
       counterAction("increaseCounter", options),
     decreaseCounter: (options: { counters: readonly Resource[] }) =>
