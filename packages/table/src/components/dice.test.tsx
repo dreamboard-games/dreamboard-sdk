@@ -36,7 +36,9 @@ test("Die renders custom polyhedral SVG silhouettes for d4, d6 pips, d8, d10, d1
     const d6 = host.querySelector('[aria-label="D6: 5"]');
     expect(d6?.querySelectorAll(".db-die-pip").length).toBe(5);
     const idle = host.querySelector('[aria-label="Idle: ready (d6)"]');
-    expect(idle?.textContent).toBe("d6");
+    expect(idle?.getAttribute("data-ready")).toBe("true");
+    expect(idle?.textContent).not.toContain("d6");
+    expect(idle?.querySelectorAll(".db-die-pip").length).toBeGreaterThan(0);
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -212,8 +214,13 @@ test("tactile d6 tumbles as a 6-face 3D cube on rollKey change, settles into a b
     });
     expect(host.querySelectorAll(".db-die-bevel-shell")).toHaveLength(2);
     expect(host.querySelector(".db-die-cube")).toBeNull();
-    expect(host.querySelector(".db-die-bevel-face")?.textContent).toBe("d6");
-    expect(host.querySelector(".db-die-pip")).toBeNull();
+    const idleDice = host.querySelectorAll(".db-die");
+    expect(idleDice[0]?.getAttribute("data-ready")).toBe("true");
+    expect(idleDice[1]?.getAttribute("data-ready")).toBe("true");
+    expect(idleDice[0]?.textContent).not.toContain("d6");
+    expect(idleDice[1]?.textContent).not.toContain("d6");
+    expect(idleDice[0]?.querySelectorAll(".db-die-pip")).toHaveLength(5);
+    expect(idleDice[1]?.querySelectorAll(".db-die-pip")).toHaveLength(3);
 
     await act(async () => {
       root.render(
@@ -413,6 +420,48 @@ test.each(["classic", "tactile"] as const)(
           Number(el.textContent),
         ),
       ).toEqual(shapes);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  },
+);
+
+test.each(["classic", "tactile"] as const)(
+  "%s standard dice never render literal dN text when value is null",
+  async (variant) => {
+    const { Dice } = await import("./dice");
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const shapes = [4, 6, 8, 10, 12, 20] as const;
+    try {
+      await act(async () => {
+        root.render(
+          <Dice
+            variant={variant}
+            dice={shapes.map((sides) => ({
+              id: String(sides),
+              label: `D${sides}`,
+              sides,
+              value: null,
+            }))}
+          />,
+        );
+      });
+      for (const sides of shapes) {
+        const die = host.querySelector(`[data-die-sides="${sides}"]`)!;
+        expect(die.getAttribute("data-ready")).toBe("true");
+        expect(die.getAttribute("aria-label")).toBe(
+          `D${sides}: ready (d${sides})`,
+        );
+        expect(die.textContent).not.toContain(`d${sides}`);
+        if (sides === 6) {
+          expect(die.querySelectorAll(".db-die-pip").length).toBeGreaterThan(0);
+        } else {
+          const faceNumber = Number(die.querySelector("text")?.textContent);
+          expect(faceNumber).toBeGreaterThanOrEqual(1);
+          expect(faceNumber).toBeLessThanOrEqual(sides);
+        }
+      }
     } finally {
       await act(async () => root.unmount());
     }
