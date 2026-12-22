@@ -33,6 +33,7 @@ import {
 } from "../runtime";
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useRef,
@@ -162,6 +163,7 @@ interface CardActionMarker {
   readonly exhausted?: boolean;
   readonly rotation?: number;
   readonly damage?: number;
+  readonly counters?: number;
 }
 
 export function readCardMarker(card: Card): CardActionMarker | undefined {
@@ -203,7 +205,7 @@ export interface CardActionsProps {
 }
 /**
  * A menu of card actions above the card. Free Play tables render a compact
- * floating toolbar with paired rotation/damage controls and overflow; custom
+ * floating toolbar with rotation, damage and counter controls and overflow; custom
  * games render an equally weighted action menu.
  */
 export function CardActions({
@@ -292,26 +294,38 @@ export function CardActions({
   if (layout === "toolbar") {
     const marker = readCardMarker(card);
     const rotation = ((cardMarkerRotation(marker) % 360) + 360) % 360;
-    const damage = marker?.damage ?? 0;
     const surfaceVars = readAnchorSurfaceVars(anchor);
 
     const rotateLeft = actions.find((a) => a.id === "rotateLeft");
     const rotateRight = actions.find((a) => a.id === "rotateRight");
     const hasRotatePair = Boolean(rotateLeft && rotateRight);
-    const addDamage = actions.find((a) => cardToolId(a.id) === "addDamage");
-    const removeDamage = actions.find(
-      (a) => cardToolId(a.id) === "removeDamage",
-    );
-    const hasDamageGroup = Boolean(addDamage || removeDamage);
+    const byTool = (tool: string) =>
+      actions.find((a) => cardToolId(a.id) === tool);
+    const steppers = [
+      {
+        id: "damage",
+        label: text.damage,
+        count: marker?.damage ?? 0,
+        add: byTool("addDamage"),
+        remove: byTool("removeDamage"),
+      },
+      {
+        id: "counters",
+        label: text.cardCounters,
+        count: marker?.counters ?? 0,
+        add: byTool("addCounter"),
+        remove: byTool("removeCounter"),
+      },
+    ].filter(({ add, remove }) => add || remove);
 
     const groupedIds = new Set<string>();
     if (hasRotatePair) {
       groupedIds.add("rotateLeft");
       groupedIds.add("rotateRight");
     }
-    if (hasDamageGroup) {
-      groupedIds.add("addDamage");
-      groupedIds.add("removeDamage");
+    for (const { add, remove } of steppers) {
+      if (add) groupedIds.add(cardToolId(add.id));
+      if (remove) groupedIds.add(cardToolId(remove.id));
     }
 
     const ungrouped = actions.filter((a) => !groupedIds.has(cardToolId(a.id)));
@@ -331,7 +345,7 @@ export function CardActions({
       primaryActions.length +
       mainActions.length +
       (hasRotatePair ? 1 : 0) +
-      (hasDamageGroup ? 1 : 0);
+      steppers.length;
     const useOverflow =
       (candidateOverflow.length > 0 || Boolean(children)) &&
       coreControlCount >= 2;
@@ -343,7 +357,44 @@ export function CardActions({
       primaryActions.length > 0 ||
       inlineActions.length > 0 ||
       hasRotatePair ||
-      hasDamageGroup;
+      steppers.length > 0;
+
+    const stepButton = (
+      action: CardAction | undefined,
+      Icon: LucideIcon,
+      missingLabel: string,
+      disabled = false,
+    ) => {
+      const icon = <Icon size={14} strokeWidth={2.2} aria-hidden="true" />;
+      if (!action)
+        return (
+          <button
+            type="button"
+            disabled
+            className="db-toolbar-mini"
+            aria-label={missingLabel}
+          >
+            {icon}
+          </button>
+        );
+      const label = actionLabel(action);
+      const keys = keysFor(action);
+      return (
+        <Menu.Item
+          label={label}
+          aria-label={label}
+          disabled={disabled}
+          title={tooltipFor(label, keys)}
+          className="db-action-menu-item db-toolbar-mini"
+          data-action="card-action"
+          data-interaction={action.key}
+          aria-keyshortcuts={keys.join(" ") || undefined}
+          onClick={() => choose(action)}
+        >
+          {icon}
+        </Menu.Item>
+      );
+    };
 
     return (
       <Menu.Root
@@ -501,106 +552,46 @@ export function CardActions({
                   </div>
                 ) : null}
 
-                {hasDamageGroup ? (
-                  <>
-                    {primaryActions.length > 0 ||
+                {steppers.map((stepper, index) => (
+                  <Fragment key={stepper.id}>
+                    {index > 0 ||
+                    primaryActions.length > 0 ||
                     inlineActions.length > 0 ||
                     hasRotatePair ? (
                       <span className="db-toolbar-divider" aria-hidden="true" />
                     ) : null}
                     <div
                       role="group"
-                      aria-label={text.damage}
+                      aria-label={stepper.label}
                       className="db-toolbar-group"
                     >
                       <div className="db-toolbar-pair">
-                        {removeDamage ? (
-                          <Menu.Item
-                            label={actionLabel(removeDamage)}
-                            aria-label={actionLabel(removeDamage)}
-                            disabled={damage <= 0}
-                            title={tooltipFor(
-                              actionLabel(removeDamage),
-                              keysFor(removeDamage),
-                            )}
-                            className="db-action-menu-item db-toolbar-mini"
-                            data-action="card-action"
-                            data-interaction={removeDamage.key}
-                            aria-keyshortcuts={
-                              keysFor(removeDamage).join(" ") || undefined
-                            }
-                            onClick={() => choose(removeDamage)}
-                          >
-                            <Minus
-                              size={14}
-                              strokeWidth={2.2}
-                              aria-hidden="true"
-                            />
-                          </Menu.Item>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled
-                            className="db-toolbar-mini"
-                            aria-label={text.decrease(text.damage)}
-                          >
-                            <Minus
-                              size={14}
-                              strokeWidth={2.2}
-                              aria-hidden="true"
-                            />
-                          </button>
+                        {stepButton(
+                          stepper.remove,
+                          Minus,
+                          text.decrease(stepper.label),
+                          stepper.count <= 0,
                         )}
                         <span
                           className="db-toolbar-count"
-                          data-nonzero={damage > 0 || undefined}
+                          data-count={stepper.id}
+                          data-nonzero={stepper.count > 0 || undefined}
                           aria-hidden="true"
                         >
-                          {damage}
+                          {stepper.count}
                         </span>
-                        {addDamage ? (
-                          <Menu.Item
-                            label={actionLabel(addDamage)}
-                            aria-label={actionLabel(addDamage)}
-                            title={tooltipFor(
-                              actionLabel(addDamage),
-                              keysFor(addDamage),
-                            )}
-                            className="db-action-menu-item db-toolbar-mini"
-                            data-action="card-action"
-                            data-interaction={addDamage.key}
-                            aria-keyshortcuts={
-                              keysFor(addDamage).join(" ") || undefined
-                            }
-                            onClick={() => choose(addDamage)}
-                          >
-                            <Plus
-                              size={14}
-                              strokeWidth={2.2}
-                              aria-hidden="true"
-                            />
-                          </Menu.Item>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled
-                            className="db-toolbar-mini"
-                            aria-label={text.increase(text.damage)}
-                          >
-                            <Plus
-                              size={14}
-                              strokeWidth={2.2}
-                              aria-hidden="true"
-                            />
-                          </button>
+                        {stepButton(
+                          stepper.add,
+                          Plus,
+                          text.increase(stepper.label),
                         )}
                       </div>
                       <span className="db-toolbar-caption" aria-hidden="true">
-                        {text.damage}
+                        {stepper.label}
                       </span>
                     </div>
-                  </>
-                ) : null}
+                  </Fragment>
+                ))}
 
                 {onInspect && hasBeforeInspect ? (
                   <span className="db-toolbar-divider" aria-hidden="true" />

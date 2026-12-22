@@ -159,6 +159,8 @@ To let a sandbox player drop one incoming card between two others, register `pla
 
 To deal from a shared pile, register `deal: manual.deal({ from: ["deck"], to: "hand" })` and put `<FreePlayDealButton interaction="playing.deal" source="deck" />` in the deck’s `draw.menu`. The acting player chooses how many cards each seat receives. One action deals complete rounds in seating order and leaves the remaining cards in the pile.
 
+To track +1/+1, loyalty or charge counters on a card, register `addCounter: manual.addCounter({ zones })` and `removeCounter: manual.removeCounter({ zones })`. Each card holds one general count, separate from damage. `increaseCounter` and `decreaseCounter` change player resources instead.
+
 For marker badges and last moves, compose `freePlayStateSchema(contract)` into the hidden state, initialize it with `initialFreePlayState()`, and project `freePlayView` from the game's view. The helpers own `hidden.freePlay`. The same package entry exports `FreePlaySeat`, `FreePlayCardFace`, `FreePlaySelectionBar`, and `freePlayZoneProps` for the table's UI slots. Reducer-only named imports tree-shake the UI. Import `@dreamboard-games/table/free-play.css` in the UI stylesheet and set `className="db-free-play"` on `GameTable` for manual eligibility styling.
 
 Pass the same zone `layout` to `FreePlaySeat` and `GameTable` to count each opponent’s hands. A seat displays its visible resource balances with their authored names and icons. Supply `status={describeFreePlayMove(game.view, game.players.getAll())}` to announce the most recent move visible to the viewer.

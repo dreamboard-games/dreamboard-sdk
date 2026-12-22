@@ -72,6 +72,8 @@ const game = model.assemble({
         exhaust: manual.exhaust(manualZones),
         addDamage: manual.addDamage(manualZones),
         removeDamage: manual.removeDamage(manualZones),
+        addCounter: manual.addCounter(manualZones),
+        removeCounter: manual.removeCounter(manualZones),
         groupDrop: play.interaction({
           inputs: {
             cards: many(play.inputs.card({ from: ["table"] }), {

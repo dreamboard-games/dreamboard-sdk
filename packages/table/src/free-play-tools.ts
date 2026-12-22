@@ -250,6 +250,8 @@ export interface FreePlayTools<
   sendToBack: GroupAction<C, S>;
   addDamage: GroupAction<C, S>;
   removeDamage: GroupAction<C, S>;
+  addCounter: GroupAction<C, S>;
+  removeCounter: GroupAction<C, S>;
   increaseCounter: CounterAction<C, S>;
   decreaseCounter: CounterAction<C, S>;
   rollDie(): PhaseAction<C, S, { dieId: ChoiceInput<string> }>;
@@ -339,7 +341,13 @@ export function freePlayTools<
   ];
   const markerAction = <const Z extends readonly Zone[]>(
     kind:
-      "exhaust" | "rotateLeft" | "rotateRight" | "addDamage" | "removeDamage",
+      | "exhaust"
+      | "rotateLeft"
+      | "rotateRight"
+      | "addDamage"
+      | "removeDamage"
+      | "addCounter"
+      | "removeCounter",
     { zones }: { zones: Z },
   ) =>
     phase.interaction({
@@ -354,10 +362,13 @@ export function freePlayTools<
           available: ({ state }) => Boolean(trackedState(state)),
           validate: ({ state, input }) =>
             Boolean(trackedState(state)) &&
-            (kind !== "removeDamage" ||
-              input.params.cardIds.every(
-                (id) => (trackedState(state)?.markers[id]?.damage ?? 0) > 0,
-              )),
+            ((kind !== "removeDamage" && kind !== "removeCounter") ||
+              input.params.cardIds.every((id) => {
+                const current = trackedState(state)?.markers[id];
+                const count =
+                  kind === "removeDamage" ? current?.damage : current?.counters;
+                return (count ?? 0) > 0;
+              })),
         },
       ],
       reduce({ tx, input }) {
@@ -368,21 +379,30 @@ export function freePlayTools<
         for (const id of input.params.cardIds) {
           const current = markers[id] ?? { exhausted: false, damage: 0 };
           if (kind === "exhaust") {
+            // Exhausting replaces a free rotation but keeps the card's tallies.
+            const { damage, counters } = current;
             markers[id] = {
               exhausted,
-              damage: current.damage,
+              damage,
+              ...(counters === undefined ? {} : { counters }),
             };
           } else if (kind === "rotateLeft" || kind === "rotateRight") {
             const delta = kind === "rotateRight" ? 90 : -90;
             markers[id] = {
+              ...current,
               exhausted: false,
-              damage: current.damage,
               rotation: freePlayCardRotation(current) + delta,
+            };
+          } else if (kind === "addDamage" || kind === "removeDamage") {
+            markers[id] = {
+              ...current,
+              damage: current.damage + (kind === "addDamage" ? 1 : -1),
             };
           } else {
             markers[id] = {
               ...current,
-              damage: current.damage + (kind === "addDamage" ? 1 : -1),
+              counters:
+                (current.counters ?? 0) + (kind === "addCounter" ? 1 : -1),
             };
           }
         }
@@ -843,6 +863,8 @@ export function freePlayTools<
     },
     addDamage: (options) => markerAction("addDamage", options),
     removeDamage: (options) => markerAction("removeDamage", options),
+    addCounter: (options) => markerAction("addCounter", options),
+    removeCounter: (options) => markerAction("removeCounter", options),
     increaseCounter: (options: { counters: readonly Resource[] }) =>
       counterAction("increaseCounter", options),
     decreaseCounter: (options: { counters: readonly Resource[] }) =>

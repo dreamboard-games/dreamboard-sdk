@@ -151,6 +151,17 @@ export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
     ja ? "1枚を選択中" : "1 selected",
   );
   await toolbar
+    .getByRole("button", {
+      name: ja ? "カードにカウンターを置く" : "Add counter",
+    })
+    .click();
+  await expect(dock.locator(".db-free-play-markers")).toHaveText(
+    ja ? "カウンター1" : "1 counter",
+  );
+  await dock
+    .getByRole("button", { name: "Silver Station" })
+    .click({ modifiers: ["Shift"] });
+  await toolbar
     .getByRole("button", { name: ja ? "移動先…" : "Move to…" })
     .click();
   await page

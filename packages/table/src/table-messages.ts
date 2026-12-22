@@ -122,6 +122,9 @@ const en = {
   exhausted: "Exhausted",
   damageCount: (count: number) => `${count} damage`,
   damage: "Damage",
+  cardCounterCount: (count: number) =>
+    `${count} ${count === 1 ? "counter" : "counters"}`,
+  cardCounters: "Counters",
   selectedCards: "Selected cards",
   selectedCount: (count: number) => `${count} selected`,
   moveTo: (label: string, ellipsis: boolean) =>
@@ -283,6 +286,8 @@ const ja: typeof en = {
   exhausted: "消耗中",
   damageCount: (count) => `ダメージ${count}`,
   damage: "ダメージ",
+  cardCounterCount: (count) => `カウンター${count}`,
+  cardCounters: "カウンター",
   selectedCards: "選択したカード",
   selectedCount: (count) => `${count}枚を選択中`,
   moveTo: (label, ellipsis) => `${label}先${ellipsis ? "…" : ""}`,

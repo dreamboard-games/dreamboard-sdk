@@ -119,6 +119,8 @@ const tableTools = new Set([
   "rotateRight",
   "addDamage",
   "removeDamage",
+  "addCounter",
+  "removeCounter",
   "rollDie",
   "rollTray",
   "setDieValue",
@@ -195,7 +197,9 @@ export function FreePlayCardFace({
   const rotation = freePlayCardRotation(marker);
   const normalizedRotation = ((rotation % 360) + 360) % 360;
   const hasSlots = Boolean(card.view?.slots?.length);
-  const hasMarkers = Boolean(marker?.exhausted || marker?.damage);
+  const hasMarkers = Boolean(
+    marker?.exhausted || marker?.damage || marker?.counters,
+  );
   const snapshot = game.snapshot;
   const previous = useRef({ snapshot, cardId: card.id, rotation });
   useEffect(() => {
@@ -253,6 +257,9 @@ export function FreePlayCardFace({
           {marker?.exhausted && <span>{text.exhausted}</span>}
           {(marker?.damage ?? 0) > 0 && (
             <span>{text.damageCount(marker!.damage)}</span>
+          )}
+          {(marker?.counters ?? 0) > 0 && (
+            <span>{text.cardCounterCount(marker!.counters!)}</span>
           )}
         </span>
       ) : null}
@@ -515,6 +522,8 @@ export function FreePlaySelectionBar({
     exhaust: "exhaust",
     addDamage: "addDamage",
     removeDamage: "removeDamage",
+    addCounter: "addCounter",
+    removeCounter: "removeCounter",
   },
 }: {
   actions?: Partial<
@@ -526,7 +535,9 @@ export function FreePlaySelectionBar({
       | "sendToBack"
       | "exhaust"
       | "addDamage"
-      | "removeDamage",
+      | "removeDamage"
+      | "addCounter"
+      | "removeCounter",
       string
     >
   >;
@@ -548,8 +559,18 @@ export function FreePlaySelectionBar({
     : [];
   const rotateLeft = find("rotateLeft");
   const rotateRight = find("rotateRight");
-  const addDamage = find("addDamage");
-  const removeDamage = find("removeDamage");
+  const steppers = [
+    {
+      label: text.damage,
+      add: find("addDamage"),
+      remove: find("removeDamage"),
+    },
+    {
+      label: text.cardCounters,
+      add: find("addCounter"),
+      remove: find("removeCounter"),
+    },
+  ].filter(({ add, remove }) => add || remove);
   return (
     <div
       role="toolbar"
@@ -676,37 +697,38 @@ export function FreePlaySelectionBar({
           </span>
         </span>
       )}
-      {(addDamage || removeDamage) && (
+      {steppers.map(({ label, add, remove }) => (
         <span
+          key={label}
           role="group"
-          aria-label={text.damage}
+          aria-label={label}
           className="db-toolbar-group"
         >
           <span className="db-toolbar-pair">
-            {removeDamage && (
+            {remove && (
               <button
                 className="db-toolbar-mini"
-                {...removeDamage.getSubmitProps({ cardIds })}
-                aria-label={actionLabel(removeDamage)}
+                {...remove.getSubmitProps({ cardIds })}
+                aria-label={actionLabel(remove)}
               >
                 <Minus size={14} strokeWidth={2.2} aria-hidden="true" />
               </button>
             )}
-            {addDamage && (
+            {add && (
               <button
                 className="db-toolbar-mini"
-                {...addDamage.getSubmitProps({ cardIds })}
-                aria-label={actionLabel(addDamage)}
+                {...add.getSubmitProps({ cardIds })}
+                aria-label={actionLabel(add)}
               >
                 <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
               </button>
             )}
           </span>
           <span aria-hidden="true" className="db-toolbar-caption">
-            {text.damage}
+            {label}
           </span>
         </span>
-      )}
+      ))}
       <button
         type="button"
         className="db-toolbar-item"

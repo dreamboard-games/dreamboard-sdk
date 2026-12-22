@@ -17,6 +17,7 @@ const marker = z.object({
   exhausted: z.boolean(),
   damage: z.int().nonnegative(),
   rotation: z.int().optional(),
+  counters: z.int().nonnegative().optional(),
 });
 const componentHome = z.object({
   zoneId: z.string(),
@@ -39,6 +40,8 @@ const move = z.object({
     "rotateRight",
     "addDamage",
     "removeDamage",
+    "addCounter",
+    "removeCounter",
     "increaseCounter",
     "decreaseCounter",
     "rollDie",

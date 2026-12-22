@@ -1699,6 +1699,9 @@
   }
 
   .db-toolbar-count[data-nonzero="true"] {
+    color: #ffffff;
+  }
+  .db-toolbar-count[data-count="damage"][data-nonzero="true"] {
     color: #ff9c94;
   }
 
