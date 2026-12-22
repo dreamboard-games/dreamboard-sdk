@@ -198,9 +198,13 @@ button.db-free-play-counter-chip:focus-visible {
   opacity: 1;
   background: color-mix(in srgb, var(--table-foreground) 16%, transparent);
 }
+/* Every move briefly disables these. Dim them only if that lasts. */
 .db-free-play-stepper button:disabled {
   opacity: 0.35;
   cursor: default;
+  transition:
+    opacity 0s 300ms,
+    background-color 0s 300ms;
 }
 /* --- Free Play Dice & Token Trays + Card Play Slots --- */
 .db-table-tray-bar {
