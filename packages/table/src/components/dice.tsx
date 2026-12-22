@@ -102,20 +102,37 @@ function isFace(value: DieDisplay["value"], sides: number): value is number {
   );
 }
 
-function TactileD6({ value }: { value: DieDisplay["value"] }) {
+const D6_IDLE_FACES = [5, 3, 6, 2, 4, 1] as const;
+
+function idleFaceFor(sides: number, staggerIndex: number): number {
+  if (sides === 6) {
+    return D6_IDLE_FACES[staggerIndex % D6_IDLE_FACES.length];
+  }
+  const max = Math.max(1, Math.floor(sides));
+  return ((max - 1 - ((staggerIndex * 3) % max)) % max) + 1;
+}
+
+function TactileD6({
+  value,
+  idleFace = 5,
+}: {
+  value: DieDisplay["value"];
+  idleFace?: number;
+}) {
+  const resolved = value === null ? idleFace : value;
   return (
     <span className="db-die-bevel-shell" aria-hidden="true">
       <span className="db-die-bevel-face">
-        {isFace(value, 6) ? (
+        {isFace(resolved, 6) ? (
           <svg
             viewBox="-24 -24 48 48"
             className="db-die-pips-svg"
             data-die-shape="d6"
           >
-            <DiePips value={value} tactile />
+            <DiePips value={resolved} tactile />
           </svg>
         ) : (
-          <span className="db-die-text">{value ?? "d6"}</span>
+          <span className="db-die-text">{resolved}</span>
         )}
       </span>
     </span>
@@ -153,7 +170,10 @@ export function DieSilhouette({
   sides: number;
   value: string | number | null;
 }) {
-  const labelText = value === null ? `d${sides}` : String(value);
+  const resolvedValue =
+    value === null && isStandardDie(sides) ? idleFaceFor(sides, 0) : value;
+  const labelText =
+    resolvedValue === null ? `d${sides}` : String(resolvedValue);
 
   if (isStandardDie(sides) && sides !== 6)
     return <DieSolid sides={sides} value={labelText} tactile={false} />;
@@ -166,9 +186,9 @@ export function DieSilhouette({
     >
       <rect className="db-die-body" x="4" y="4" width="40" height="40" rx="8" />
       <path className="db-die-facet" d="M7 35 Q7 41 13 41 H35 Q41 41 41 35" />
-      {sides === 6 && isFace(value, 6) ? (
+      {sides === 6 && isFace(resolvedValue, 6) ? (
         <g transform="translate(24 24)">
-          <DiePips value={value} tactile={false} />
+          <DiePips value={resolvedValue} tactile={false} />
         </g>
       ) : (
         <text className="db-die-text" x="24" y="29" textAnchor="middle">
@@ -214,7 +234,7 @@ function DieInner({
   const delay = Math.min(staggerIndex, 4) * (tactile ? 36 : 18);
   const seed = rollKey === undefined ? 0 : hashRollSeed(rollKey, sides);
   const [tumbleFace, setTumbleFace] = useState<number | null>(null);
-  const idleFace = (staggerIndex % Math.max(1, sides)) + 1;
+  const idleFace = idleFaceFor(sides, staggerIndex);
   const previousValue = useRef(value);
   const lastRollKey = useRef<string | number | undefined>(rollKey);
   const playCueRef = useRef(playCue);
@@ -286,7 +306,8 @@ function DieInner({
   ]);
 
   const rolling = tumbleFace !== null;
-  const displayValue = solid ? value : (tumbleFace ?? value);
+  const restingValue = value === null && standard ? idleFace : value;
+  const displayValue = solid ? restingValue : (tumbleFace ?? restingValue);
   const text = useTableMessages();
   const ariaLabel = `${label}: ${value ?? text.dieReady(sides)}`;
   const isInteractive = Boolean(submitProps || onRoll);
@@ -294,9 +315,9 @@ function DieInner({
   const face = renderFace ? (
     renderFace(displayValue, { rolling, locked, sides })
   ) : tactile && sides === 6 ? (
-    <TactileD6 value={value} />
+    <TactileD6 value={restingValue} idleFace={idleFace} />
   ) : tactile ? (
-    <DieSolid sides={sides} value={displayValue ?? "d" + sides} tactile />
+    <DieSolid sides={sides} value={displayValue ?? `d${sides}`} tactile />
   ) : (
     <DieSilhouette sides={sides} value={displayValue} />
   );
@@ -345,6 +366,7 @@ function DieInner({
     "data-die-sides": sides,
     "data-die-size": size,
     "data-die-variant": variant,
+    "data-ready": value === null || undefined,
     "data-rolling": rolling || undefined,
     "data-locked": locked || undefined,
     "data-selected": selected || undefined,
