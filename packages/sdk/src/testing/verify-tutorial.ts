@@ -1,3 +1,5 @@
+import { createReducerBundle } from "../reducer/bundle/create-reducer-bundle.js";
+import type { DefinedDevScenarios } from "../reducer/bundle/define-dev-scenarios.js";
 import type {
   AnyReducerGameDefinition,
   ReducerGameContractLike,
@@ -12,12 +14,21 @@ import { createLocalProvider } from "./sources/local-source.js";
 import { createReducerTestingRuntime } from "./reducer-runtime.js";
 import { materializeTutorialInitialization } from "../reducer/manifest/tutorial-initialization.js";
 
-/** Replay every chapter's setup, prompts, and scripted moves through the real reducer. */
+/**
+ * Replay every chapter's setup, prompts, and scripted moves through the real reducer.
+ * Pass `devScenarios` when a chapter starts from `setup.scenario`.
+ */
 export async function verifyTutorial<
   Contract extends ReducerGameContractLike,
   const Game extends AnyReducerGameDefinition<Contract>,
->(game: Game & { readonly contract: Contract }, input: unknown): Promise<void> {
+>(
+  game: Game & { readonly contract: Contract },
+  input: unknown,
+  options: { devScenarios?: DefinedDevScenarios<Game> } = {},
+): Promise<void> {
   const { chapters } = defineTutorial(input);
+  const bundle = createReducerBundle(game, options);
+  const runtime = createReducerTestingRuntime(game, {}, bundle);
   let source: ReturnType<typeof createLocalProvider> | undefined;
 
   async function run(
@@ -39,20 +50,43 @@ export async function verifyTutorial<
     }
   }
 
+  async function openPosition(setup: TutorialSetup, chapterLabel: string) {
+    if (setup.scenario === undefined) {
+      const initialize = materializeTutorialInitialization(
+        game.contract.manifest.normalSetup,
+        setup,
+      );
+      const { state, terminal } = await runtime.initialize(initialize);
+      return { playerIds: initialize.playerIds, state, terminal };
+    }
+    if (!bundle.setupDevScenario) {
+      throw new Error(
+        `Tutorial ${chapterLabel} starts from scenario "${setup.scenario}", but verifyTutorial received no devScenarios.`,
+      );
+    }
+    const position = await bundle.setupDevScenario({
+      scenarioId: setup.scenario,
+    });
+    if (position.playerIds.length !== setup.players) {
+      throw new Error(
+        `Tutorial ${chapterLabel} declares ${setup.players} players, but scenario "${setup.scenario}" has ${position.playerIds.length}.`,
+      );
+    }
+    return position;
+  }
+
   async function startChapter(setup: TutorialSetup, chapterLabel: string) {
     source?.dispose();
-    const initialize = materializeTutorialInitialization(
-      game.contract.manifest.normalSetup,
+    const { playerIds, state, terminal } = await openPosition(
       setup,
+      chapterLabel,
     );
-    const runtime = createReducerTestingRuntime(game);
-    const initial = await runtime.initialize(initialize);
     const next = createLocalProvider(
       game,
       runtime,
-      initialize.playerIds,
-      { state: initial.state, terminal: initial.terminal ?? null },
-      initialize.playerIds[setup.learnerSeat - 1],
+      playerIds,
+      { state, terminal: terminal ?? null },
+      playerIds[setup.learnerSeat - 1],
     );
     source = next;
     for (const action of setup.actions ?? []) {

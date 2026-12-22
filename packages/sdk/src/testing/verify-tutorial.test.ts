@@ -6,6 +6,7 @@ import {
   resolveTutorialParams,
   resolveTutorialTargetIds,
 } from "../shared/tutorial.js";
+import { defineDevScenarios } from "../reducer.js";
 import { providerGame } from "./sources/__fixtures__/game.js";
 import { verifyTutorial } from "./verify-tutorial.js";
 
@@ -100,6 +101,53 @@ it("allows later chapters to continue from the previous chapter setup", async ()
   });
   await verifyTutorial(providerGame(), continued);
   expect(getTutorialStep(continued, 1, 0)?.chapter.id).toBe("two");
+});
+
+it("starts a chapter from a registered dev scenario", async () => {
+  const game = providerGame();
+  const devScenarios = defineDevScenarios(game, [
+    { id: "late", title: "Late game", players: 2, actions: [add] },
+    {
+      id: "finished",
+      title: "Finished",
+      players: 2,
+      options: { finishImmediately: true },
+    },
+  ]);
+  function startingFrom(scenario: string) {
+    return {
+      ...lesson,
+      chapters: [
+        {
+          ...lesson.chapters[0],
+          setup: { players: 2, learnerSeat: 1, scenario, actions: [add] },
+        },
+      ],
+    };
+  }
+  await verifyTutorial(game, startingFrom("late"), { devScenarios });
+  // A finished position rejects the move, so the chapter really starts there.
+  await expect(
+    verifyTutorial(game, startingFrom("finished"), { devScenarios }),
+  ).rejects.toThrow(/chapter "hook" setup: seat 1 could not submit add/);
+  await expect(
+    verifyTutorial(game, startingFrom("missing"), { devScenarios }),
+  ).rejects.toThrow(/Unknown dev scenario 'missing'/);
+  await expect(verifyTutorial(game, startingFrom("late"))).rejects.toThrow(
+    /received no devScenarios/,
+  );
+});
+
+it("rejects a scenario setup that also declares a seed or options", () => {
+  const setup = { players: 2, learnerSeat: 1, scenario: "late" };
+  for (const extra of [{ seed: 9 }, { options: {} }]) {
+    expect(() =>
+      defineTutorial({
+        ...lesson,
+        chapters: [{ ...lesson.chapters[0], setup: { ...setup, ...extra } }],
+      }),
+    ).toThrow();
+  }
 });
 
 it("accepts both wrong-action policies on prompts", async () => {
