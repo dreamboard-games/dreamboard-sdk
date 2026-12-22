@@ -589,13 +589,7 @@ button.db-table-zone-label::after {
   box-sizing: border-box;
   border: 1px solid rgb(255 255 255 / 0.13);
   border-radius: 1rem;
-  background: color-mix(
-    in srgb,
-    var(--table, #1b1918) 26%,
-    rgb(16 15 14 / 0.96)
-  );
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--table, #1b1918) 26%, rgb(16 15 14));
   box-shadow:
     0 14px 34px rgb(0 0 0 / 0.44),
     0 2px 6px rgb(0 0 0 / 0.28),

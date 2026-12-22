@@ -17,6 +17,16 @@ const en = {
   rotateRight: "Rotate right",
   addDamage: "+1 damage",
   removeDamage: "−1 damage",
+  addCounter: "Add counter",
+  removeCounter: "Remove counter",
+  createCopy: "Create copy",
+  removeCopy: "Remove copy",
+  lookAtTop: "Look at top cards",
+  placeLookedCard: "Put card back",
+  finishLooking: "Finish looking",
+  searchDeck: "Search deck",
+  takeSearchedCard: "Take card",
+  finishSearching: "Finish searching",
   increaseCounter: "+1 counter",
   decreaseCounter: "−1 counter",
   rollDie: "Roll die",
@@ -42,6 +52,16 @@ const ja: typeof en = {
   rotateRight: "右に90°回転",
   addDamage: "ダメージを1増やす",
   removeDamage: "ダメージを1減らす",
+  addCounter: "カードにカウンターを置く",
+  removeCounter: "カードからカウンターを取り除く",
+  createCopy: "コピーを作る",
+  removeCopy: "コピーを取り除く",
+  lookAtTop: "上のカードを見る",
+  placeLookedCard: "カードを戻す",
+  finishLooking: "見るのを終える",
+  searchDeck: "山札を探す",
+  takeSearchedCard: "カードを取る",
+  finishSearching: "探すのを終える",
   increaseCounter: "カウンターを1増やす",
   decreaseCounter: "カウンターを減らす",
   rollDie: "ダイスを振る",
@@ -76,6 +96,10 @@ export const freePlayErrors = {
     en: "This card set is not allowed in that zone.",
     ja: "このカードセットはそのゾーンに置けません。",
   },
+  copyLimit: {
+    en: "All copies are in use. Remove one to make another.",
+    ja: "コピーはすべて使用中です。新しく作るには、どれかを取り除いてください。",
+  },
   slotIncompatible: {
     en: "That component cannot be placed in this slot.",
     ja: "このスロットにはそのコンポーネントを置けません。",
@@ -90,7 +114,10 @@ export const freePlayErrors = {
   },
 };
 
-const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
+const moveText: Record<
+  TableLocale,
+  Record<FreePlayMove["kind"], string | ((count: number) => string)>
+> = {
   en: {
     deal: "dealt cards to everyone",
     draw: "drew a card",
@@ -106,6 +133,22 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
     rotateRight: "rotated cards right",
     addDamage: "added damage",
     removeDamage: "removed damage",
+    addCounter: "added counters to cards",
+    removeCounter: "removed counters from cards",
+    createCopy: "created a copy of a card",
+    removeCopy: "removed a copy",
+    lookAtTop: (count) =>
+      count === 1
+        ? "looked at the top card of a deck"
+        : `looked at the top ${count} cards of a deck`,
+    putOnTop: "put 1 card on top of a deck",
+    putOnBottom: "put 1 card on the bottom of a deck",
+    discardLooked: "discarded 1 card from a deck",
+    finishLooking: "finished looking at a deck",
+    searchDeck: (count) =>
+      `searched a deck of ${count} ${count === 1 ? "card" : "cards"}`,
+    takeSearchedCard: "took 1 card from a deck",
+    finishSearching: "finished searching a deck",
     increaseCounter: "increased a counter",
     decreaseCounter: "decreased a counter",
     rollDie: "rolled a die",
@@ -129,6 +172,18 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
     rotateRight: "カードを右に回転しました",
     addDamage: "ダメージを増やしました",
     removeDamage: "ダメージを減らしました",
+    addCounter: "カードにカウンターを置きました",
+    removeCounter: "カードからカウンターを取り除きました",
+    createCopy: "カードのコピーを作りました",
+    removeCopy: "コピーを取り除きました",
+    lookAtTop: (count) => `山札の上から${count}枚を見ました`,
+    putOnTop: "カードを1枚、山札の上に置きました",
+    putOnBottom: "カードを1枚、山札の下に置きました",
+    discardLooked: "山札のカードを1枚捨てました",
+    finishLooking: "山札を見終えました",
+    searchDeck: (count) => `${count}枚の山札を探しました`,
+    takeSearchedCard: "山札からカードを1枚取りました",
+    finishSearching: "山札を探し終えました",
     increaseCounter: "カウンターを増やしました",
     decreaseCounter: "カウンターを減らしました",
     rollDie: "ダイスを振りました",
@@ -141,9 +196,10 @@ const moveText: Record<TableLocale, Record<FreePlayMove["kind"], string>> = {
 
 export function freePlayMoveText(
   name: string,
-  kind: FreePlayMove["kind"],
+  { kind, count = 1 }: Pick<FreePlayMove, "kind" | "count">,
   locale: TableLocale,
 ) {
-  const action = moveText[locale][kind];
+  const text = moveText[locale][kind];
+  const action = typeof text === "string" ? text : text(count);
   return locale === "ja" ? `${name}さんが${action}。` : `${name} ${action}`;
 }

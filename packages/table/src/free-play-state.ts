@@ -1,3 +1,4 @@
+import { isFreePlayCopy } from "./free-play-copies";
 import { freePlayPlayer } from "./free-play-messages";
 import {
   parseCardSlotHostId,
@@ -17,6 +18,7 @@ const marker = z.object({
   exhausted: z.boolean(),
   damage: z.int().nonnegative(),
   rotation: z.int().optional(),
+  counters: z.int().nonnegative().optional(),
 });
 const componentHome = z.object({
   zoneId: z.string(),
@@ -39,6 +41,18 @@ const move = z.object({
     "rotateRight",
     "addDamage",
     "removeDamage",
+    "addCounter",
+    "removeCounter",
+    "createCopy",
+    "removeCopy",
+    "lookAtTop",
+    "putOnTop",
+    "putOnBottom",
+    "discardLooked",
+    "finishLooking",
+    "searchDeck",
+    "takeSearchedCard",
+    "finishSearching",
     "increaseCounter",
     "decreaseCounter",
     "rollDie",
@@ -50,8 +64,18 @@ const move = z.object({
   cardId: z.string().optional(),
   counterId: z.string().optional(),
   targetPlayerId: z.string().optional(),
+  /** How many cards a private look covers. Never which ones. */
+  count: z.int().positive().optional(),
+});
+const look = z.object({
+  kind: z.enum(["top", "search"]),
+  zoneId: z.string(),
+  hostId: z.string(),
+  count: z.int().positive(),
+  cardIds: z.array(z.string()),
 });
 export type FreePlayMove = z.infer<typeof move>;
+export type FreePlayLook = z.infer<typeof look>;
 export type FreePlayMarker = z.infer<typeof marker>;
 export type FreePlayComponentHome = z.infer<typeof componentHome>;
 
@@ -68,6 +92,8 @@ export type FreePlayState = {
   markers: Record<string, FreePlayMarker>;
   rollCounts?: Record<string, number>;
   componentHomes?: Record<string, FreePlayComponentHome>;
+  /** Cards each player is privately looking at. The deck itself stays usable. */
+  looks?: Record<string, FreePlayLook>;
 };
 
 export function freePlayStateSchema<C extends ContractWithPhases["manifest"]>(
@@ -79,6 +105,7 @@ export function freePlayStateSchema<C extends ContractWithPhases["manifest"]>(
       markers: z.partialRecord(contract.ids.cardId, marker),
       rollCounts: z.record(z.string(), z.int().nonnegative()).optional(),
       componentHomes: z.record(z.string(), componentHome).optional(),
+      looks: z.record(z.string(), look).optional(),
     }),
   });
 }
@@ -194,6 +221,36 @@ function zoneVisibleTo(
   );
 }
 
+export function cardFaceVisibleTo(
+  table: PhysicalState["table"],
+  manifest: Manifest,
+  cardId: string,
+  playerId: string,
+) {
+  const loc = table.componentLocations[cardId];
+  if (
+    loc?.type !== "InZone" ||
+    !zoneVisibleTo(manifest, loc.zoneId, loc.hostId, playerId)
+  )
+    return false;
+  const vis = table.visibility[cardId];
+  return !vis || vis.faceUp || Boolean(vis.visibleTo?.includes(playerId));
+}
+
+/** Blank cards still available to `createCopy`, in the manifest's order. */
+export function spareCopies(
+  table: PhysicalState["table"],
+  manifest: Manifest,
+): string[] {
+  // Manifest order survives saving; a stored record's key order may not.
+  return manifest.literals.cardIds.filter(
+    (id) =>
+      Object.hasOwn(table.cards, id) &&
+      isFreePlayCopy(table.cards[id]) &&
+      table.componentLocations[id]?.type === "Detached",
+  );
+}
+
 export function visibleCardSlot(
   table: PhysicalState["table"],
   manifest: Manifest,
@@ -207,14 +264,7 @@ export function visibleCardSlot(
     !zoneVisibleTo(manifest, zoneId, table.ownerOfCard[parsed.cardId], playerId)
   )
     return null;
-  const loc = table.componentLocations[parsed.cardId];
-  if (
-    loc?.type !== "InZone" ||
-    !zoneVisibleTo(manifest, loc.zoneId, loc.hostId, playerId)
-  )
-    return null;
-  const vis = table.visibility[parsed.cardId];
-  return !vis || vis.faceUp || vis.visibleTo?.includes(playerId)
+  return cardFaceVisibleTo(table, manifest, parsed.cardId, playerId)
     ? parsed
     : null;
 }
@@ -374,12 +424,37 @@ export function freePlayView({
         ? latest
         : summary;
   }
+  // Only the looking player's own view carries faces. Everyone else learns who
+  // is looking, where, and at how many cards.
+  const looks = Object.entries(tracked?.looks ?? {}).map(
+    ([looker, { kind, zoneId, hostId, count }]) => ({
+      playerId: looker,
+      kind,
+      zoneId,
+      hostId,
+      count,
+    }),
+  );
+  const own = tracked?.looks?.[playerId];
+  const lookedCards = own?.cardIds.map((id) => {
+    const { name, text, frontImage } = table.cards[id];
+    return {
+      ...(name === undefined ? {} : { name }),
+      ...(text === undefined ? {} : { text }),
+      ...(frontImage === undefined ? {} : { frontImage }),
+    };
+  });
   return {
     slots,
     counters,
     balances,
     markers,
     moves,
+    ...(Object.values(table.cards).some(isFreePlayCopy)
+      ? { copiesLeft: spareCopies(table, manifest).length }
+      : {}),
+    ...(looks.length ? { looks } : {}),
+    ...(lookedCards ? { lookedCards } : {}),
     ...(dice.length ? { dice } : {}),
     ...(tokens.length ? { tokens } : {}),
     ...(Object.keys(cardSlotContents).length ? { cardSlotContents } : {}),

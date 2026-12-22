@@ -94,7 +94,9 @@ A `"hidden"` zone shows card backs instead of faces. A face-down card also has
 no face unless the seat has explicit access. Moving a card applies the destination
 zone's visibility when the zone or host changes. Reordering within the same zone
 and host preserves the card's face state. `tx.flipCard({ cardId, faceUp })` changes its face state within
-that boundary. Public per-player zones are visible across seats; another player's
+that boundary. `tx.copyCardFace({ from, to })` gives one card another card's name,
+text and images, for token copies; the copied card keeps its own ID, type,
+properties, slots and location. Public per-player zones are visible across seats; another player's
 owner-only zone is omitted from the seat's zone collection and target domain.
 Concealed cards in an accessible zone use opaque positional seat IDs with a
 separate back image. Pass those IDs through card inputs without parsing them.

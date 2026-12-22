@@ -151,6 +151,35 @@ export async function proveFreePlayLocale(page: Page, locale: "en" | "ja") {
     ja ? "1枚を選択中" : "1 selected",
   );
   await toolbar
+    .getByRole("button", {
+      name: ja ? "カードにカウンターを置く" : "Add counter",
+    })
+    .click();
+  await expect(dock.locator(".db-free-play-markers")).toHaveText(
+    ja ? "カウンター1" : "1 counter",
+  );
+  // Escape clears the selection so a plain press opens the card's own menu.
+  await page.keyboard.press("Escape");
+  const docked = dock.getByRole("button", { name: "Silver Station" });
+  const more = async (item: string) => {
+    await cardMenu
+      .getByRole("menuitem", { name: ja ? "その他" : "More" })
+      .click();
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
+  };
+  await docked.press("Enter");
+  await more(ja ? "コピーを作る" : "Create copy");
+  await expect(docked).toHaveCount(2);
+  await expect(page.locator("main > [role=status]")).toContainText(
+    ja ? "コピーを作りました" : "created a copy",
+  );
+  await docked.nth(1).press("Enter");
+  await more(ja ? "コピーを取り除く" : "Remove copy");
+  await expect(docked).toHaveCount(1);
+  await dock
+    .getByRole("button", { name: "Silver Station" })
+    .click({ modifiers: ["Shift"] });
+  await toolbar
     .getByRole("button", { name: ja ? "移動先…" : "Move to…" })
     .click();
   await page

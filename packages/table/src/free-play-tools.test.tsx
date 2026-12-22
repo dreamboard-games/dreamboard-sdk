@@ -18,7 +18,12 @@ import { localSource } from "@dreamboard-games/sdk/testing";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createTable, TableSurface, type TableZoneProps } from "./index";
+import {
+  createTable,
+  TableLocaleProvider,
+  TableSurface,
+  type TableZoneProps,
+} from "./index";
 import {
   describeFreePlayMove,
   FreePlayCardFace,
@@ -265,6 +270,9 @@ const game = model.assemble({
         rotateRight: unrestricted.rotateRight({ zones: ["hand", "table"] }),
         addDamage: unrestricted.addDamage({ zones: ["table"] }),
         removeDamage: unrestricted.removeDamage({ zones: ["table"] }),
+        exhaust: unrestricted.exhaust({ zones: ["hand", "table"] }),
+        addCounter: unrestricted.addCounter({ zones: ["hand", "table"] }),
+        removeCounter: unrestricted.removeCounter({ zones: ["hand", "table"] }),
         sendToBack: unrestricted.sendToBack({
           zones: ["hand", "deck", "table"],
         }),
@@ -1498,6 +1506,17 @@ it("renders Free Play CardActions as a floating toolbar with paired Rotate, Dama
     expect(
       damageGroup!.querySelector('[role="menuitem"][aria-label="+1 damage"]'),
     ).not.toBeNull();
+    const counterGroup = toolbar!.querySelector(
+      '[role="group"][aria-label="Counters"]',
+    );
+    expect(counterGroup!.querySelector(".db-toolbar-count")?.textContent).toBe(
+      "0",
+    );
+    expect(
+      counterGroup!
+        .querySelector('[role="menuitem"][aria-label="Remove counter"]')!
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
 
     const inspectItem = toolbar!.querySelector(
       '[role="menuitem"][aria-label="Inspect card"]',
@@ -1520,5 +1539,119 @@ it("renders Free Play CardActions as a floating toolbar with paired Rotate, Dama
     await act(async () => root.unmount());
     source.dispose();
     host.remove();
+  }
+});
+
+it("reads markers saved before card counters existed", () => {
+  const saved = {
+    freePlay: {
+      moves: { "player-1": { number: 1, kind: "addDamage", cardId: "lead" } },
+      markers: { lead: { exhausted: true, damage: 2 } },
+    },
+  };
+  expect(freePlayStateSchema(contract).parse(saved)).toEqual(saved);
+});
+
+it("adds and removes card counters without disturbing the other markers", async () => {
+  const source = await localSource(game, { players: 2, seed: 8 });
+  const apply = (interactionId: string, cardIds: string[]) =>
+    source.apply({
+      actor: { seat: 0 },
+      interactionId,
+      params: { cardIds },
+    } as Parameters<typeof source.apply>[0]);
+  const lead = () =>
+    (source.inspect().frame.view as FreePlayView).markers[
+      freePlaySlotId("table", "table")
+    ][0];
+  try {
+    await source.apply({
+      actor: { seat: 0 },
+      interactionId: "finish",
+      params: {},
+    });
+    expect(await apply("removeCounter", ["lead"])).toMatchObject({
+      accepted: false,
+    });
+    await apply("addDamage", ["lead"]);
+    await apply("addCounter", ["lead", "heart"]);
+    await apply("addCounter", ["lead"]);
+    expect(lead()).toEqual({ exhausted: false, damage: 1, counters: 2 });
+    // A group removal needs a counter on every selected card.
+    expect(await apply("removeCounter", ["lead", "club"])).toMatchObject({
+      accepted: false,
+    });
+    await apply("rotateRight", ["lead"]);
+    expect(lead()).toMatchObject({ rotation: 90, damage: 1, counters: 2 });
+    await apply("exhaust", ["lead"]);
+    expect(lead()).toEqual({ exhausted: true, damage: 1, counters: 2 });
+    await apply("removeCounter", ["lead"]);
+    expect(lead()).toEqual({ exhausted: true, damage: 1, counters: 1 });
+  } finally {
+    source.dispose();
+  }
+});
+
+it("adjusts counters from the selection bar and shows them on the card in both languages", async () => {
+  for (const locale of ["en", "ja"] as const) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const source = await localSource(game, { players: 2, seed: 8 });
+    await source.apply({
+      actor: { seat: 0 },
+      interactionId: "finish",
+      params: {},
+    });
+    const { GameProvider, useGame } = createTable<typeof game>();
+    function App() {
+      const game = useGame();
+      const card = game.cards.get("lead");
+      return (
+        <>
+          <button onClick={() => game.cardSelection.set([card.id])}>
+            Pick
+          </button>
+          <p role="status">
+            {describeFreePlayMove(game.view, game.players.getAll(), locale)}
+          </p>
+          <FreePlayCardFace card={card} view={game.view} />
+          <FreePlaySelectionBar />
+        </>
+      );
+    }
+    try {
+      await act(async () =>
+        root.render(
+          <TableLocaleProvider
+            locale={locale}
+            freePlayActions={{ "sandbox.addCounter": "addCounter" }}
+          >
+            <GameProvider source={source}>
+              <App />
+            </GameProvider>
+          </TableLocaleProvider>,
+        ),
+      );
+      await act(async () => host.querySelector("button")!.click());
+      const add = host.querySelector<HTMLButtonElement>(
+        locale === "ja"
+          ? 'button[aria-label="カードにカウンターを置く"]'
+          : 'button[aria-label="Add counter"]',
+      )!;
+      await act(async () => add.click());
+      expect(host.querySelector(".db-free-play-markers")?.textContent).toBe(
+        locale === "ja" ? "カウンター1" : "1 counter",
+      );
+      expect(host.querySelector('[role="status"]')?.textContent).toBe(
+        locale === "ja"
+          ? "player-1さんがカードにカウンターを置きました。"
+          : "player-1 added counters to cards",
+      );
+    } finally {
+      await act(async () => root.unmount());
+      source.dispose();
+      host.remove();
+    }
   }
 });

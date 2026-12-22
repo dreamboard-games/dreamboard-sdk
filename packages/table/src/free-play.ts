@@ -1,3 +1,4 @@
+export { freePlayCopyCards } from "./free-play-copies";
 export { freePlaySlotId } from "./free-play-slot";
 export {
   freePlayTools,
@@ -30,6 +31,9 @@ export {
   describeFreePlayMove,
   FreePlaySeat,
   FreePlayDealButton,
+  FreePlayLookButton,
+  FreePlayLookDialog,
+  FreePlaySearchButton,
   FreePlayCardFace,
   FreePlaySelectionBar,
   freePlayZoneProps,

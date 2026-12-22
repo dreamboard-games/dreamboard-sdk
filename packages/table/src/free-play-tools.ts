@@ -3,6 +3,7 @@ import {
   freePlayErrors,
   freePlayPlayer,
 } from "./free-play-messages";
+import { freePlayCopyCards, isFreePlayCopy } from "./free-play-copies";
 import {
   cardSlotHostId,
   many,
@@ -20,13 +21,16 @@ import {
   type z,
 } from "@dreamboard-games/sdk/reducer";
 import {
+  cardFaceVisibleTo,
   freePlayCardRotation,
   freePlayCardSlotTargetId,
   parseFreePlayCardSlotTargetId,
   resolveComponentLocation,
   visibleCardSlot,
   slotList,
+  spareCopies,
   trackedState,
+  type FreePlayLook,
   type FreePlayMove,
   type PhysicalState,
   type FreePlayState,
@@ -41,6 +45,7 @@ type PhysicalTx = Pick<
   | "moveComponentToDetached"
   | "shuffle"
   | "flipCard"
+  | "copyCardFace"
   | "roll"
   | "setDieValue"
   | "patchHiddenState"
@@ -54,16 +59,27 @@ function track(
   playerId: string,
   move: Omit<FreePlayMove, "number">,
   patch?: Partial<
-    Pick<FreePlayState, "markers" | "rollCounts" | "componentHomes">
+    Pick<FreePlayState, "markers" | "rollCounts" | "componentHomes" | "looks">
   >,
 ) {
   const state = trackedState(tx.state);
   if (!state) return;
   const number =
     1 + Math.max(0, ...Object.values(state.moves).map((entry) => entry.number));
+  // A card that left its deck leaves the look for good, even if it returns.
+  const { looks: before, ...rest } = state;
+  const looks = Object.fromEntries(
+    Object.entries(patch?.looks ?? before ?? {}).flatMap(([looker, look]) => {
+      const deck: readonly string[] =
+        tx.state.table.zones[look.zoneId][look.hostId];
+      const cardIds = look.cardIds.filter((id) => deck.includes(id));
+      return cardIds.length ? [[looker, { ...look, cardIds }]] : [];
+    }),
+  );
   tx.patchHiddenState({
     freePlay: {
-      ...state,
+      ...rest,
+      ...(Object.keys(looks).length ? { looks } : {}),
       ...(patch?.markers ? { markers: patch.markers } : {}),
       ...(patch?.rollCounts ? { rollCounts: patch.rollCounts } : {}),
       ...(patch?.componentHomes
@@ -168,6 +184,11 @@ type GroupAction<C extends ContractWithPhases, S extends z.ZodType<object>> = <
 >(options: {
   zones: Z;
 }) => PhaseAction<C, S, { cardIds: Group<C, Z> }>;
+type CardAction<C extends ContractWithPhases, S extends z.ZodType<object>> = <
+  const Z extends readonly ZoneOf<C>[],
+>(options: {
+  zones: Z;
+}) => PhaseAction<C, S, { cardId: PhaseCardInput<C, Z> }>;
 type CounterAction<
   C extends ContractWithPhases,
   S extends z.ZodType<object>,
@@ -250,6 +271,53 @@ export interface FreePlayTools<
   sendToBack: GroupAction<C, S>;
   addDamage: GroupAction<C, S>;
   removeDamage: GroupAction<C, S>;
+  addCounter: GroupAction<C, S>;
+  removeCounter: GroupAction<C, S>;
+  /**
+   * Copies a face-up public card onto a blank card beside it. Needs
+   * `freePlayCopyCards` in the manifest; without it the action stays hidden.
+   */
+  createCopy: CardAction<C, S>;
+  removeCopy: CardAction<C, S>;
+  /**
+   * Shows the player the top cards of their own or a shared deck. The cards
+   * stay in the deck, which everyone can keep using. Shuffling it ends the look.
+   */
+  lookAtTop(options: { zones: readonly ZoneOf<C>[] }): PhaseAction<
+    C,
+    S,
+    {
+      source: ChoiceInput<string>;
+      count: ReturnType<Phase<C>["inputs"]["form"]["number"]>;
+    }
+  >;
+  /** Puts one looked-at card on top, on the bottom, or in the discard zone. */
+  placeLookedCard(options?: {
+    discard?: ZoneOf<C>;
+  }): PhaseAction<
+    C,
+    S,
+    { card: ChoiceInput<string>; to: ChoiceInput<"top" | "bottom" | "discard"> }
+  >;
+  /** Ends the look. Cards not placed stay where they are. */
+  finishLooking(): PhaseAction<C, S, Record<never, never>>;
+  /**
+   * Shows the player every card in their own or a shared deck, sorted by name
+   * so the search does not reveal the deck's order.
+   */
+  searchDeck(options: {
+    zones: readonly ZoneOf<C>[];
+  }): PhaseAction<C, S, { source: ChoiceInput<string> }>;
+  /** Takes one card from the search into the player's zone and ends it. */
+  takeSearchedCard(options: {
+    to: ZoneOf<C>;
+  }): PhaseAction<
+    C,
+    S,
+    { card: ChoiceInput<string>; shuffle: ChoiceInput<"yes" | "no"> }
+  >;
+  /** Ends the search without taking a card. */
+  finishSearching(): PhaseAction<C, S, { shuffle: ChoiceInput<"yes" | "no"> }>;
   increaseCounter: CounterAction<C, S>;
   decreaseCounter: CounterAction<C, S>;
   rollDie(): PhaseAction<C, S, { dieId: ChoiceInput<string> }>;
@@ -276,6 +344,9 @@ export function freePlayTools<
   S extends z.ZodType<object>,
 >(phase: PhaseAuthoring<C, S>): FreePlayTools<C, S> {
   const { manifest } = phase;
+  const hasCopies = manifest.literals.cardSetIds.some(
+    (id: string) => id === freePlayCopyCards.id,
+  );
   type CardOptions = Parameters<typeof phase.inputs.card>[0];
   type Zone = CardOptions["from"][number];
   type Zones = { zones: readonly Zone[] };
@@ -291,6 +362,53 @@ export function freePlayTools<
   }
   const slots = (state: PhysicalState, zones: readonly Zone[]) =>
     slotList(state.table, zones, manifest);
+  /** Looks that survive this deck being shuffled. */
+  const looksOutside = (
+    state: PhysicalState,
+    deck: { zoneId: string; hostId: string },
+  ) =>
+    Object.fromEntries(
+      Object.entries(trackedState(state)?.looks ?? {}).filter(
+        ([, look]) =>
+          look.zoneId !== deck.zoneId || look.hostId !== deck.hostId,
+      ),
+    );
+  /** Names a card by its place in the player's own look, never by its id. */
+  const lookedCard = (kind: FreePlayLook["kind"]) =>
+    phase.inputs.form.choice<string>({
+      choices: ({ state, playerId }) => {
+        const look = trackedState(state)?.looks?.[playerId];
+        return look?.kind === kind
+          ? look.cardIds.map((_, index) => ({
+              value: String(index),
+              label: String(index + 1),
+            }))
+          : [];
+      },
+      defaultValue: ({ choices }) => choices[0]?.value,
+    });
+  /** A searched deck is shuffled unless the player says otherwise. */
+  const shuffleAfter = () =>
+    phase.inputs.form.choice<"yes" | "no">({
+      choices: [
+        { value: "yes", label: "Shuffle" },
+        { value: "no", label: "Don't shuffle" },
+      ],
+      defaultValue: "yes",
+    });
+  function endSearch(
+    tx: PhysicalTx,
+    playerId: string,
+    shuffle: "yes" | "no",
+    move: Omit<FreePlayMove, "number">,
+  ) {
+    const { [playerId]: search, ...others } = trackedState(tx.state)!.looks!;
+    if (shuffle === "yes")
+      tx.shuffle({ zone: { zoneId: search.zoneId, hostId: search.hostId } });
+    track(tx, playerId, move, {
+      looks: shuffle === "yes" ? looksOutside(tx.state, search) : others,
+    });
+  }
   const choice = (zones: readonly Zone[], own: boolean, minimum = 0) =>
     phase.inputs.form.choice({
       choices: ({ state, playerId }) =>
@@ -339,7 +457,13 @@ export function freePlayTools<
   ];
   const markerAction = <const Z extends readonly Zone[]>(
     kind:
-      "exhaust" | "rotateLeft" | "rotateRight" | "addDamage" | "removeDamage",
+      | "exhaust"
+      | "rotateLeft"
+      | "rotateRight"
+      | "addDamage"
+      | "removeDamage"
+      | "addCounter"
+      | "removeCounter",
     { zones }: { zones: Z },
   ) =>
     phase.interaction({
@@ -354,10 +478,13 @@ export function freePlayTools<
           available: ({ state }) => Boolean(trackedState(state)),
           validate: ({ state, input }) =>
             Boolean(trackedState(state)) &&
-            (kind !== "removeDamage" ||
-              input.params.cardIds.every(
-                (id) => (trackedState(state)?.markers[id]?.damage ?? 0) > 0,
-              )),
+            ((kind !== "removeDamage" && kind !== "removeCounter") ||
+              input.params.cardIds.every((id) => {
+                const current = trackedState(state)?.markers[id];
+                const count =
+                  kind === "removeDamage" ? current?.damage : current?.counters;
+                return (count ?? 0) > 0;
+              })),
         },
       ],
       reduce({ tx, input }) {
@@ -368,21 +495,30 @@ export function freePlayTools<
         for (const id of input.params.cardIds) {
           const current = markers[id] ?? { exhausted: false, damage: 0 };
           if (kind === "exhaust") {
+            // Exhausting replaces a free rotation but keeps the card's tallies.
+            const { damage, counters } = current;
             markers[id] = {
               exhausted,
-              damage: current.damage,
+              damage,
+              ...(counters === undefined ? {} : { counters }),
             };
           } else if (kind === "rotateLeft" || kind === "rotateRight") {
             const delta = kind === "rotateRight" ? 90 : -90;
             markers[id] = {
+              ...current,
               exhausted: false,
-              damage: current.damage,
               rotation: freePlayCardRotation(current) + delta,
+            };
+          } else if (kind === "addDamage" || kind === "removeDamage") {
+            markers[id] = {
+              ...current,
+              damage: current.damage + (kind === "addDamage" ? 1 : -1),
             };
           } else {
             markers[id] = {
               ...current,
-              damage: current.damage + (kind === "addDamage" ? 1 : -1),
+              counters:
+                (current.counters ?? 0) + (kind === "addCounter" ? 1 : -1),
             };
           }
         }
@@ -561,8 +697,14 @@ export function freePlayTools<
         inputs: { slot: choice(zones, true, 2) },
         reduce({ tx, input }) {
           const actions: PhysicalTx = tx;
-          actions.shuffle({ zone: slot(tx.state, zones, input.params.slot) });
-          track(actions, input.playerId, { kind: "shuffle" });
+          const deck = slot(tx.state, zones, input.params.slot);
+          actions.shuffle({ zone: deck });
+          track(
+            actions,
+            input.playerId,
+            { kind: "shuffle" },
+            { looks: looksOutside(tx.state, deck) },
+          );
         },
       });
     },
@@ -843,6 +985,312 @@ export function freePlayTools<
     },
     addDamage: (options) => markerAction("addDamage", options),
     removeDamage: (options) => markerAction("removeDamage", options),
+    addCounter: (options) => markerAction("addCounter", options),
+    removeCounter: (options) => markerAction("removeCounter", options),
+    createCopy({ zones }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.createCopy },
+        inputs: {
+          cardId: phase.inputs.card({
+            from: zones,
+            where: {
+              id: "copyable",
+              errorCode: "INVALID_PARAMS",
+              test: ({ state, targetId }) => {
+                const loc = state.table.componentLocations[targetId];
+                // A copy is public, so its original must be face up for everyone.
+                return (
+                  hasCopies &&
+                  loc.type === "InZone" &&
+                  manifest.zoneDefinitions[loc.zoneId].visibility ===
+                    "public" &&
+                  state.table.visibility[targetId]?.faceUp !== false
+                );
+              },
+            },
+          }),
+        },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const { table }: PhysicalState = tx.state;
+          const cardId: string = input.params.cardId;
+          const copyId = spareCopies(table, manifest)[0];
+          if (copyId === undefined)
+            return tx.reject("INVALID_PARAMS", freePlayErrors.copyLimit.en);
+          const loc = table.componentLocations[cardId];
+          if (loc.type !== "InZone" || !allowed(tx.state, copyId, loc.zoneId))
+            return tx.reject("INVALID_PARAMS", freePlayErrors.place.en);
+          const { zoneId, hostId } = loc;
+          actions.copyCardFace({ from: cardId, to: copyId });
+          actions.moveComponentToZone({
+            componentId: copyId,
+            to: { zoneId, hostId },
+            position: table.zones[zoneId][hostId].indexOf(cardId) + 1,
+          });
+          track(actions, input.playerId, { kind: "createCopy", cardId });
+        },
+      });
+    },
+    removeCopy({ zones }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.removeCopy },
+        inputs: {
+          cardId: phase.inputs.card({
+            from: zones,
+            where: {
+              id: "copy",
+              errorCode: "INVALID_PARAMS",
+              // Offering this on a hidden card would reveal that it is a copy.
+              test: ({ state, playerId, targetId }) =>
+                isFreePlayCopy(state.table.cards[targetId]) &&
+                cardFaceVisibleTo(state.table, manifest, targetId, playerId),
+            },
+          }),
+        },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const cardId: string = input.params.cardId;
+          actions.moveComponentToDetached({ componentId: cardId });
+          const markers = { ...trackedState(tx.state)?.markers };
+          delete markers[cardId];
+          track(actions, input.playerId, { kind: "removeCopy" }, { markers });
+        },
+      });
+    },
+    lookAtTop({ zones }) {
+      const size = (state: PhysicalState, playerId: string) =>
+        Math.max(
+          1,
+          ...slots(state, zones)
+            .filter((deck) => actorSlot(deck.zoneId, deck.hostId, playerId))
+            .map((deck) => deck.count),
+        );
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.lookAtTop },
+        inputs: {
+          source: choice(zones, true, 1),
+          count: phase.inputs.form.number({
+            min: 1,
+            max: ({ state, playerId }) => size(state, playerId),
+            defaultValue: 1,
+          }),
+        },
+        rules: [
+          {
+            id: "look",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) => trackedState(state) !== undefined,
+            validate: ({ state, input }) =>
+              input.params.count <=
+              slot(state, zones, input.params.source).count,
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const { zoneId, hostId } = slot(tx.state, zones, input.params.source);
+          const { count } = input.params;
+          const cardIds = actions.state.table.zones[zoneId][hostId].slice(
+            0,
+            count,
+          );
+          track(
+            actions,
+            input.playerId,
+            { kind: "lookAtTop", count },
+            {
+              looks: {
+                ...trackedState(tx.state)?.looks,
+                [input.playerId]: {
+                  kind: "top",
+                  zoneId,
+                  hostId,
+                  count,
+                  cardIds,
+                },
+              },
+            },
+          );
+        },
+      });
+    },
+    placeLookedCard({ discard } = {}) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.placeLookedCard },
+        inputs: {
+          card: lookedCard("top"),
+          to: phase.inputs.form.choice<"top" | "bottom" | "discard">({
+            choices: [
+              { value: "top", label: "Top" },
+              { value: "bottom", label: "Bottom" },
+              ...(discard
+                ? [{ value: "discard" as const, label: "Discard" }]
+                : []),
+            ],
+            defaultValue: "top",
+          }),
+        },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const looks = trackedState(tx.state)!.looks!;
+          const look = looks[input.playerId];
+          const index = Number(input.params.card);
+          const componentId = look.cardIds[index];
+          const { to } = input.params;
+          if (to === "discard") {
+            const zoneId: string = discard!;
+            if (!allowed(tx.state, componentId, zoneId))
+              return tx.reject("INVALID_PARAMS", freePlayErrors.place.en);
+            // A personal deck discards to its owner, a shared deck to the actor.
+            const hosts = actions.state.table.zones[zoneId];
+            const hostId =
+              [look.hostId, input.playerId].find((id) =>
+                Object.hasOwn(hosts, id),
+              ) ?? "table";
+            actions.moveComponentToZone({
+              componentId,
+              to: { zoneId, hostId },
+              position: "top",
+            });
+          } else
+            actions.moveComponentToZone({
+              componentId,
+              to: { zoneId: look.zoneId, hostId: look.hostId },
+              position: to,
+            });
+          track(
+            actions,
+            input.playerId,
+            {
+              kind: (
+                {
+                  top: "putOnTop",
+                  bottom: "putOnBottom",
+                  discard: "discardLooked",
+                } as const
+              )[to],
+              count: 1,
+            },
+            {
+              looks: {
+                ...looks,
+                [input.playerId]: {
+                  ...look,
+                  cardIds: look.cardIds.filter((_, i) => i !== index),
+                },
+              },
+            },
+          );
+        },
+      });
+    },
+    finishLooking() {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.finishLooking },
+        inputs: {},
+        rules: [
+          {
+            id: "looking",
+            errorCode: "INVALID_PARAMS",
+            validate: ({ state, input }) =>
+              trackedState(state)?.looks?.[input.playerId]?.kind === "top",
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const looks = { ...trackedState(tx.state)?.looks };
+          delete looks[input.playerId];
+          track(actions, input.playerId, { kind: "finishLooking" }, { looks });
+        },
+      });
+    },
+    searchDeck({ zones }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.searchDeck },
+        inputs: { source: choice(zones, true, 1) },
+        rules: [
+          {
+            id: "search",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) => trackedState(state) !== undefined,
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const { zoneId, hostId } = slot(tx.state, zones, input.params.source);
+          const { table }: PhysicalState = tx.state;
+          const key = (id: string) => `${table.cards[id].name ?? ""}\0${id}`;
+          // Plain string order, so a replay sorts the same way everywhere.
+          const cardIds = [...table.zones[zoneId][hostId]].sort(
+            (a: string, b: string) => (key(a) < key(b) ? -1 : 1),
+          );
+          const count = cardIds.length;
+          track(
+            actions,
+            input.playerId,
+            { kind: "searchDeck", count },
+            {
+              looks: {
+                ...trackedState(tx.state)?.looks,
+                [input.playerId]: {
+                  kind: "search",
+                  zoneId,
+                  hostId,
+                  count,
+                  cardIds,
+                },
+              },
+            },
+          );
+        },
+      });
+    },
+    takeSearchedCard({ to }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.takeSearchedCard },
+        inputs: { card: lookedCard("search"), shuffle: shuffleAfter() },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const zoneId: string = to;
+          const search = trackedState(tx.state)!.looks![input.playerId];
+          const componentId = search.cardIds[Number(input.params.card)];
+          if (!allowed(tx.state, componentId, zoneId))
+            return tx.reject("INVALID_PARAMS", freePlayErrors.place.en);
+          const hosts = actions.state.table.zones[zoneId];
+          actions.moveComponentToZone({
+            componentId,
+            to: {
+              zoneId,
+              hostId: Object.hasOwn(hosts, input.playerId)
+                ? input.playerId
+                : "table",
+            },
+          });
+          endSearch(actions, input.playerId, input.params.shuffle, {
+            kind: "takeSearchedCard",
+            count: 1,
+          });
+        },
+      });
+    },
+    finishSearching() {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.finishSearching },
+        inputs: { shuffle: shuffleAfter() },
+        rules: [
+          {
+            id: "searching",
+            errorCode: "INVALID_PARAMS",
+            validate: ({ state, input }) =>
+              trackedState(state)?.looks?.[input.playerId]?.kind === "search",
+          },
+        ],
+        reduce({ tx, input }) {
+          endSearch(tx, input.playerId, input.params.shuffle, {
+            kind: "finishSearching",
+          });
+        },
+      });
+    },
     increaseCounter: (options: { counters: readonly Resource[] }) =>
       counterAction("increaseCounter", options),
     decreaseCounter: (options: { counters: readonly Resource[] }) =>

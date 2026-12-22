@@ -38,6 +38,7 @@ import {
   cardSettle,
 } from "./card";
 import { Pile } from "./pile";
+import { PileLook } from "./pile-look";
 import { PileRiffle } from "./pile-riffle";
 import { useCardMotion, type CardBox, type CardPlacement } from "./card-motion";
 
@@ -588,6 +589,7 @@ export function DrawPile(props: DrawPileProps) {
       >
         {drawControl}
         <PileRiffle {...sourceZone} />
+        <PileLook {...sourceZone} />
       </Pile>
       {open && (
         <Popover.Root

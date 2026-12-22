@@ -83,6 +83,14 @@ export async function proveSelectionToolbar(page: Page, touch: boolean) {
   });
   await expect(damage).toBeInViewport({ ratio: 1 });
   await expect(damage).toBeEnabled();
+  const counter = toolbar.getByRole("button", {
+    name: "Add counter",
+    exact: true,
+  });
+  await expect(counter).toBeInViewport({ ratio: 1 });
+  await expect(counter).toBeEnabled();
+  // An enabled control must not be drawn faded.
+  await expect(counter).toHaveCSS("opacity", "1");
   const clear = toolbar.getByRole("button", { name: "Clear selection" });
   await expect(clear).toBeInViewport({ ratio: 1 });
   await activate(clear);

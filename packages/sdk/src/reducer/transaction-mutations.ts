@@ -245,6 +245,14 @@ export interface TransactionMutations<
     cardId: CardIdOfTable<TableOfState<State>>;
     faceUp: boolean;
   }): State;
+  /**
+   * Make one card look like another: name, text and images. Identity, type,
+   * properties and slots stay the card's own.
+   */
+  copyCardFace(args: {
+    from: CardIdOfTable<TableOfState<State>>;
+    to: CardIdOfTable<TableOfState<State>>;
+  }): State;
   setDieValue(args: {
     dieId: Extract<keyof TableOfState<State>["dice"], string>;
     value: number | null;
@@ -622,6 +630,24 @@ export const transactionMutations = {
     args: { cardId: string; faceUp: boolean },
   ): S {
     tableFlipCardInPlace(state.table, args.cardId, args.faceUp);
+    return state;
+  },
+  copyCardFace<S extends AnyState>(
+    state: S,
+    args: { from: string; to: string },
+  ): S {
+    for (const id of [args.from, args.to])
+      if (!Object.hasOwn(state.table.cards, id))
+        throw new Error(`Unknown card '${id}'.`);
+    const from = state.table.cards[args.from];
+    const to = { ...state.table.cards[args.to] };
+    // An absent field stays absent: saved cards reject explicit undefined.
+    for (const field of ["name", "text", "frontImage", "backImage"] as const) {
+      if (from[field] === undefined) delete to[field];
+      else to[field] = from[field];
+    }
+    // Transactions share the card record, so replace it instead of writing in.
+    state.table.cards = { ...state.table.cards, [args.to]: to };
     return state;
   },
   setDieValue<S extends AnyState>(

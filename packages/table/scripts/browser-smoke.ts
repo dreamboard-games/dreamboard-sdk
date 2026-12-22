@@ -1,4 +1,9 @@
 import { expectStableBounds } from "./layout-proof.ts";
+import {
+  proveFreePlayLook,
+  proveFreePlaySearch,
+  proveOpponentLook,
+} from "./free-play-deck-proof.ts";
 import { proveFreePlayLocale } from "./free-play-locale-proof.ts";
 import {
   proveLiveTableControls,
@@ -115,6 +120,15 @@ try {
           page,
           story.id.endsWith("--japanese") ? "ja" : "en",
         );
+      if (story.id.startsWith("table-free-play-decks--")) {
+        const locale = story.id.endsWith("-japanese") ? "ja" : "en";
+        if (story.id.includes("--opponent"))
+          await proveOpponentLook(page, locale);
+        else {
+          await proveFreePlayLook(page, locale);
+          await proveFreePlaySearch(page, locale);
+        }
+      }
       if (
         story.id ===
         "table-free-play-dice-card-slots--free-play-table-with-trays-and-slots"
