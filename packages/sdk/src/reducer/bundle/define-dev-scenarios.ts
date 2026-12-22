@@ -1,5 +1,3 @@
-import { computePluginActionSetVersion } from "../../shared/protocol/digest.js";
-import { materializePluginGameplayFrame } from "../../shared/protocol/projection.js";
 import {
   RuntimeJsonSchema,
   type RuntimeJson,
@@ -256,25 +254,12 @@ export function createDevScenariosCapability<
             );
           }
           const basis = { sessionId, version };
-          const projection = ops.project({
+          ops.project({
             state,
             playerIds: [actorId],
             referenceBasis: basis,
           });
-          const frame = materializePluginGameplayFrame({
-            players: playerIds,
-            currentPhase: state.domain.flow.currentPhase,
-            activePlayers: state.domain.flow.activePlayers,
-            dynamicProjection: projection,
-            perspectivePlayerId: actorId,
-            version,
-            sessionId,
-            actionSetVersion: "pending",
-          });
-          const actionSetVersion = computePluginActionSetVersion({
-            version,
-            availableInteractions: frame.availableInteractions,
-          });
+          const actionSetVersion = `${sessionId}:${version}`;
           const dispatched = await ops.dispatch({
             state,
             referenceBasis: basis,
