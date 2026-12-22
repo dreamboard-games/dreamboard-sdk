@@ -301,6 +301,23 @@ export interface FreePlayTools<
   >;
   /** Ends the look. Cards not placed stay where they are. */
   finishLooking(): PhaseAction<C, S, Record<never, never>>;
+  /**
+   * Shows the player every card in their own or a shared deck, sorted by name
+   * so the search does not reveal the deck's order.
+   */
+  searchDeck(options: {
+    zones: readonly ZoneOf<C>[];
+  }): PhaseAction<C, S, { source: ChoiceInput<string> }>;
+  /** Takes one card from the search into the player's zone and ends it. */
+  takeSearchedCard(options: {
+    to: ZoneOf<C>;
+  }): PhaseAction<
+    C,
+    S,
+    { card: ChoiceInput<string>; shuffle: ChoiceInput<"yes" | "no"> }
+  >;
+  /** Ends the search without taking a card. */
+  finishSearching(): PhaseAction<C, S, { shuffle: ChoiceInput<"yes" | "no"> }>;
   increaseCounter: CounterAction<C, S>;
   decreaseCounter: CounterAction<C, S>;
   rollDie(): PhaseAction<C, S, { dieId: ChoiceInput<string> }>;
@@ -370,6 +387,28 @@ export function freePlayTools<
       },
       defaultValue: ({ choices }) => choices[0]?.value,
     });
+  /** A searched deck is shuffled unless the player says otherwise. */
+  const shuffleAfter = () =>
+    phase.inputs.form.choice<"yes" | "no">({
+      choices: [
+        { value: "yes", label: "Shuffle" },
+        { value: "no", label: "Don't shuffle" },
+      ],
+      defaultValue: "yes",
+    });
+  function endSearch(
+    tx: PhysicalTx,
+    playerId: string,
+    shuffle: "yes" | "no",
+    move: Omit<FreePlayMove, "number">,
+  ) {
+    const { [playerId]: search, ...others } = trackedState(tx.state)!.looks!;
+    if (shuffle === "yes")
+      tx.shuffle({ zone: { zoneId: search.zoneId, hostId: search.hostId } });
+    track(tx, playerId, move, {
+      looks: shuffle === "yes" ? looksOutside(tx.state, search) : others,
+    });
+  }
   const choice = (zones: readonly Zone[], own: boolean, minimum = 0) =>
     phase.inputs.form.choice({
       choices: ({ state, playerId }) =>
@@ -1161,6 +1200,94 @@ export function freePlayTools<
           const looks = { ...trackedState(tx.state)?.looks };
           delete looks[input.playerId];
           track(actions, input.playerId, { kind: "finishLooking" }, { looks });
+        },
+      });
+    },
+    searchDeck({ zones }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.searchDeck },
+        inputs: { source: choice(zones, true, 1) },
+        rules: [
+          {
+            id: "search",
+            errorCode: "INVALID_PARAMS",
+            available: ({ state }) => trackedState(state) !== undefined,
+          },
+        ],
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const { zoneId, hostId } = slot(tx.state, zones, input.params.source);
+          const { table }: PhysicalState = tx.state;
+          const key = (id: string) => `${table.cards[id].name ?? ""}\0${id}`;
+          // Plain string order, so a replay sorts the same way everywhere.
+          const cardIds = [...table.zones[zoneId][hostId]].sort(
+            (a: string, b: string) => (key(a) < key(b) ? -1 : 1),
+          );
+          const count = cardIds.length;
+          track(
+            actions,
+            input.playerId,
+            { kind: "searchDeck", count },
+            {
+              looks: {
+                ...trackedState(tx.state)?.looks,
+                [input.playerId]: {
+                  kind: "search",
+                  zoneId,
+                  hostId,
+                  count,
+                  cardIds,
+                },
+              },
+            },
+          );
+        },
+      });
+    },
+    takeSearchedCard({ to }) {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.takeSearchedCard },
+        inputs: { card: lookedCard("search"), shuffle: shuffleAfter() },
+        reduce({ tx, input }) {
+          const actions: PhysicalTx = tx;
+          const zoneId: string = to;
+          const search = trackedState(tx.state)!.looks![input.playerId];
+          const componentId = search.cardIds[Number(input.params.card)];
+          if (!allowed(tx.state, componentId, zoneId))
+            return tx.reject("INVALID_PARAMS", freePlayErrors.place.en);
+          const hosts = actions.state.table.zones[zoneId];
+          actions.moveComponentToZone({
+            componentId,
+            to: {
+              zoneId,
+              hostId: Object.hasOwn(hosts, input.playerId)
+                ? input.playerId
+                : "table",
+            },
+          });
+          endSearch(actions, input.playerId, input.params.shuffle, {
+            kind: "takeSearchedCard",
+            count: 1,
+          });
+        },
+      });
+    },
+    finishSearching() {
+      return phase.interaction({
+        presentation: { label: freePlayActionLabels.en.finishSearching },
+        inputs: { shuffle: shuffleAfter() },
+        rules: [
+          {
+            id: "searching",
+            errorCode: "INVALID_PARAMS",
+            validate: ({ state, input }) =>
+              trackedState(state)?.looks?.[input.playerId]?.kind === "search",
+          },
+        ],
+        reduce({ tx, input }) {
+          endSearch(tx, input.playerId, input.params.shuffle, {
+            kind: "finishSearching",
+          });
         },
       });
     },

@@ -50,6 +50,9 @@ const move = z.object({
     "putOnBottom",
     "discardLooked",
     "finishLooking",
+    "searchDeck",
+    "takeSearchedCard",
+    "finishSearching",
     "increaseCounter",
     "decreaseCounter",
     "rollDie",
@@ -65,7 +68,7 @@ const move = z.object({
   count: z.int().positive().optional(),
 });
 const look = z.object({
-  kind: z.enum(["top"]),
+  kind: z.enum(["top", "search"]),
   zoneId: z.string(),
   hostId: z.string(),
   count: z.int().positive(),

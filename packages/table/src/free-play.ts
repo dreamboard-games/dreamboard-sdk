@@ -33,6 +33,7 @@ export {
   FreePlayDealButton,
   FreePlayLookButton,
   FreePlayLookDialog,
+  FreePlaySearchButton,
   FreePlayCardFace,
   FreePlaySelectionBar,
   freePlayZoneProps,

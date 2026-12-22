@@ -79,6 +79,14 @@ const en = {
   putInDiscard: "Discard",
   putCard: (card: string, place: string) => `${card}: ${place}`,
   lookDone: "Done",
+  searchTitle: "Search deck",
+  searchDescription: "Only you will see these cards. They are sorted by name.",
+  searchName: "Card name",
+  searchEmpty: "No cards match.",
+  searchShuffle: "Shuffle the deck afterwards",
+  take: "Take",
+  takeCard: (card: string) => `Take ${card}`,
+  searchingDeck: (name: string) => `${name} is searching the deck`,
   lookingAtTop: (name: string, count: number) =>
     count === 1
       ? `${name} is looking at the top card`
@@ -262,6 +270,14 @@ const ja: typeof en = {
   putInDiscard: "捨てる",
   putCard: (card: string, place: string) => `${card}：${place}`,
   lookDone: "終わる",
+  searchTitle: "山札を探す",
+  searchDescription: "カードが見えるのはあなただけです。名前順に並んでいます。",
+  searchName: "カード名",
+  searchEmpty: "一致するカードがありません。",
+  searchShuffle: "終わったら山札をシャッフルする",
+  take: "取る",
+  takeCard: (card: string) => `${card}を取る`,
+  searchingDeck: (name: string) => `${name}さんが山札を探しています`,
   lookingAtTop: (name: string, count: number) =>
     `${name}さんが上から${count}枚を見ています`,
   moreActions: "その他の操作",

@@ -104,6 +104,9 @@ const game = model.assemble({
         lookAtTop: tools.lookAtTop(decks),
         placeLookedCard: tools.placeLookedCard({ discard: "discard" }),
         finishLooking: tools.finishLooking(),
+        searchDeck: tools.searchDeck(decks),
+        takeSearchedCard: tools.takeSearchedCard({ to: "hand" }),
+        finishSearching: tools.finishSearching(),
         draw: tools.draw(all),
         move: tools.move({ ...all, piles: ["deck"] }),
         shuffle: tools.shuffle(decks),
@@ -333,4 +336,94 @@ it("survives a checkpoint taken in the middle of a look", async () => {
   } finally {
     source.dispose();
   }
+});
+
+it("lists a searched deck by name for the searcher and tells others only that it is searched", async () => {
+  const table = await room();
+  await table.act("player-1", "searchDeck", { source: deck });
+  expect(
+    table.seat("player-1").view.lookedCards?.map((card) => card.name),
+  ).toEqual(names.map((name) => `Name ${name}`));
+  const other = table.seat("player-2");
+  expect(other.view.looks).toEqual([
+    {
+      playerId: "player-1",
+      kind: "search",
+      zoneId: "deck",
+      hostId: "table",
+      count: names.length,
+    },
+  ]);
+  expect(other.view).not.toHaveProperty("lookedCards");
+  expect(other.text).not.toMatch(faces);
+  expect(
+    describeFreePlayMove(other.view, [{ id: "player-1", name: "Player 1" }]),
+  ).toBe("Player 1 searched a deck of 6 cards");
+});
+
+it.each(["yes", "no"])(
+  "takes a searched card into the hand without naming it, shuffle=%s",
+  async (shuffle) => {
+    const table = await room();
+    const before = table.deck();
+    await table.act("player-1", "searchDeck", { source: deck });
+    // "2" is Cedar in the sorted list, wherever it sits in the deck.
+    const taken = await table.act("player-1", "takeSearchedCard", {
+      card: "2",
+      shuffle,
+    });
+    expect(taken.kind).toBe("accept");
+    expect(table.seat("player-1").text).toContain("Name Cedar");
+    const rest = before.filter((id) => id !== "id-Cedar");
+    if (shuffle === "no") expect(table.deck()).toEqual(rest);
+    else expect(table.deck()).not.toEqual(rest);
+    expect([...table.deck()].sort()).toEqual([...rest].sort());
+    const other = table.seat("player-2");
+    expect(other.text).not.toMatch(faces);
+    expect(other.view).not.toHaveProperty("looks");
+    expect(other.view.moves["player-1"]).toEqual({
+      number: 2,
+      kind: "takeSearchedCard",
+      count: 1,
+    });
+  },
+);
+
+it("shuffles by default, ends other looks at that deck, and keeps the two flows apart", async () => {
+  const table = await room();
+  await table.act("player-2", "lookAtTop", { source: deck, count: 2 });
+  await table.act("player-1", "searchDeck", { source: deck });
+  // Each player still sees only their own cards.
+  expect(table.seat("player-2").view.lookedCards).toHaveLength(2);
+  expect(table.seat("player-1").view.lookedCards).toHaveLength(6);
+  for (const [player, interaction, params] of [
+    ["player-1", "placeLookedCard", { card: "0", to: "top" }],
+    ["player-1", "finishLooking", {}],
+    ["player-2", "takeSearchedCard", { card: "0", shuffle: "no" }],
+    ["player-2", "finishSearching", { shuffle: "no" }],
+  ] as const)
+    expect((await table.act(player, interaction, params)).kind).toBe("reject");
+  const before = table.deck();
+  expect(
+    (await table.act("player-1", "finishSearching", { shuffle: "yes" })).kind,
+  ).toBe("accept");
+  expect(table.deck()).not.toEqual(before);
+  for (const player of players)
+    expect(table.seat(player).view).not.toHaveProperty("looks");
+});
+
+it("lets others use a deck while an absent player's search is open", async () => {
+  const table = await room();
+  await table.act("player-1", "searchDeck", { source: deck });
+  const drawn = table.deck()[0];
+  const draw = await table.act("player-2", "draw", {
+    source: deck,
+    destination: hand("player-2"),
+  });
+  expect(draw.kind).toBe("accept");
+  expect(
+    table.seat("player-1").view.lookedCards?.map((card) => card.name),
+  ).not.toContain(nameOf(drawn));
+  await table.act("player-2", "shuffle", { slot: deck });
+  expect(table.seat("player-1").view).not.toHaveProperty("looks");
 });

@@ -77,3 +77,47 @@ export async function proveOpponentLook(page: Page, locale: "en" | "ja") {
     ),
   ).toHaveCount(1);
 }
+
+/** Typing a name narrows the private list; taking a card shuffles the deck. */
+export async function proveFreePlaySearch(page: Page, locale: "en" | "ja") {
+  const ja = locale === "ja";
+  await page
+    .getByRole("button", { name: ja ? "Deckの操作" : "Deck actions" })
+    .first()
+    .press("Enter");
+  await page
+    .getByRole("button", { name: ja ? "山札を探す" : "Search deck" })
+    .click();
+  const search = page.getByRole("dialog", {
+    name: ja ? "山札を探す" : "Search deck",
+  });
+  const cards = search.getByRole("listitem");
+  const total = await cards.count();
+  expect(total).toBeGreaterThan(3);
+  await expect(page.locator(".db-pile-look-label")).toHaveText(
+    ja ? "player-1さんが山札を探しています" : "player-1 is searching the deck",
+  );
+  const name = search.getByRole("searchbox");
+  await name.fill("nothing here");
+  await expect(cards).toHaveCount(0);
+  await name.fill("GALE");
+  await expect(cards).toHaveCount(1);
+  await expect(search.getByRole("checkbox")).toBeChecked();
+  await search
+    .getByRole("button", {
+      name: ja ? "Gale Harrierを取る" : "Take Gale Harrier",
+    })
+    .click();
+  await expect(search).toHaveCount(0);
+  await expect(
+    page
+      .locator('[data-zone-id="hand"][data-host-id="player-1"]')
+      .getByRole("button", { name: "Gale Harrier" })
+      .first(),
+  ).toBeVisible();
+  await expect(page.locator("main > [role=status]")).toHaveText(
+    ja
+      ? "player-1さんが山札からカードを1枚取りました。"
+      : "player-1 took 1 card from a deck",
+  );
+}

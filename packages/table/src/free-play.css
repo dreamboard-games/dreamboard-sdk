@@ -637,6 +637,27 @@ button.db-free-play-counter-chip:focus-visible {
   font-size: 0.75rem;
 }
 
+/* Only the cards scroll, so the name field and Done stay in reach. */
+.db-free-play-search-cards {
+  max-height: max(12rem, calc(100dvh - 21rem));
+  margin-top: 0.75rem;
+  overflow-y: auto;
+}
+
+.db-free-play-search-shuffle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+}
+
+.db-free-play-search-shuffle input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--primary);
+}
+
 @media (pointer: coarse) {
   .db-free-play-look-places button {
     min-height: 2.75rem;

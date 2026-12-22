@@ -13,6 +13,7 @@ import {
   FreePlayCardFace,
   FreePlayLookButton,
   FreePlayLookDialog,
+  FreePlaySearchButton,
   FreePlaySeat,
   FreePlaySelectionBar,
   freePlaySlotId,
@@ -86,6 +87,9 @@ const definition = model.assemble({
         lookAtTop: tools.lookAtTop(decks),
         placeLookedCard: tools.placeLookedCard({ discard: "discard" }),
         finishLooking: tools.finishLooking(),
+        searchDeck: tools.searchDeck(decks),
+        takeSearchedCard: tools.takeSearchedCard({ to: "hand" }),
+        finishSearching: tools.finishSearching(),
       },
     }),
   },
@@ -104,6 +108,9 @@ const freePlayActions = {
   "play.lookAtTop": "lookAtTop",
   "play.placeLookedCard": "placeLookedCard",
   "play.finishLooking": "finishLooking",
+  "play.searchDeck": "searchDeck",
+  "play.takeSearchedCard": "takeSearchedCard",
+  "play.finishSearching": "finishSearching",
 } as const;
 
 function Board({ locale }: { locale: TableLocale }) {
@@ -155,10 +162,16 @@ function Board({ locale }: { locale: TableLocale }) {
                       destination: freePlaySlotId("hand", game.me.id),
                     },
                     menu: (
-                      <FreePlayLookButton
-                        interaction="play.lookAtTop"
-                        source="deck"
-                      />
+                      <>
+                        <FreePlayLookButton
+                          interaction="play.lookAtTop"
+                          source="deck"
+                        />
+                        <FreePlaySearchButton
+                          interaction="play.searchDeck"
+                          source="deck"
+                        />
+                      </>
                     ),
                   }
                 : undefined

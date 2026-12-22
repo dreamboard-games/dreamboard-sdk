@@ -1,12 +1,14 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { ScanSearch } from "lucide-react";
-import { useState } from "react";
+import { Popover } from "@base-ui/react/popover";
+import { ScanSearch, Search } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { freePlaySlotId } from "../free-play-slot";
 import type { FreePlayView } from "../free-play-state";
 import { useInteractionPresentation } from "../interaction-presentation";
 import { useGame, type GameModel } from "../runtime";
 import { useTableMessages } from "../table-locale";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { ActionButton, useActionSurface } from "./action-surface";
 import { Card } from "./card";
 import { Stepper } from "./interaction-form";
@@ -147,43 +149,127 @@ export function FreePlayLookButton({
   );
 }
 
+/** Starts a private search. Put it in a deck's `draw.menu`. */
+export function FreePlaySearchButton({
+  interaction,
+  source,
+  host = "table",
+}: {
+  interaction: string;
+  source: string;
+  host?: string;
+}) {
+  const text = useTableMessages();
+  const props = useGame()
+    .interactions.find(interaction)
+    ?.getSubmitProps({ source: freePlaySlotId(source, host) });
+  return (
+    <Popover.Close
+      render={
+        <ActionButton
+          icon={Search}
+          label={text.searchTitle}
+          disabled={props?.disabled ?? true}
+          onClick={() => props?.onClick()}
+        />
+      }
+    />
+  );
+}
+
 /**
  * Shows the player the cards they are looking at. Render it once in
- * `GameTable.footer`, where it takes the table's styling. It steps aside while the player cannot act, so a look left open when
- * the turn passes never covers the table, and returns with their next turn.
+ * `GameTable.footer`, where it takes the table's styling. It steps aside while
+ * the player cannot act, so a look left open when the turn passes never covers
+ * the table, and returns with their next turn. Interactions are found by id.
  */
-export function FreePlayLookDialog({
-  place = "placeLookedCard",
-  finish = "finishLooking",
+export function FreePlayLookDialog() {
+  const game = useGame();
+  const view = game.view as Pick<FreePlayView, "looks" | "lookedCards"> | null;
+  const kind = view?.looks?.find(
+    (entry) => entry.playerId === game.me?.id,
+  )?.kind;
+  const cards = view?.lookedCards ?? [];
+  const byId = (id: string) =>
+    game.interactions.list().find((action) => action.id === id);
+  const [act, finish] =
+    kind === "search"
+      ? [byId("takeSearchedCard"), byId("finishSearching")]
+      : [byId("placeLookedCard"), byId("finishLooking")];
+  if (!kind || !act || !finish) return null;
+  if (finish.getAvailability().status === "notYourTurn") return null;
+  return kind === "search" ? (
+    <SearchDialog cards={cards} take={act} finish={finish} />
+  ) : (
+    <TopCardsDialog cards={cards} place={act} finish={finish} />
+  );
+}
+
+type LookedCards = NonNullable<FreePlayView["lookedCards"]>;
+
+function LookDialog({
+  title,
+  description,
+  busy,
+  error,
+  onDone,
+  children,
 }: {
-  /** Interaction ids, when the phase registers the tools under other names. */
-  place?: string;
-  finish?: string;
+  title: string;
+  description: string;
+  busy: boolean;
+  error: string | null;
+  onDone(): void;
+  children: ReactNode;
 }) {
   const dialog = useActionSurface(
     "db-table-action-dialog db-free-play-look-dialog",
   );
   const text = useTableMessages();
-  const game = useGame();
+  return (
+    <Dialog.Root
+      open
+      disablePointerDismissal
+      onOpenChange={(next) => {
+        if (!next && !busy) onDone();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className="db-table-action-backdrop" />
+        <Dialog.Popup {...dialog}>
+          <Dialog.Title className="db-table-action-title">{title}</Dialog.Title>
+          <Dialog.Description className="db-table-action-description">
+            {description}
+          </Dialog.Description>
+          {children}
+          {error && <p role="alert">{error}</p>}
+          <div className="db-table-action-controls">
+            <Button disabled={busy} onClick={onDone}>
+              {text.lookDone}
+            </Button>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+const isBusy = (...actions: Action[]) =>
+  actions.some((action) => action.getStatus() === "submitting");
+
+function TopCardsDialog({
+  cards,
+  place,
+  finish,
+}: {
+  cards: LookedCards;
+  place: Action;
+  finish: Action;
+}) {
+  const text = useTableMessages();
   const { error, submit } = useLookSubmit();
-  const view = game.view as Pick<FreePlayView, "looks" | "lookedCards"> | null;
-  const look = view?.looks?.find((entry) => entry.playerId === game.me?.id);
-  const cards = view?.lookedCards ?? [];
-  const byId = (id: string) =>
-    game.interactions.list().find((action) => action.id === id);
-  const placing = byId(place);
-  const finishing = byId(finish);
-  if (
-    look?.kind !== "top" ||
-    !placing ||
-    !finishing ||
-    finishing.getAvailability().status === "notYourTurn"
-  )
-    return null;
-  const busy =
-    placing.getStatus() === "submitting" ||
-    finishing.getStatus() === "submitting";
-  const discards = placing.getInputs().some((input) => {
+  const busy = isBusy(place, finish);
+  const discards = place.getInputs().some((input) => {
     const domain = input.getDomain();
     return (
       domain.type === "choice" &&
@@ -196,62 +282,112 @@ export function FreePlayLookDialog({
     ...(discards ? [["discard", text.putInDiscard] as const] : []),
   ] as const;
   return (
-    <Dialog.Root
-      open
-      disablePointerDismissal
-      onOpenChange={(next) => {
-        if (!next && !busy) void submit(finishing, {});
-      }}
+    <LookDialog
+      title={text.lookedTitle}
+      description={text.lookedDescription}
+      busy={busy}
+      error={error}
+      onDone={() => void submit(finish, {})}
     >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="db-table-action-backdrop" />
-        <Dialog.Popup {...dialog}>
-          <Dialog.Title className="db-table-action-title">
-            {text.lookedTitle}
-          </Dialog.Title>
-          <Dialog.Description className="db-table-action-description">
-            {text.lookedDescription}
-          </Dialog.Description>
-          <ul className="db-free-play-look-cards">
-            {cards.map((card, index) => (
-              <li key={index}>
-                <LookedCard card={card} />
-                <div className="db-free-play-look-places">
-                  {places.map(([to, label]) => (
-                    <Button
-                      key={to}
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      aria-label={text.putCard(card.name ?? text.card, label)}
-                      onClick={() =>
-                        void submit(placing, { card: String(index), to })
-                      }
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {error && <p role="alert">{error}</p>}
-          <div className="db-table-action-controls">
-            <Button disabled={busy} onClick={() => void submit(finishing, {})}>
-              {text.lookDone}
-            </Button>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      <ul className="db-free-play-look-cards">
+        {cards.map((card, index) => (
+          <li key={index}>
+            <LookedCard card={card} />
+            <div className="db-free-play-look-places">
+              {places.map(([to, label]) => (
+                <Button
+                  key={to}
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={text.putCard(card.name ?? text.card, label)}
+                  onClick={() =>
+                    void submit(place, { card: String(index), to })
+                  }
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </LookDialog>
   );
 }
 
-function LookedCard({
-  card,
+/** Ignores case and full-width forms, so ＡＢＣ finds abc. */
+const searchable = (value: string) => value.normalize("NFKC").toLowerCase();
+
+function SearchDialog({
+  cards,
+  take,
+  finish,
 }: {
-  card: NonNullable<FreePlayView["lookedCards"]>[number];
+  cards: LookedCards;
+  take: Action;
+  finish: Action;
 }) {
+  const text = useTableMessages();
+  const { error, submit } = useLookSubmit();
+  const [query, setQuery] = useState("");
+  const [shuffle, setShuffle] = useState(true);
+  const busy = isBusy(take, finish);
+  const params = { shuffle: shuffle ? "yes" : "no" };
+  const found = cards
+    .map((card, index) => ({ card, index }))
+    .filter(({ card }) =>
+      searchable(card.name ?? "").includes(searchable(query.trim())),
+    );
+  return (
+    <LookDialog
+      title={text.searchTitle}
+      description={text.searchDescription}
+      busy={busy}
+      error={error}
+      onDone={() => void submit(finish, params)}
+    >
+      <Input
+        type="search"
+        aria-label={text.searchName}
+        placeholder={text.searchName}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {found.length === 0 && <p role="status">{text.searchEmpty}</p>}
+      <ul className="db-free-play-look-cards db-free-play-search-cards">
+        {found.map(({ card, index }) => (
+          <li key={index}>
+            <LookedCard card={card} />
+            <div className="db-free-play-look-places">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                aria-label={text.takeCard(card.name ?? text.card)}
+                onClick={() =>
+                  void submit(take, { card: String(index), ...params })
+                }
+              >
+                {text.take}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <label className="db-free-play-search-shuffle">
+        <input
+          type="checkbox"
+          checked={shuffle}
+          onChange={(event) => setShuffle(event.target.checked)}
+        />
+        {text.searchShuffle}
+      </label>
+    </LookDialog>
+  );
+}
+
+function LookedCard({ card }: { card: LookedCards[number] }) {
   const text = useTableMessages();
   const name = card.name ?? text.card;
   return card.frontImage ? (

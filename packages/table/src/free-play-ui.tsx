@@ -126,6 +126,9 @@ const tableTools = new Set([
   "lookAtTop",
   "placeLookedCard",
   "finishLooking",
+  "searchDeck",
+  "takeSearchedCard",
+  "finishSearching",
   "rollDie",
   "rollTray",
   "setDieValue",
@@ -749,4 +752,5 @@ export { FreePlayDealButton } from "./components/free-play-deal-button";
 export {
   FreePlayLookButton,
   FreePlayLookDialog,
+  FreePlaySearchButton,
 } from "./components/free-play-look";

@@ -50,7 +50,9 @@ export function PileLook({
                   look.playerId;
                 return (
                   <span key={look.playerId}>
-                    {text.lookingAtTop(name, look.count)}
+                    {look.kind === "search"
+                      ? text.searchingDeck(name)
+                      : text.lookingAtTop(name, look.count)}
                   </span>
                 );
               })}
