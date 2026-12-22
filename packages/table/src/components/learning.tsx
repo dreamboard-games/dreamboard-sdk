@@ -403,49 +403,68 @@ export function TutorialOverlay({
       ? `${progress.chapterIndex}:${chapter.id}`
       : null;
 
-  const [activeBanner, setActiveBanner] = useState<{
-    key: string;
-    kicker: string;
-    title: string;
-    canDismiss: boolean;
-    minDurationMs: number;
-    maxDurationMs: number;
-  } | null>(null);
-  const lastShownBannerRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!chapterBannerKey || !chapter) {
-      setActiveBanner(null);
-      if (
-        progress.complete ||
-        progress.chapterIndex < chapterBannerConfig.startChapterIndex
-      ) {
-        lastShownBannerRef.current = null;
-      }
-      return;
-    }
-    if (lastShownBannerRef.current === chapterBannerKey) return;
-    lastShownBannerRef.current = chapterBannerKey;
-    if (prefersReducedMotion()) return;
-
-    const partNumber =
-      progress.chapterIndex - chapterBannerConfig.startChapterIndex + 1;
+  const createBanner = (
+    key: string,
+    chapterTitle: string,
+    chapterIdx: number,
+  ) => {
+    const partNumber = chapterIdx - chapterBannerConfig.startChapterIndex + 1;
     const { minDurationMs, maxDurationMs } = chapterBannerConfig;
-    setActiveBanner({
-      key: chapterBannerKey,
-      kicker: chapterBannerConfig.partLabel(partNumber, progress.chapterIndex),
-      title: chapter.title,
+    return {
+      key,
+      kicker: chapterBannerConfig.partLabel(partNumber, chapterIdx),
+      title: chapterTitle,
       canDismiss: minDurationMs === 0,
       minDurationMs,
       maxDurationMs,
+    };
+  };
+
+  const [bannerState, setBannerState] = useState<{
+    lastShownKey: string | null;
+    active: {
+      key: string;
+      kicker: string;
+      title: string;
+      canDismiss: boolean;
+      minDurationMs: number;
+      maxDurationMs: number;
+    } | null;
+  }>(() => {
+    if (!chapterBannerKey || !chapter || prefersReducedMotion()) {
+      return { lastShownKey: chapterBannerKey, active: null };
+    }
+    return {
+      lastShownKey: chapterBannerKey,
+      active: createBanner(
+        chapterBannerKey,
+        chapter.title,
+        progress.chapterIndex,
+      ),
+    };
+  });
+
+  if (!chapterBannerKey || !chapter) {
+    const shouldResetLast =
+      progress.complete ||
+      progress.chapterIndex < chapterBannerConfig.startChapterIndex;
+    const nextLastShownKey = shouldResetLast ? null : bannerState.lastShownKey;
+    if (
+      bannerState.active !== null ||
+      bannerState.lastShownKey !== nextLastShownKey
+    ) {
+      setBannerState({ lastShownKey: nextLastShownKey, active: null });
+    }
+  } else if (bannerState.lastShownKey !== chapterBannerKey) {
+    setBannerState({
+      lastShownKey: chapterBannerKey,
+      active: prefersReducedMotion()
+        ? null
+        : createBanner(chapterBannerKey, chapter.title, progress.chapterIndex),
     });
-  }, [
-    chapterBannerKey,
-    chapter,
-    progress.chapterIndex,
-    progress.complete,
-    chapterBannerConfig,
-  ]);
+  }
+
+  const activeBanner = bannerState.active;
 
   const {
     key: activeBannerKey,
@@ -462,16 +481,18 @@ export function TutorialOverlay({
     const armTimers = () => {
       if (minDurationMs > 0) {
         minTimer = setTimeout(() => {
-          setActiveBanner((current) =>
-            current?.key === activeBannerKey
-              ? { ...current, canDismiss: true }
+          setBannerState((current) =>
+            current.active?.key === activeBannerKey
+              ? { ...current, active: { ...current.active, canDismiss: true } }
               : current,
           );
         }, minDurationMs);
       }
       maxTimer = setTimeout(() => {
-        setActiveBanner((current) =>
-          current?.key === activeBannerKey ? null : current,
+        setBannerState((current) =>
+          current.active?.key === activeBannerKey
+            ? { ...current, active: null }
+            : current,
         );
       }, maxDurationMs);
     };
@@ -502,7 +523,9 @@ export function TutorialOverlay({
       ) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (activeBanner.canDismiss) setActiveBanner(null);
+        if (activeBanner.canDismiss) {
+          setBannerState((current) => ({ ...current, active: null }));
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
@@ -673,7 +696,9 @@ export function TutorialOverlay({
       aria-live="polite"
       onClick={(event) => {
         event.stopPropagation();
-        if (activeBanner.canDismiss) setActiveBanner(null);
+        if (activeBanner.canDismiss) {
+          setBannerState((current) => ({ ...current, active: null }));
+        }
       }}
     >
       <div className="db-tutorial-chapter-banner-card">
