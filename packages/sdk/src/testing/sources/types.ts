@@ -29,6 +29,8 @@ export interface LocalSource<Game>
   checkpoint(): LocalCheckpoint;
   /** Parses untrusted checkpoint JSON before replacing state. */
   restore(checkpoint: unknown): void;
+  /** Enqueue scripted integer RNG outcomes (popped FIFO before falling back to PRNG). */
+  setRngQueue(queue: readonly number[]): void;
   inspect(): SourceSnapshot;
   explore(options: {
     maxEvaluations: number;

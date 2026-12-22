@@ -43,6 +43,7 @@ export const RngStateSchema = z.strictObject({
   cursor: z.number().int(),
   trace: z.array(z.string()),
   draws: z.array(RngDrawSchema).optional(),
+  queue: z.array(z.number().int()).optional(),
 });
 
 export const ReducerFlowStateSchema = z.strictObject({
@@ -201,6 +202,23 @@ export const BotStrategyCatalogSchema = z
     "Bot strategy IDs must be unique.",
   );
 
+export const DevScenarioMetadataSchema = z.strictObject({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().optional(),
+  players: z.number().int().gte(1),
+  seed: z.number().int(),
+  seat: z.number().int().gte(1),
+});
+
+export const DevScenarioCatalogSchema = z
+  .array(DevScenarioMetadataSchema)
+  .refine(
+    (scenarios) =>
+      new Set(scenarios.map(({ id }) => id)).size === scenarios.length,
+    "Dev scenario IDs must be unique.",
+  );
+
 export const GameInputCancelSchema = z.strictObject({
   kind: z.literal("interaction.cancel"),
   basis: GameplayBasisSchema,
@@ -255,6 +273,14 @@ export const InitializeResultSchema = z.strictObject({
   state: ReducerSessionStateSchema,
   terminal: GameOutcomeSchema.optional(),
   events: z.array(GameEventSchema).optional(),
+});
+
+export const DevScenarioSetupResultSchema = z.strictObject({
+  state: ReducerSessionStateSchema,
+  terminal: GameOutcomeSchema.optional(),
+  playerIds: PlayerRosterSchema,
+  seat: z.number().int().gte(1),
+  seed: z.number().int(),
 });
 
 export const InitializeRequestSchema = z.strictObject({

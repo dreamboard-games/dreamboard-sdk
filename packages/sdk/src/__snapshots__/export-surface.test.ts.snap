@@ -24,6 +24,7 @@ exports[`public export surface > reducer export names are stable 1`] = `
   "createStateQueries",
   "createTableQueries",
   "defineBots",
+  "defineDevScenarios",
   "defineTopologyManifest",
   "fromCoordinates",
   "gameEvent",
@@ -184,6 +185,7 @@ exports[`public export surface > testing export names are stable 1`] = `
   "createReducerScenarioRunner",
   "createScenarioAuthoring",
   "createTestSource",
+  "devScenarioSource",
   "exploreScenario",
   "fuzz",
   "inspectScenario",
@@ -196,6 +198,7 @@ exports[`public export surface > testing export names are stable 1`] = `
   "runCandidateVerification",
   "scenarioSource",
   "toScenarioReplayDefinition",
+  "verifyDevScenarios",
   "verifyTutorial",
 ]
 `;

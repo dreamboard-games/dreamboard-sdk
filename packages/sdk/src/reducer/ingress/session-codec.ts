@@ -245,6 +245,7 @@ export function createIngressRuntimeCodec<
       cursor: z.number().int(),
       trace: z.array(z.string()),
       draws: z.array(ContractZod.RngDrawSchema).default([]),
+      queue: z.array(z.number().int()).optional(),
     }),
     options: z.unknown().transform(parseOptions),
     pending: z.partialRecord(

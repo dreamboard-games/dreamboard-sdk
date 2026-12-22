@@ -49,6 +49,8 @@ export type RuntimeRngState = {
   cursor: number;
   trace: string[];
   draws: RuntimeRngDraw[];
+  /** Optional scripted integer queue popped FIFO before falling back to PRNG. */
+  queue?: number[];
 };
 
 export type RuntimeRngOperationParameter = string | number | boolean;
