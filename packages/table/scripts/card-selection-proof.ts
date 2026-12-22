@@ -91,9 +91,31 @@ export async function proveSelectionToolbar(page: Page, touch: boolean) {
   await expect(counter).toBeEnabled();
   // An enabled control must not be drawn faded.
   await expect(counter).toHaveCSS("opacity", "1");
+  // Damage and counters often change by more than one, so the bar stays.
+  await activate(damage);
+  await expect(damage).toBeEnabled();
+  await activate(damage);
+  await expect(damage).toBeEnabled();
+  await activate(counter);
+  await expect(counter).toBeEnabled();
+  await expect(toolbar.getByRole("status")).toHaveText("1 selected");
   const clear = toolbar.getByRole("button", { name: "Clear selection" });
   await expect(clear).toBeInViewport({ ratio: 1 });
   await activate(clear);
   await expect(toolbar).toHaveCount(0);
   expect((await surface.boundingBox())!.height).toBe(fullHeight);
+
+  // One card's own toolbar stays open too, and other actions still close it.
+  await page.reload();
+  await activate(zone.locator(".db-table-table-card").last());
+  const menu = page.getByRole("menu", { name: "Card actions" });
+  const more = menu.getByRole("menuitem", { name: "+1 damage", exact: true });
+  await activate(more);
+  await expect(menu.locator('[data-count="damage"]')).toHaveText("1");
+  await activate(more);
+  await expect(menu.locator('[data-count="damage"]')).toHaveText("2");
+  await more.press("Enter");
+  await expect(menu.locator('[data-count="damage"]')).toHaveText("3");
+  await activate(menu.getByRole("menuitem", { name: "Flip", exact: true }));
+  await expect(menu).toHaveCount(0);
 }

@@ -6,6 +6,7 @@ import {
 import {
   cardToolIcon,
   cardToolId,
+  isSubmitting,
   readCardMarker,
   useCardShortcutKeys,
 } from "./components/card-actions";
@@ -22,7 +23,9 @@ import { motion, useReducedMotion } from "motion/react";
 import {
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -554,7 +557,29 @@ export function FreePlaySelectionBar({
   const game = useGame();
   const { actionLabel, choiceLabel } = useInteractionPresentation();
   const { style } = useContext(TableActionsContext);
-  const cardIds = [...game.cardSelection.cardIds];
+  // A table update clears the selection. Changing damage or counters moves no
+  // cards, so the bar holds on to them and selects them again afterwards.
+  const [held, setHeld] = useState<{
+    readonly cardIds: typeof game.cardSelection.cardIds;
+    readonly snapshot: typeof game.snapshot;
+  } | null>(null);
+  const submitting = isSubmitting(game);
+  useLayoutEffect(() => {
+    if (!held || submitting) return;
+    if (game.snapshot !== held.snapshot) game.cardSelection.set(held.cardIds);
+    setHeld(null);
+  }, [game, held, submitting]);
+  const cardIds = [...(held?.cardIds ?? game.cardSelection.cardIds)];
+  const stepProps = (action: NonNullable<ReturnType<typeof find>>) => {
+    const props = action.getSubmitProps({ cardIds });
+    return {
+      ...props,
+      onClick: () => {
+        setHeld({ cardIds, snapshot: game.snapshot });
+        props.onClick();
+      },
+    };
+  };
   const keysFor = useCardShortcutKeys(cardIds[0]);
   if (!cardIds.length) return null;
   const find = (kind: keyof typeof actions) =>
@@ -716,7 +741,7 @@ export function FreePlaySelectionBar({
             {remove && (
               <button
                 className="db-toolbar-mini"
-                {...remove.getSubmitProps({ cardIds })}
+                {...stepProps(remove)}
                 aria-label={actionLabel(remove)}
               >
                 <Minus size={14} strokeWidth={2.2} aria-hidden="true" />
@@ -725,7 +750,7 @@ export function FreePlaySelectionBar({
             {add && (
               <button
                 className="db-toolbar-mini"
-                {...add.getSubmitProps({ cardIds })}
+                {...stepProps(add)}
                 aria-label={actionLabel(add)}
               >
                 <Plus size={14} strokeWidth={2.2} aria-hidden="true" />

@@ -64,17 +64,46 @@ export function getCardActionInput(route: CardAction, cardId: CardId) {
   return eligible.find((input) => !input.getIsReady()) ?? eligible[0];
 }
 
-/** The interactions this card can start now, in the game's order. */
-export function getCardActions(card: Card, bindings: CardActionBindings) {
+/**
+ * The interactions this card can start now, in the game's order. While a move
+ * is on its way nothing can start; `offered` still lists what the card had.
+ */
+export function getCardActions(
+  card: Card,
+  bindings: CardActionBindings,
+  offered = false,
+) {
   return card
     .getInteractions()
     .filter(
       (route) =>
         route.key !== bindings.reorder?.interaction &&
         route.key !== bindings.insert?.interaction &&
-        getCardActionInput(route, card.id),
+        (offered
+          ? route.getIsAvailable() &&
+            route
+              .getInputs()
+              .some(
+                (input) =>
+                  isCardTargetInput(input) && input.getIsEligible(card.id),
+              )
+          : getCardActionInput(route, card.id)),
     );
 }
+
+export function isSubmitting(game: Card["game"]) {
+  return game.interactions
+    .list()
+    .some((route) => route.getStatus() === "submitting");
+}
+
+/** Players often change damage and counters several times in a row. */
+const STEPPER_TOOLS = new Set([
+  "addDamage",
+  "removeDamage",
+  "addCounter",
+  "removeCounter",
+]);
 /**
  * The game action that is blocked for this card, as for an
  * unaffordable card in hand. Null when none is meant for it here, as in a
@@ -203,7 +232,7 @@ export interface CardActionsProps {
   anchor: HTMLElement;
   /** Handle selection instead of selecting this card as the interaction input. */
   onChooseAction?(route: CardAction): void;
-  /** An action was chosen; the menu then closes. */
+  /** An action was chosen; the menu then closes. Damage and counters keep it open. */
   onAction?(): void;
   onClose(): void;
   onInspect?(): void;
@@ -245,8 +274,9 @@ export function CardActions({
   const keysFor = useCardShortcutKeys(cardId);
   const card = useGame((game) => game.cards.find(cardId));
   if (!card) return null;
-  const actions = getCardActions(card, bindings);
-  const blocked = getBlockedCardAction(card, bindings);
+  const submitting = isSubmitting(card.game);
+  const actions = getCardActions(card, bindings, submitting);
+  const blocked = submitting ? null : getBlockedCardAction(card, bindings);
   const copiesUsed =
     (card.game.view as { copiesLeft?: number } | null)?.copiesLeft === 0;
   const outOfCopies = (action: CardAction) =>
@@ -259,6 +289,17 @@ export function CardActions({
   function choose(action: CardAction) {
     if (onChooseAction) onChooseAction(action);
     else getCardActionInput(action, cardId)?.getSelectHandler(cardId)();
+    closeAfter(action);
+  }
+
+  // A tool that still needs another input closes, so the player can give it.
+  function closeAfter(action: CardAction) {
+    if (
+      layout === "toolbar" &&
+      action.getInputs().length === 1 &&
+      STEPPER_TOOLS.has(cardToolId(action.id))
+    )
+      return;
     onAction?.();
     onClose();
   }
@@ -293,8 +334,7 @@ export function CardActions({
     if (!pending) return;
     event.preventDefault();
     event.stopPropagation();
-    onAction?.();
-    onClose();
+    closeAfter(matching[0]);
     void pending
       .then((result) => {
         if (result.kind === "interaction" && !result.result.accepted)
@@ -381,33 +421,22 @@ export function CardActions({
       missingLabel: string,
       disabled = false,
     ) => {
-      const icon = <Icon size={14} strokeWidth={2.2} aria-hidden="true" />;
-      if (!action)
-        return (
-          <button
-            type="button"
-            disabled
-            className="db-toolbar-mini"
-            aria-label={missingLabel}
-          >
-            {icon}
-          </button>
-        );
-      const label = actionLabel(action);
-      const keys = keysFor(action);
+      const label = action ? actionLabel(action) : missingLabel;
+      const keys = action ? keysFor(action) : [];
       return (
         <Menu.Item
           label={label}
           aria-label={label}
-          disabled={disabled}
+          disabled={!action || disabled}
+          closeOnClick={false}
           title={tooltipFor(label, keys)}
           className="db-action-menu-item db-toolbar-mini"
           data-action="card-action"
-          data-interaction={action.key}
+          data-interaction={action?.key}
           aria-keyshortcuts={keys.join(" ") || undefined}
-          onClick={() => choose(action)}
+          onClick={() => action && choose(action)}
         >
-          {icon}
+          <Icon size={14} strokeWidth={2.2} aria-hidden="true" />
         </Menu.Item>
       );
     };

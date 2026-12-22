@@ -5,6 +5,7 @@ import {
   freePlayStateSchema,
   initialFreePlayState,
   freePlayTools,
+  freePlayView,
   FreePlaySelectionBar,
 } from "@dreamboard-games/table/free-play";
 import "@dreamboard-games/table/free-play.css";
@@ -97,7 +98,10 @@ const game = model.assemble({
       },
     }),
   },
-  view: model.view(({ state }) => ({ moves: state.publicState.moves })),
+  view: model.view((context) => ({
+    ...freePlayView(context),
+    moves: context.state.publicState.moves,
+  })),
 });
 const { GameProvider, useGame, useCardGesture, useDropArea, useDragOverlay } =
   createGameHook<typeof game>()({
@@ -238,6 +242,7 @@ function Example({ toolbar = false }: { toolbar?: boolean }) {
     return (
       <table.GameProvider source={source}>
         <table.GameTable
+          cardActionsLayout="toolbar"
           renderZone={(zone, hostId) => (
             <table.TableZone zone={zone} hostId={hostId} selectable />
           )}
