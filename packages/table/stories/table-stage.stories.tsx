@@ -77,10 +77,12 @@ function StageStory({
   fanned,
   committed,
   tutorial,
+  popup,
 }: {
   fanned?: boolean;
   committed?: boolean;
   tutorial?: boolean;
+  popup?: boolean;
 }) {
   const [showCoach, setShowCoach] = useState(true);
   const [complete, setComplete] = useState(false);
@@ -119,6 +121,18 @@ function StageStory({
           )
         }
       />
+      {popup && (
+        <div
+          role="dialog"
+          aria-label="Game over"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 50,
+            background: "rgb(0 0 0 / 60%)",
+          }}
+        />
+      )}
     </GameProvider>
   ) : (
     <p>Dealing…</p>
@@ -160,4 +174,7 @@ const lesson = defineTutorial({
 });
 export const TutorialBanner: StoryObj<typeof StageStory> = {
   args: { tutorial: true },
+};
+export const TutorialOverGamePopup: StoryObj<typeof StageStory> = {
+  args: { tutorial: true, popup: true },
 };

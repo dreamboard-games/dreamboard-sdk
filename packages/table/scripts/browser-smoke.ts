@@ -250,6 +250,18 @@ try {
         await coach.getByRole("button", { name: "Skip" }).click();
         await expect(coach).toHaveCount(0);
       }
+      if (story.id === "table-tablestage--tutorial-over-game-popup") {
+        await expect(
+          page.getByRole("dialog", { name: "Game over" }),
+        ).toBeVisible();
+        // These clicks fail if the pop-up covers the lesson.
+        await page.getByRole("button", { name: "Continue" }).click();
+        await page.getByRole("button", { name: "Replay tutorial" }).click();
+        await page.getByRole("button", { name: "Skip" }).click();
+        await expect(
+          page.getByRole("region", { name: "Learn the table" }),
+        ).toHaveCount(0);
+      }
       if (story.id === "table-tablestage--committed-choice") {
         const card = page.locator(".db-stage-hand [data-value]").first();
         const id = await card.getAttribute("data-value");

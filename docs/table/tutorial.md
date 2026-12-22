@@ -84,6 +84,34 @@ Each lesson declares `title`, optional `estimatedSeconds`, and one or more `chap
 }
 ```
 
+### Start a chapter from a saved position
+
+When a chapter needs a mid-game board, register that position with `defineDevScenarios` and name it in `setup.scenario`. This replaces a long `actions` list whose only job is to reach the position.
+
+```ts
+// game/dev-scenarios.ts
+import { defineDevScenarios } from "@dreamboard-games/sdk/reducer";
+import game from "./game";
+
+export const devScenarios = defineDevScenarios(game, [
+  {
+    id: "last-round",
+    title: "Last round, one trick from winning",
+    players: 4,
+    seed: 17,
+    patchState: { publicState: { round: 10 } },
+  },
+]);
+```
+
+```json
+"setup": { "players": 4, "learnerSeat": 2, "scenario": "last-round" }
+```
+
+The scenario owns the seed, options, state patch and queued rolls, so a setup with `scenario` cannot also declare `seed` or `options`. Later rolls and shuffles follow the scenario's seed, not the game the position came from. If the lesson depends on a result, set it with the scenario's `rngQueue`. `players` must match the scenario. Optional `actions` run after the position opens. `learnerSeat` decides the seat, not the scenario's `seat`.
+
+Pass the same registration to `createReducerBundle(game, { devScenarios })` and to `verifyTutorial(game, lesson, { devScenarios })`. The host must also support scenario setups: it opens the chapter with the bundle's `setupDevScenario`. Studio does not support them yet, so keep using `seed` and `actions` in lessons you publish there until it does.
+
 ### Prompt inputs & wrong-move handling
 
 - Prefer `targetIndices` over brittle card instance IDs whenever target order is stable in the acting seat's projection. Literal `params` remain supported for fixed choices or known IDs.
@@ -94,6 +122,10 @@ Each lesson declares `title`, optional `estimatedSeconds`, and one or more `chap
 Pass `ui/tutorial.json` through `defineTutorial` from `@dreamboard-games/sdk`. Wire `onNext`, `onPrev`, `onReplay`, and `onExit` from `iframeSource`, and pass a `vignettes` map for animated explanation stages plus `renderCardFocus` for zoomed card callouts.
 
 `TutorialOverlay` includes controllable typewriter playback (tap to finish the current line, tap again to advance; `typewriter={false}` or `{ charsPerSecond }` to customize; instant under `prefers-reduced-motion`), a fixed 2-line coach body that avoids vertical layout jumps, a dimmed cinematic chapter intro banner when entering vignette chapters (`chapterBanner` with configurable `minDurationMs` dismiss guard and `maxDurationMs` auto-close, skipping chapter 0's hook by default), click and `Alt`+hover card enlargement on every `TutorialVignetteCard` with image art (`inspectable` defaults to `true`), optional live-table tap-anywhere progression (`liveExplainTapToContinue`), optional Skip visibility (`showSkip`), a Back button (`onPrev`) that steps back through prompts and restores host checkpoints across steps/chapters, keyboard navigation (`Space`/`Enter`/`ArrowRight` and `ArrowLeft`), and responsive mobile + desktop layouts.
+
+### Pop-ups during a lesson
+
+`explain` steps, vignettes and the completion card cover any game pop-up with a `z-index` of 61 or lower, so a results card can't block the lesson after a chapter plays to the end. During a `prompt` or `scripted` step the coach stays below the game's menus and dialogs, because the learner may need them to make the move. If a results card would hide the board while you explain it, don't render it in tutorial mode.
 
 ### Token-styled vignette primitives
 
