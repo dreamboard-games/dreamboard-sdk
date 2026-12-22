@@ -29,13 +29,27 @@ const action = z
     },
   );
 
-export const TutorialSetupSchema = z.strictObject({
+const setupBase = {
   players: seat,
   learnerSeat: seat,
-  seed: z.int(),
-  options: params.optional(),
   actions: z.array(action).optional(),
-});
+};
+
+/** Start from a fresh seeded game, or from a dev scenario registered on the reducer bundle. */
+export const TutorialSetupSchema = z.union([
+  z.strictObject({
+    ...setupBase,
+    seed: z.int(),
+    options: params.optional(),
+    scenario: z.never().optional(),
+  }),
+  z.strictObject({
+    ...setupBase,
+    scenario: text,
+    seed: z.never().optional(),
+    options: z.never().optional(),
+  }),
+]);
 
 export const TutorialPromptLineSchema = z.strictObject({
   text,
@@ -172,6 +186,7 @@ export const TutorialDefinitionSchema = z
   });
 
 export type TutorialSetup = z.infer<typeof TutorialSetupSchema>;
+export type TutorialSeededSetup = Extract<TutorialSetup, { seed: number }>;
 export type TutorialPromptLine = z.infer<typeof TutorialPromptLineSchema>;
 export type TutorialStep = z.infer<typeof TutorialStepSchema>;
 export type TutorialChapter = z.infer<typeof TutorialChapterSchema>;

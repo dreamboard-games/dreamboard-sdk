@@ -99,6 +99,15 @@
   border-bottom: 1px solid var(--db-tutorial-border, var(--border));
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
 }
+/*
+ * While the learner reads (62–64), the lesson covers pop-ups the game raises,
+ * such as a results card, so they can't block Continue. Sheets (68–70) and card
+ * inspection (80) still open above. On a prompt the coach stays at 30, because
+ * the move may need the game's own menu or dialog.
+ */
+.db-tutorial-coach[data-kind="explain"] {
+  z-index: 63;
+}
 :root[data-db-stage-corners][data-db-host-corners] .db-tutorial-coach {
   min-height: var(--db-host-inset-top, 0px);
   padding-inline: max(8px, var(--db-host-inset-top, 0px));
@@ -351,7 +360,7 @@
 .db-tutorial-stage-overlay {
   position: absolute;
   inset: 0;
-  z-index: 40;
+  z-index: 64;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -484,7 +493,7 @@
 .db-tutorial-explain-scrim {
   position: fixed;
   inset: 0;
-  z-index: 26;
+  z-index: 62;
   cursor: pointer;
   display: flex;
   align-items: flex-end;
