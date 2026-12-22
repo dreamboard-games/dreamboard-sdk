@@ -40,11 +40,11 @@ export type DevScenarioStatePatch<Game> = {
       ? Pub
       : Record<string, unknown>
   >;
-  readonly privateState?: Partial<
-    DevScenarioDomainState<Game> extends { privateState: infer PS }
-      ? PS
-      : Record<string, unknown>
-  >;
+  readonly privateState?: DevScenarioDomainState<Game> extends {
+    privateState: Partial<Record<string, infer Entry>>;
+  }
+    ? Record<string, Partial<Entry>>
+    : Record<string, Record<string, unknown>>;
   readonly hiddenState?: Partial<
     DevScenarioDomainState<Game> extends { hiddenState: infer HS }
       ? HS
