@@ -3,7 +3,7 @@
 Use `CardRow` from the game’s [table binding](game-provider.md).
 
 An ordered horizontal row with insertion previews.
-A crowded row overlaps its cards evenly to fit its width, like a hand, and offers a visible **Browse N cards** button. However thin its overlapped cards get, each keeps its own gestures; Browse opens every card at a readable size in order.
+A crowded row overlaps its cards evenly to fit its width, like a hand, and offers a small **Browse** button named "Browse N cards" for assistive technology. However thin its overlapped cards get, each keeps its own gestures; Browse opens every card at a readable size in order.
 
 ```tsx
 <CardRow

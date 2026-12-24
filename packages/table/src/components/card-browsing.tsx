@@ -2,6 +2,7 @@ import { useActionSurface } from "./action-surface";
 import { useTableMessages } from "../table-locale";
 import { Button } from "../ui/button";
 import { Drawer } from "@base-ui/react/drawer";
+import { Maximize2 } from "lucide-react";
 import { computePosition, shift, size, type Placement } from "@floating-ui/dom";
 import { useDragOverlay, useGame } from "../runtime";
 import {
@@ -120,9 +121,11 @@ export function CardBrowser({
         {overlapping && count > 1 ? (
           <Drawer.Trigger
             disabled={dragging}
+            aria-label={text.browseCards(count)}
             render={<Button variant="outline" className="db-card-browse" />}
           >
-            {text.browseCards(count)}
+            <Maximize2 aria-hidden className="size-3" />
+            {text.browseCardsShort}
           </Drawer.Trigger>
         ) : null}
         {children}

@@ -1006,6 +1006,56 @@ button.db-table-zone-label::after {
 .db-table-zone .db-card-browse {
   z-index: 3;
 }
+/* Browse wears the zone menus' dark chip, so it never outshines the turn
+   controls. */
+.db-table-game .db-table-zone .db-card-browse {
+  gap: 0.375em;
+  border-color: transparent;
+  background: rgb(20 12 9 / 0.68);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--table-foreground) 10%, transparent);
+  color: inherit;
+  font-size: 0.6875rem;
+  font-weight: 650;
+}
+.db-table-game
+  .db-table-zone
+  .db-card-browse:is(:hover, :focus-visible, [data-popup-open]) {
+  background: rgb(20 12 9 / 0.9);
+}
+/* Beside the hand's own menu the chip is drawn level with it, inside the
+   button's full-size touch target. */
+.db-table-game .db-table-hand-zone .db-card-browse {
+  align-items: flex-start;
+  padding: 0.0625rem 0.75rem 0;
+  background: none;
+  box-shadow: none;
+  line-height: 1.5rem;
+}
+.db-table-game .db-table-hand-zone .db-card-browse > svg {
+  height: 1.5rem;
+}
+.db-table-game .db-table-hand-zone .db-card-browse::before {
+  content: "";
+  position: absolute;
+  inset: 0.0625rem 0.25rem auto;
+  z-index: -1;
+  height: 1.5rem;
+  border-radius: var(--radius-control);
+  background: rgb(20 12 9 / 0.68);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--table-foreground) 10%, transparent);
+}
+.db-table-game
+  .db-table-hand-zone
+  .db-card-browse:is(:hover, :focus-visible, [data-popup-open]) {
+  background: none;
+}
+.db-table-game
+  .db-table-hand-zone
+  .db-card-browse:is(:hover, :focus-visible, [data-popup-open])::before {
+  background: rgb(20 12 9 / 0.9);
+}
 
 /* In a band, a mat's header line always has room for Browse, so Browse
    coming and going never resizes the mat's cards. Its touch target reaches
@@ -1025,7 +1075,6 @@ button.db-table-zone-label::after {
   min-height: 0;
   margin: 0.1875rem 0.25rem;
   padding-inline: 0.5rem;
-  font-size: 0.75rem;
 }
 .db-table-game .db-table-zone[data-display="row"] .db-card-browse {
   margin: var(--row-control-inset);
@@ -1065,7 +1114,7 @@ button.db-table-zone-label::after {
   outline-offset: 1px;
 }
 .db-table-game .db-table-zone:has(.db-card-browse) .db-zone-refill {
-  right: 6.5rem;
+  right: 5.25rem;
 }
 
 /* ── Browseable CardReaderSheet ── */
