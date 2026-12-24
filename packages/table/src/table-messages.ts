@@ -57,6 +57,8 @@ const en = {
   hand: "Hand",
   noCards: "No cards",
   browseCards: (count: number) => `Browse ${count} cards`,
+  /** Visible text. Keep it within `browseCards`, the accessible name. */
+  browseCardsShort: "Browse",
   done: "Done",
   faceDownCard: "Face-down card",
   card: "Card",
@@ -248,6 +250,7 @@ const ja: typeof en = {
   hand: "手札",
   noCards: "カードがありません",
   browseCards: (count) => `${count}枚のカードを見る`,
+  browseCardsShort: "見る",
   done: "閉じる",
   faceDownCard: "裏向きのカード",
   card: "カード",

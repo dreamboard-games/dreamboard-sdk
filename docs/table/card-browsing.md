@@ -2,7 +2,7 @@
 
 The hand, row and card controls share the same Browse dialog and touch-preview placement. The SDK owns gesture recognition and game actions.
 
-A visible **Browse N cards** button opens the same cards in order, using the authored controls. Its space is reserved even when a collection is empty, so arrivals do not move a tucked hand's edge. Cards in the sheet keep inspection and actions, disable dragging, and close the sheet after an action. Multi-card selection keeps it open. Closing returns focus to Browse; changing seats closes the dialog.
+A small **Browse** button, named "Browse N cards" for assistive technology, opens the same cards in order, using the authored controls. Its space is reserved even when a collection is empty, so arrivals do not move a tucked hand's edge. Cards in the sheet keep inspection and actions, disable dragging, and close the sheet after an action. Multi-card selection keeps it open. Closing returns focus to Browse; changing seats closes the dialog.
 
 Sliding across a hand or row chooses cards by their unchanged resting slots. `CardControl` draws the enlarged face in a portal, outside any clipping or transformed table containers. No gesture instructions are displayed.
 
