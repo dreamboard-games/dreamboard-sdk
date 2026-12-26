@@ -6,8 +6,11 @@ pnpm ui test --game ludo
 pnpm reference ludo
 ```
 
-Open the local URL and select **Play as Blue** after Red's opening roll to
-continue the same match. To try a capture, append
+Open the local URL to play Red against three bots. Select **vs 3 Bots** to
+switch to **Hot-seat**, or open `/?bots=0` to start in that mode. After Red's
+opening roll passes the turn, choose **Play as Blue** to continue the same match.
+
+Scenario links disable bots. To try a capture, append
 `?scenario=ludo&at=capture-ready&as=player-1` to the URL. Add
 `&devtools=1` to show seat selection and JSON save and restore controls.
 
