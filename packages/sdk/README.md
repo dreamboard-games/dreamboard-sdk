@@ -204,7 +204,7 @@ export const botStrategies = defineBots(game, {
 export default createReducerBundle(game, { botStrategies });
 ```
 
-Play one turn with `localSource` or a complete match with `runBotGame`. Pass a single strategy ID to use the same bot for both seats.
+Play one turn with `localSource` or a complete match with `runBotGame`. Pass `{ playerId }` to `playBotTurn` when acting for another seat without changing the viewer’s perspective, or pass a single strategy ID to `runBotGame` to use the same bot for all seats.
 
 ```ts
 import assert from "node:assert/strict";
