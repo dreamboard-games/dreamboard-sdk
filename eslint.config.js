@@ -48,6 +48,10 @@ const owners = [
     "examples/reference-games/hex-network-trading/**/*.{ts,tsx}",
     "examples/reference-games/hex-network-trading/tsconfig.json",
   ],
+  [
+    "examples/reference-games/ludo/**/*.{ts,tsx}",
+    "examples/reference-games/ludo/tsconfig.json",
+  ],
   ["templates/game/**/*.{ts,tsx}", "templates/game/tsconfig.json"],
   ["scripts/**/*.ts", "tsconfig.scripts.json"],
 ];

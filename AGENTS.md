@@ -68,7 +68,7 @@ pnpm reference hearts
 pnpm reference
 ```
 
-The focused form verifies one game; the default verifies Hearts and Hex.
+The focused form verifies one game; the default verifies every reference game and the starter.
 Both forms pack the SDK and table packages once, install selected game copies against those
 tarballs, typecheck, and run reducer and UI tests. Workspace development
 uses `workspace:*` dependencies and one root lockfile.
@@ -79,7 +79,7 @@ uses `workspace:*` dependencies and one root lockfile.
 - Use `pnpm ui dev --game <id>` for the authored local development entry.
   Its URL selects `scenario`, `at` checkpoint, and `as` player ID.
 - Use `pnpm ui test --game <id>` for one game's desktop/touch browser suite.
-- Use `pnpm ui test` for table Storybook browser checks, and both real game browser suites.
+- Use `pnpm ui test` for table Storybook browser checks and all reference game browser suites.
 
 Browser tests perform physical actions and assert authoritative frame changes,
 private-seat isolation, drafts, cancellation, restore, keyboard/touch access,

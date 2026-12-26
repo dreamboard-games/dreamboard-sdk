@@ -8,7 +8,7 @@ test("reference games are ordinary authored workspace packages", async () => {
   const games = await discoverReferenceGames({ root });
   assert.deepEqual(
     games.map((game) => game.id),
-    ["hearts", "hex-network-trading"],
+    ["hearts", "hex-network-trading", "ludo"],
   );
   for (const game of games) {
     assert.equal(

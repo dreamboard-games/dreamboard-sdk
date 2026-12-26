@@ -1,0 +1,36 @@
+{
+  "name": "@dreamboard/example-ludo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --tsconfig tsconfig.json --test test/scenarios.test.ts",
+    "check": "pnpm typecheck && pnpm test",
+    "dev": "vite --host 127.0.0.1",
+    "test:browser": "playwright test",
+    "build:ui": "vite build"
+  },
+  "dependencies": {
+    "@dreamboard-games/sdk": "workspace:*",
+    "@dreamboard-games/table": "workspace:*",
+    "@tanstack/react-store": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "axe-playwright": "catalog:",
+    "csstype": "catalog:",
+    "esbuild": "catalog:",
+    "tailwindcss": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  },
+  "packageManager": "pnpm@10.4.1"
+}
