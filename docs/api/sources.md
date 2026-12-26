@@ -44,6 +44,13 @@ contain hidden authoritative state and are strictly local developer data. Restor
 validates before mutation and publishes a fresh revision. A provider or instance
 owns its source: do not share one source between independently owned instances.
 
+By default, `source.playBotTurn(strategyId)` acts for the selected seat.
+Use `source.playBotTurn(strategyId, { playerId: "player-2" })` to play from
+another seat's view while keeping the current hand on screen. The bot waits
+for any mounted presentation to finish. If the viewer switches seats, restores
+a checkpoint, or advances the game while the bot waits, the call returns
+`null` without playing.
+
 Iframe sources pin their first seat by default. A trusted local pass-and-play UI
 may use `iframeSource({ followHostSeat: true })` to accept host-selected seats
 within the same session. A change retires pending commands from the previous
