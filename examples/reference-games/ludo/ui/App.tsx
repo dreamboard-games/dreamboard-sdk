@@ -19,14 +19,22 @@ import {
 import { SeatEmblemIcon } from "./Emblems";
 import { Die, useGame, type GameView } from "./game";
 import { LudoBoard, type LudoCallout } from "./LudoBoard";
+import {
+  HOP_MS,
+  useLudoPreview,
+  type DisplayedPreview,
+} from "./use-ludo-preview";
 
 type LudoPhase = "setup" | "rolling" | "moving" | "gameOver";
 
 function planLudoBeats(
   previous: GameView,
   next: GameView,
+  handoff: DisplayedPreview | null,
 ): readonly PresentationBeat<GameView>[] {
   const move = next.lastMove;
+  const preview = handoff?.intent;
+  const rollCue = preview?.kind === "roll" ? undefined : "dice.roll";
   const hasNewMove = Boolean(move && move.seq !== previous.lastMove?.seq);
 
   if (hasNewMove && move) {
@@ -42,7 +50,7 @@ function planLudoBeats(
           id: `ludo-pass-${move.seq}`,
           durationMs: 900,
           blocking: true,
-          cue: "dice.roll",
+          cue: rollCue,
           phase: "rolling",
           subject: move.actorId,
           view: {
@@ -67,7 +75,7 @@ function planLudoBeats(
           id: `ludo-triple-six-${move.seq}`,
           durationMs: 1100,
           blocking: true,
-          cue: "dice.roll",
+          cue: rollCue,
           phase: "rolling",
           subject: move.actorId,
           view: {
@@ -90,10 +98,10 @@ function planLudoBeats(
       const movingTokenId = move.tokenId;
       const settleMs = move.captured || move.reachedHome ? 380 : 180;
 
-      return planPathBeats<GameView, string>({
+      const beats = planPathBeats<GameView, string>({
         path: move.path,
         idPrefix: `ludo-move-${move.seq}`,
-        stepMs: 165,
+        stepMs: HOP_MS,
         settleMs,
         cue: "piece.hop",
         haptic: "tick",
@@ -120,6 +128,30 @@ function planLudoBeats(
           };
         },
       });
+
+      if (
+        !handoff ||
+        preview?.kind !== "move" ||
+        move.actorId !== handoff.seat ||
+        move.tokenId !== preview.tokenId ||
+        move.fromSpace !== preview.fromSpace ||
+        move.path.length !== preview.path.length ||
+        !move.path.every((space, i) => space === preview.path[i])
+      )
+        return beats;
+
+      // Keep the current coordinate target and let the existing hop finish.
+      // The remaining beats retain their indices, landing effects and settlement.
+      const remaining = beats.slice(handoff.step + 1);
+      if (handoff.remainingMs > 0) {
+        remaining.unshift({
+          ...beats[handoff.step],
+          durationMs: handoff.remainingMs,
+          cue: undefined,
+          haptic: undefined,
+        });
+      }
+      return remaining;
     }
   }
 
@@ -134,7 +166,7 @@ function planLudoBeats(
         id: `ludo-roll-${next.rollSeq}`,
         durationMs: 650,
         blocking: true,
-        cue: "dice.roll",
+        cue: rollCue,
         phase: "moving",
         subject: next.activePlayerId,
         view: next,
@@ -302,6 +334,7 @@ export function App({
   readonly onNewGame?: () => void;
 }) {
   const game = useGame();
+  const preview = useLudoPreview();
   const [hoveredMoveId, setHoveredMoveId] = useState<string | null>(null);
   const {
     view,
@@ -313,7 +346,7 @@ export function App({
     game.view,
     game.snapshot?.version,
     game.me?.id,
-    planLudoBeats,
+    (previous, next) => planLudoBeats(previous, next, preview.handoff),
   );
 
   const snapshotVersion = game.snapshot?.version;
@@ -451,28 +484,46 @@ export function App({
   const rollInteraction = game.interactions.find("rolling.roll");
   const moveInteraction = game.interactions.find("moving.moveToken");
 
+  const rolling = preview.intent?.kind === "roll";
+  const moving = preview.intent?.kind === "move" ? preview.intent : null;
+  const submitting = game.request !== null;
+  const canAct = game.connection === "ready" && !busy && isMyTurn;
   const canRoll =
-    !busy &&
+    canAct &&
     phase === "rolling" &&
-    isMyTurn &&
-    Boolean(rollInteraction?.getIsAvailable());
+    rollInteraction?.getStatus() === "open" &&
+    rollInteraction.getIsAvailable();
 
   const canMove =
-    !busy &&
+    canAct &&
     phase === "moving" &&
-    isMyTurn &&
-    Boolean(moveInteraction?.getIsAvailable()) &&
+    moveInteraction?.getStatus() === "open" &&
+    moveInteraction.getIsAvailable() &&
     view.legalMoves.length > 0;
 
   const handleMoveToken = (tokenId: GameView["tokens"][number]["id"]) => {
-    if (!canMove || !moveInteraction) return;
+    if (!canMove || game.request) return;
+    const move = view.legalMoves.find((choice) => choice.tokenId === tokenId);
+    if (!move) return;
     setHoveredMoveId(null);
     moveInteraction.getSubmitHandler({ tokenId })();
+    preview.observeSubmit(moveInteraction.id, {
+      kind: "move",
+      tokenId,
+      tokenNumber: move.tokenNumber,
+      fromSpace: move.fromSpace,
+      path: move.path,
+    });
+  };
+
+  const observeRoll = () => {
+    if (canRoll) preview.observeSubmit(rollInteraction.id, { kind: "roll" });
   };
 
   const handleRoll = () => {
-    if (!canRoll || !rollInteraction) return;
+    if (!canRoll || game.request) return;
     rollInteraction.getSubmitHandler({})();
+    observeRoll();
   };
 
   const historyGroups = buildMoveHistoryGroups(view, playerName);
@@ -516,6 +567,33 @@ export function App({
                     : botsEnabled && view.activePlayerId !== me.id
                       ? `${activeVisual.name} (Bot) is rolling…`
                       : `Waiting for ${activeVisual.name} to roll…`;
+
+  const prompt =
+    game.connection === "failed" ? (
+      "Connection lost. Reopen the game to continue."
+    ) : game.connection === "recovering" ? (
+      "Reconnecting…"
+    ) : preview.waiting ? (
+      <span className="ludo-waiting">Waiting for confirmation…</span>
+    ) : rolling ? (
+      "Rolling…"
+    ) : moving ? (
+      `Moving token ${moving.tokenNumber}…`
+    ) : submitting && !busy ? (
+      "Waiting for confirmation…"
+    ) : preview.reduced &&
+      phase === "rolling" &&
+      view.lastMove?.actorId === me.id &&
+      view.lastMove.kind !== "move" ? (
+      <span>
+        {view.lastMove.kind === "noMove"
+          ? `You rolled ${view.lastMove.roll}. No legal move.`
+          : "You rolled 3 sixes. Turn lost!"}{" "}
+        <span>{promptText}</span>
+      </span>
+    ) : (
+      promptText
+    );
 
   const stepCountdown =
     beat?.subject && typeof beat.remaining === "number"
@@ -673,10 +751,11 @@ export function App({
   );
 
   const actionDock = (
-    <ActionDock prompt={promptText} inspectLabel={null}>
-      <div className="ludo-hearth-controls">
+    <ActionDock prompt={prompt} inspectLabel={null}>
+      <div className="ludo-hearth-controls" aria-busy={submitting || undefined}>
         <div
           className="ludo-die-well"
+          aria-busy={rolling || undefined}
           data-roll-seq={view.rollSeq}
           data-ready={canRoll || undefined}
         >
@@ -686,9 +765,26 @@ export function App({
             sides={6}
             variant="tactile"
             size="md"
-            rollKey={view.rollSeq}
-            interaction="rolling.roll"
-            disabled={!canRoll}
+            rollKey={preview.rollKey}
+            silent
+            interaction={rolling ? undefined : "rolling.roll"}
+            onClickCapture={(event) => {
+              if (game.request) event.stopPropagation();
+            }}
+            onRoll={rolling || canRoll ? observeRoll : undefined}
+            {...(rolling && { "aria-label": "Ludo die: Rolling…" })}
+            aria-busy={rolling || undefined}
+            aria-disabled={rolling || undefined}
+            renderFace={
+              rolling
+                ? () => (
+                    <span className="ludo-tumble" aria-hidden="true">
+                      ?
+                    </span>
+                  )
+                : undefined
+            }
+            disabled={!canRoll && !rolling}
             active={canRoll || canMove}
           />
         </div>
@@ -724,7 +820,7 @@ export function App({
             >
               Play as {activeVisual.name}
             </button>
-          ) : canMove ? (
+          ) : canMove || moving ? (
             <div
               className="ludo-token-choices"
               role="group"
@@ -743,6 +839,8 @@ export function App({
                     key={move.tokenId}
                     type="button"
                     className="ludo-move-btn"
+                    aria-busy={moving?.tokenId === move.tokenId || undefined}
+                    aria-disabled={!canMove || undefined}
                     data-token-choice={move.tokenId}
                     data-capture={move.captureCount > 0 || undefined}
                     data-finish={move.reachesHome || undefined}
@@ -762,16 +860,20 @@ export function App({
             <button
               type="button"
               className="ludo-roll-btn"
-              disabled={!canRoll}
+              aria-busy={rolling || undefined}
+              aria-disabled={rolling || undefined}
+              disabled={!canRoll && !rolling}
               onClick={handleRoll}
             >
-              {canRoll
-                ? "Roll Die"
-                : phase === "moving"
-                  ? `${activeVisual.name} moving…`
-                  : botsEnabled && view.activePlayerId !== me.id
-                    ? `${activeVisual.name} rolling…`
-                    : `${activeVisual.name}'s turn`}
+              {rolling
+                ? "Rolling…"
+                : canRoll
+                  ? "Roll Die"
+                  : phase === "moving"
+                    ? `${activeVisual.name} moving…`
+                    : botsEnabled && view.activePlayerId !== me.id
+                      ? `${activeVisual.name} rolling…`
+                      : `${activeVisual.name}'s turn`}
             </button>
           )}
         </div>
@@ -780,9 +882,15 @@ export function App({
   );
 
   return (
-    <div className="ludo-room" data-reference-game="ludo" data-phase={phase}>
+    <div
+      className="ludo-room"
+      data-reference-game="ludo"
+      data-phase={phase}
+      data-preview={preview.intent?.kind}
+    >
       {notice}
       <TableStage
+        key={preview.perspectiveKey}
         layout="board"
         presentationKey={beat?.id}
         detailsLabel="Scores & Log"
@@ -826,6 +934,8 @@ export function App({
           <LudoBoard
             view={view}
             canMove={canMove}
+            pendingTokenId={moving?.tokenId}
+            previewSpace={preview.space}
             highlightedTokenId={hoveredMoveId}
             onSelectToken={handleMoveToken}
             callouts={callouts}
