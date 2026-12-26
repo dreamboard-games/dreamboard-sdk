@@ -10,7 +10,10 @@ import manifest from "../manifest";
 import game from "../app/game";
 import bundle from "../app/index";
 import clash from "./scenarios/clash";
-import { createDevelopmentSource } from "../ui/development-source";
+import {
+  createDevelopmentSource,
+  runBotStepForActiveSeat,
+} from "../ui/development-source";
 
 test("initializes a 2-player High Card Clash match with 3-card hands", async () => {
   const table = compileManifest(manifest).createInitialTable({
@@ -114,6 +117,33 @@ test("plays a complete 3-round bot match with runBotGame", async () => {
       0,
     ) ?? 0;
   expect(totalPoints).toBe(3);
+});
+
+test("runBotStepForActiveSeat answers for player-2 without switching human perspective", async () => {
+  const source = await createDevelopmentSource(new URLSearchParams());
+  const instance = createGameInstance<typeof game>()({ source });
+  try {
+    const firstCard = instance.view?.hand[0];
+    expect(firstCard).toBeDefined();
+    expect(
+      await instance.interactions
+        .get("play.playCard")
+        .submit({ cardId: firstCard!.id }),
+    ).toMatchObject({ accepted: true });
+
+    expect(instance.view?.activePlayerId).toBe("player-2");
+    expect(instance.view?.playerId).toBe("player-1");
+
+    const versionBeforeBot = source.inspect().version;
+    expect(await runBotStepForActiveSeat(source, versionBeforeBot)).toBe(true);
+
+    expect(instance.view?.playerId).toBe("player-1");
+    expect(instance.view?.round).toBe(2);
+    expect(instance.view?.lastClash?.round).toBe(1);
+    expect(await runBotStepForActiveSeat(source, versionBeforeBot)).toBe(false);
+  } finally {
+    instance.dispose();
+  }
 });
 
 test("the hosted entry excludes executable game and testing code", async () => {

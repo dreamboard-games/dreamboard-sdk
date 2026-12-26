@@ -35,7 +35,9 @@ async function assertNoOverflow(page: Page) {
 }
 
 async function assertTouchTargets(page: Page) {
-  const buttons = page.locator(".db-stage-buttons button, .clash-rules-button");
+  const buttons = page.locator(
+    ".db-stage-buttons button, .clash-rules-button, .clash-mode-button",
+  );
   const buttonCount = await buttons.count();
   expect(buttonCount).toBeGreaterThan(0);
   for (let i = 0; i < buttonCount; i += 1) {
@@ -100,7 +102,7 @@ for (const checkpoint of CHECKPOINTS) {
   });
 }
 
-test("plays all three rounds by switching seats in the local preview", async ({
+test("plays against the automatic bot opponent in live preview", async ({
   page,
   isMobile,
 }) => {
@@ -113,6 +115,54 @@ test("plays all three rounds by switching seats in the local preview", async ({
   });
 
   await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "vs Bot", exact: true }),
+  ).toBeVisible();
+  await assertNoOverflow(page);
+  await assertTouchTargets(page);
+
+  const handCards = page.locator('[data-zone="hand"] [data-card]');
+  await expect(handCards).toHaveCount(3);
+
+  const firstCard = page.locator(
+    '[data-zone="hand"] button[data-card="sun-6"]',
+  );
+  await expect(firstCard).toBeVisible();
+  await activateControl(firstCard, isMobile);
+
+  const playButton = page.getByRole("button", {
+    name: "Play card",
+    exact: true,
+  });
+  await expect(playButton).toBeEnabled();
+  await activateControl(playButton, isMobile);
+
+  // Bot (player-2) answers automatically and resolves Round 1 into Round 2.
+  await expect(page.getByText("Round 2/3", { exact: true })).toBeVisible({
+    timeout: 5_000,
+  });
+  await expect(handCards).toHaveCount(2);
+  await expect(page.getByText(/Round 1: You won/)).toBeVisible();
+  await assertNoOverflow(page);
+  expect(errors).toEqual([]);
+});
+
+test("plays all three rounds by switching seats in hot-seat mode", async ({
+  page,
+  isMobile,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console.error: ${message.text()}`);
+    }
+  });
+
+  await page.goto("/?bots=0");
+  await expect(
+    page.getByRole("button", { name: "Hot-seat", exact: true }),
+  ).toBeVisible();
   const handCards = page.locator('[data-zone="hand"] [data-card]');
   await expect(handCards).toHaveCount(3);
   await expect(page.locator('[data-zone="table"] [data-row-card]')).toHaveCount(
@@ -163,6 +213,16 @@ test("plays all three rounds by switching seats in the local preview", async ({
   await expect(
     page.getByRole("table", { name: "Final standings" }),
   ).toBeVisible();
+  await assertNoOverflow(page);
+
+  const playAgain = page.getByRole("button", {
+    name: "Play again",
+    exact: true,
+  });
+  await expect(playAgain).toBeVisible();
+  await activateControl(playAgain, isMobile);
+  await expect(page.getByText("Round 1/3", { exact: true })).toBeVisible();
+  await expect(handCards).toHaveCount(3);
   await assertNoOverflow(page);
   expect(errors).toEqual([]);
 });
