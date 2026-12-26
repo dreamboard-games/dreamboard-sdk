@@ -31,7 +31,7 @@ For an editor that renders only table regions and slots, import `@dreamboard-gam
 
 ## Choose a layout
 
-**Tier 1 — Standard table.** Start with `GameTable`. Choose displays for manifest zones and use its slots to add status, turn controls, actions, a footer, or custom player and zone renderers.
+**Tier 1: Standard table.** Start with `GameTable`. Choose displays for manifest zones and use its slots to add status, turn controls, actions, a footer, or custom player and zone renderers.
 
 ```tsx
 import { GameTable } from "./game";
@@ -47,7 +47,7 @@ export function App() {
 
 When customizing a zone with `TableZone`, use `renderPreview` to draw its inspected face separately from `renderCard`. This lets you show clean artwork during inspection while the table face reflects playability.
 
-**Tier 2 — Custom tabletop arrangement.** Use `TableLayout`, `TableBand`, `TableSlot` and `TableDock` for a different seating or lane arrangement. For a tile per player, the existing tile surface can be passed directly to the surface slot.
+**Tier 2: Custom tabletop arrangement.** Use `TableLayout`, `TableBand`, `TableSlot` and `TableDock` for a different seating or lane arrangement. For a tile per player, the existing tile surface can be passed directly to the surface slot.
 
 ```tsx
 import { TileTableSurface } from "@dreamboard-games/table";
@@ -58,7 +58,7 @@ export function App() {
 }
 ```
 
-**Tier 3 — Bespoke screen.** Combine game UI with bound controls such as `Hand`, `CardRow`, `CardPile`, `DrawPile`, `DropArea` and `CardControl`. The controls retain card gestures, touch browsing, keyboard actions and preview focus handling in custom layouts. This example displays the viewer’s own hand.
+**Tier 3: Bespoke screen.** Combine game UI with bound controls such as `Hand`, `CardRow`, `CardPile`, `DrawPile`, `DropArea` and `CardControl`. The controls retain card gestures, touch browsing, keyboard actions and preview focus handling in custom layouts. This example displays the viewer’s own hand.
 
 ```tsx
 import { Card, CardBack } from "@dreamboard-games/table";
@@ -83,7 +83,7 @@ Use `[data-phase]` on the table, `[data-zone-id]`, `[data-host-id]` and `[data-d
 
 The `@dreamboard-games/table/free-play` entrypoint supplies manual tabletop actions and UI slots for games that allow players to move pieces directly. A game can combine manual actions with its own rules in the same phase.
 
-Read the [component reference](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/docs/table) for gesture behavior, props and styling. The [reference games](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/examples/reference-games) show a trick-taking hand and a hex board with typed placement targets.
+Read the [component reference](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/docs/table) for gesture behavior, props and styling. The [reference games](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/examples/reference-games) show a cross-track Ludo board with tactile dice and tokens, a trick-taking hand, and a hex board with typed placement targets.
 
 ## Share the top row with Playtest controls
 
@@ -176,3 +176,7 @@ The toolbar icons were redrawn as simplified, single-color outlines on Lucide’
 
 - Draw adapts [Card Draw by Faithtoken](https://game-icons.net/1x1/faithtoken/card-draw.html), Discard adapts [Card Discard by Faithtoken](https://game-icons.net/1x1/faithtoken/card-discard.html), and Deal adapts [Poker Hand by Lorc](https://game-icons.net/1x1/lorc/poker-hand.html). The originals are from Game-icons.net under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Shuffle, Flip, Send to back and Return to hand adapt `cards_shuffle`, `card_flip`, `cards_under` and `cards_return` from [Kenney’s Board Game Icons](https://kenney.nl/assets/board-game-icons) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## License
+
+`@dreamboard-games/table` is licensed under the **PolyForm Shield License 1.0.0** ([LICENSE.md](https://github.com/dreamboard-games/dreamboard-sdk/blob/main/LICENSE.md)). It is source-available and free to use for building, modifying, and shipping your own board games and card games (commercial or personal), subject to a non-compete clause covering competing game authoring, publishing, hosting, play, or platform products.
