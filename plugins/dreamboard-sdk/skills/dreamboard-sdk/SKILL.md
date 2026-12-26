@@ -98,6 +98,22 @@ Use `[data-phase]`, `[data-zone-id]`, `[data-host-id]`, `[data-display]`, `[data
 - **Feedback, history, and endings**:
   - Show routine outcomes on the board with `BoardCallout` + `useBoardCallouts` (so callouts finish reading even when the next seat or bot acts), without dimming or blocking banners.
   - Render turn-grouped recaps with `MoveHistory`, and end-of-game standings with `Results`.
+- **Pending feedback**. Use the following pattern when the installed table binding exposes `useActionPreview`. Older versions can show status from `game.request` by matching operation and interaction ID.
+
+  **Show what the player chose to do, never what the rules decided.** Bound dice, actions, card taps and board targets show pending feedback automatically. Keep the confirmed view intact. For a custom board, bind one intent type to the table, then use the hook at the board root.
+
+  ```tsx
+  // In the game's shared table binding
+  type Intent = { tokenId: string; to: string };
+  const { GameProvider, useActionPreview } = createTable<typeof game, Intent>();
+
+  // In the board component, using the existing typed move and params
+  const preview = useActionPreview();
+  const play = preview.getSubmitHandler(move, params, { tokenId, to });
+  // Do highlight preview.active?.to while the command is pending.
+  // Don't remove a defender, change the score or advance the turn here.
+  ```
+
 - **Presentation and sound**:
   - Always pace atomic resolutions and no-move rolls with `usePresentation` (from `@dreamboard-games/table`) and `planPathBeats` (from `@dreamboard-games/sdk`, with `subject`, `remaining`, and `settleMs`). When an atomic reducer clears played cards/tricks or skips turns on a no-move dice roll, project `lastClash` or `lastMove` in the view and return `land` + `resolve` (or `pass-roll`) beats from `usePresentation` so players see opponent cards, dice landings, and round outcomes before the next turn starts.
   - Drive screens and viewer turn prompts from `phase`, `activePlayers`, and `isMyTurn` returned by `usePresentation`. Never mix presented `phase` with live `game.turn.isMyTurn` during turn handoffs.

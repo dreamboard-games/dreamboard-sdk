@@ -24,6 +24,7 @@ This is a standalone Dreamboard SDK game project. Follow the project layout, ver
 
 ## Presentation, drag-and-drop, and bot pacing rules
 
+- **Show what the player chose to do, never what the rules decided.** Bound controls show pending feedback automatically. For a custom destination, bind `createTable<typeof game, Intent>()` once and use its `useActionPreview()` at the board root. Keep scores, captures and dice values in the confirmed view.
 - **Pace atomic resolutions and no-move rolls with `usePresentation`:** Whenever an atomic reducer clears played cards/tricks or skips turns on a no-move dice roll, project `lastClash` or `lastMove` in the view and return `land` + `resolve` (or `pass-roll`) beats from `usePresentation`. Drive `view`, `phase`, `activePlayers`, and `isMyTurn` from `usePresentation` so players see opponent cards, dice landings, and round outcomes before the next turn starts.
 - **Wire `<DropArea>` onto card play zones:** Wrap every playable table or discard target in `<DropArea binding={{ interaction: "..." }} />` alongside `ActionDock` so players can drag-and-drop directly from `Hand` in addition to tap-to-play.
 - **Run local AI bot turns via `source.playBotTurn(strategyId, { playerId })`:** Use `source.playBotTurn(strategyId, { playerId })` for non-human seats in local dev/preview loops. It automatically awaits `usePresentation` settlement and acts for the target seat without switching or flickering the human player's perspective.

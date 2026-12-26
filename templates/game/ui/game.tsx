@@ -19,6 +19,8 @@ import {
 } from "@dreamboard-games/table";
 import type game from "../app/game";
 
+// For custom BoardToken moves, bind createTable<typeof game, Intent>()
+// and export useActionPreview here. Keep committed beats in usePresentation.
 export const { GameProvider, useGame, Hand, CardRow, DropArea } = createTable<
   typeof game
 >({

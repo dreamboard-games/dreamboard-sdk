@@ -517,6 +517,66 @@
     cursor: not-allowed;
     opacity: 0.55;
   }
+  .db-submit-status {
+    position: fixed;
+    z-index: 60;
+    top: max(0.75rem, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    background: var(--card-face);
+    color: var(--foreground, #192b35);
+    box-shadow: var(--elevation-lift);
+    font-size: var(--text-label);
+    pointer-events: none;
+  }
+
+  [data-pending-tap],
+  g[data-pending-target] {
+    outline: 3px dashed var(--selected);
+    outline-offset: 2px;
+  }
+
+  button.db-die[data-pending-roll] {
+    opacity: 1;
+    cursor: progress;
+  }
+
+  .db-pending-die {
+    display: grid;
+    place-items: center;
+    width: 80%;
+    height: 80%;
+    border-radius: 24%;
+    border: 1px solid var(--db-die-stroke);
+    background: var(--db-die-bg);
+    box-shadow: var(--elevation-rest);
+    color: var(--db-die-ink);
+    font-weight: 700;
+    font-size: calc(var(--db-die-size) * 0.48);
+    line-height: 1;
+    padding-block-end: 0.45em;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .db-pending-die {
+      animation: db-pending-tumble 540ms ease-in-out infinite;
+    }
+  }
+
+  @keyframes db-pending-tumble {
+    0% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: translateY(-12%) rotate(180deg);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+
   button.db-die[data-rollable="true"]:hover {
     transform: translateY(-2px);
     filter: drop-shadow(0 4px 6px rgb(0 24 35 / 0.16));

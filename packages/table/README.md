@@ -29,6 +29,26 @@ Import the compiled styles once in `ui/style.css`. If you use Tailwind, place it
 
 For an editor that renders only table regions and slots, import `@dreamboard-games/table/surface.css` to apply their geometry without loading the game controls or Tailwind styles.
 
+## Pending actions
+
+**Show what the player chose to do, never what the rules decided.** Bound dice, actions, card taps and board targets show pending feedback automatically. Keep the confirmed view intact. For a custom board, bind one intent type to the table, then use the hook at the board root.
+
+```tsx
+// In the game's shared table binding
+type Intent = { tokenId: string; to: string };
+const { GameProvider, useActionPreview } = createTable<typeof game, Intent>();
+
+// In the board component, using the existing typed move and params
+const preview = useActionPreview();
+const play = preview.getSubmitHandler(move, params, { tokenId, to });
+// Do highlight preview.active?.to while the command is pending.
+// Don't remove a defender, change the score or advance the turn here.
+```
+
+Attach `play` to the button's `onClick`. Use `preview.submit(move, params, intent)` instead if the caller handles the result. The provider holds one preview across control unmounts. A new frame, rejection, cleared request, provider change or seat change retires it. A manual submit with no visual owner gets a generic status. Keep dice on a stable `rollKey` until the confirmed roll changes it. Use `silent` when a separate beat owns the sound.
+
+A highlight needs no special animation logic. If a token actually moves before confirmation, keep one keyed `BoardToken` and call `preview.markDisplayed(step, remainingMs)` from its animation frame. On a matching consecutive frame, `preview.handoff` contains the displayed intent and the fourth argument to `usePresentation`'s planner identifies the request and displayed step. Match token and path before skipping started hops. Preserve remaining motion, captures, landing effects and other players' beats. See the [Ludo example](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/examples/reference-games/ludo/ui).
+
 ## Choose a layout
 
 **Tier 1: Standard table.** Start with `GameTable`. Choose displays for manifest zones and use its slots to add status, turn controls, actions, a footer, or custom player and zone renderers.

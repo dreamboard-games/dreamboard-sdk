@@ -1,3 +1,4 @@
+import { useControlPreview } from "./action-preview";
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
 import { useStagedCard, type CardTapMode } from "./table-stage";
@@ -13,6 +14,7 @@ import {
 } from "../runtime";
 import {
   useContext,
+  useId,
   useEffect,
   useState,
   type CSSProperties,
@@ -104,6 +106,9 @@ export function CardControl({
   const { actionLabel } = useInteractionPresentation();
   const staged = useStagedCard();
   const mode = tapMode ?? (staged ? "select" : "menu");
+  const origin = useId();
+  const request = useControlPreview(cardId);
+  const submitting = request.active?.origin === origin;
   const feedback = useGame((game) => game.feedback);
   const presentation = useCardPresentation(cardId);
   const card = presentation.card;
@@ -172,7 +177,9 @@ export function CardControl({
       ref={setAnchor}
       type="button"
       className={className}
-      disabled={disabled || gesture.isPending}
+      disabled={disabled || gesture.isPending || submitting}
+      aria-busy={submitting || gesture.isPending || undefined}
+      data-pending-tap={submitting || undefined}
       data-pending-move={gesture.isPending || undefined}
       data-drag-ghost={dragGhost || undefined}
       style={{
@@ -244,16 +251,21 @@ export function CardControl({
                 : "card.place",
               "light",
             );
-          if (mode !== "menu" && staged && input.selectionMode === "single")
-            staged.commit(candidate, pick);
-          else if (onChooseAction) onChooseAction(pick);
-          else if (
-            mode !== "menu" &&
-            input.selectionMode === "single" &&
-            pick.getInputs().length === 1
-          )
-            pick.getSubmitHandler({ [input.key]: cardId })();
-          else input.getSelectHandler(cardId)();
+          const choose = () => {
+            if (mode !== "menu" && staged && input.selectionMode === "single")
+              staged.commit(candidate, pick);
+            else if (onChooseAction) onChooseAction(pick);
+            else if (
+              mode !== "menu" &&
+              input.selectionMode === "single" &&
+              pick.getInputs().length === 1
+            )
+              pick.getSubmitHandler({ [input.key]: cardId })();
+            else input.getSelectHandler(cardId)();
+          };
+          // A custom handler can supply its own typed preview.
+          if (onChooseAction) choose();
+          else request.track(pick.id, origin, choose);
           return;
         }
         if (mode !== "menu" && staged) {

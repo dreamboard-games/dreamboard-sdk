@@ -1,8 +1,10 @@
+import { useControlPreview } from "./action-preview";
 import { useTableMessages } from "../table-locale";
 import type { RuntimeBoardTarget } from "@dreamboard-games/sdk";
 import { useGame, useDropArea } from "../runtime";
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -67,6 +69,9 @@ export function BoardTargets({
   const dropTargets = useGame((game) => game.drag.getDropTargets()).filter(
     (target): target is DropTarget => "valueKind" in target,
   );
+  const origin = useId();
+  const preview = useControlPreview(boardId);
+  const interactions = useGame((game) => game.interactions);
   const viewport = useGame((game) => game.viewport);
   const surface = useRef<SVGSVGElement>(null);
   const [screenScale, setScreenScale] = useState(1);
@@ -175,10 +180,22 @@ export function BoardTargets({
     // An ambiguous visual destination must be bound to an explicit route.
     return matches.length === 1 ? matches[0] : null;
   }
-  function control(target: Space | Edge | Vertex, label: string) {
+  function control(
+    kind: "space" | "edge" | "vertex",
+    target: Space | Edge | Vertex,
+    label: string,
+  ) {
     // SVG groups do not accept the native button type.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Strip the native button type before spreading props on an SVG group.
     const { disabled, type: _type, onClick, ...data } = target.getTargetProps();
+    const key = data["data-interaction"];
+    const id = `${origin}-${kind}-${target.id}`;
+    const pending = preview.active?.origin === id;
+    function choose() {
+      const action = typeof key === "string" && interactions.find(key);
+      if (action) preview.track(action.id, id, onClick);
+      else onClick();
+    }
     return {
       ...data,
       role: "button",
@@ -187,15 +204,17 @@ export function BoardTargets({
       },
       tabIndex: disabled ? -1 : 0,
       "aria-disabled": disabled,
+      "aria-busy": pending || undefined,
+      "data-pending-target": pending || undefined,
       "aria-pressed": target.getIsSelected(),
       "aria-label": targetLabel?.(target) ?? label,
       onClick: () => {
-        if (!disabled) onClick();
+        if (!disabled) choose();
       },
       onKeyDown: (event: React.KeyboardEvent<SVGGElement>) => {
         if (!disabled && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
-          onClick();
+          choose();
         }
       },
       onPointerDown: (event: React.PointerEvent<SVGGElement>) => {
@@ -248,6 +267,7 @@ export function BoardTargets({
             key={space.id}
             dropTarget={dropTarget("space", space.id)}
             {...control(
+              "space",
               space,
               "name" in space.data && typeof space.data.name === "string"
                 ? space.data.name
@@ -269,7 +289,7 @@ export function BoardTargets({
           <DropControl
             key={edge.id}
             dropTarget={dropTarget("edge", edge.id)}
-            {...control(edge, text.edge(index + 1))}
+            {...control("edge", edge, text.edge(index + 1))}
             data-target-kind="edge"
           >
             {edge.getIsSelectable() && (
@@ -291,7 +311,7 @@ export function BoardTargets({
           <DropControl
             key={vertex.id}
             dropTarget={dropTarget("vertex", vertex.id)}
-            {...control(vertex, text.vertex(index + 1))}
+            {...control("vertex", vertex, text.vertex(index + 1))}
             data-target-kind="vertex"
           >
             {vertex.getIsSelectable() && (
