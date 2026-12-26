@@ -256,6 +256,16 @@ summary:focus-visible {
   cursor: pointer;
 }
 
+.ludo-token--approaching {
+  translate: -36px 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ludo-token [data-token-id] {
+    transition: translate 120ms ease-out;
+  }
+}
+
 .ludo-dest-ring {
   cursor: pointer;
 }
@@ -1066,5 +1076,66 @@ summary:focus-visible {
   .ludo-header-btn,
   .ludo-die-well {
     transition: none;
+  }
+}
+
+/* An unresolved die has no pips. Slow the toss to a gentle rock on long waits. */
+.ludo-tumble {
+  display: grid;
+  place-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(#fff8e8, #e6cea2);
+  color: #422413;
+  box-shadow: 0 0.2rem #b29462;
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ludo-move-btn[aria-busy] {
+  outline: 2px dashed #f4dc9c;
+  outline-offset: 2px;
+}
+
+.ludo-hearth-controls button[aria-disabled] {
+  cursor: wait;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ludo-tumble {
+    animation:
+      ludo-toss 0.5s ease-in-out 3,
+      ludo-rock 1.2s ease-in-out 1.5s infinite alternate;
+  }
+
+  .ludo-waiting {
+    animation: ludo-fade-in 0.25s ease-out;
+  }
+}
+
+@keyframes ludo-toss {
+  0% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: translateY(-0.45rem) rotate(180deg) rotateX(55deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ludo-rock {
+  to {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes ludo-fade-in {
+  from {
+    opacity: 0;
   }
 }

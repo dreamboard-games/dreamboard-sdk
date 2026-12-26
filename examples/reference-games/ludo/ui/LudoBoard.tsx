@@ -104,6 +104,8 @@ function SafeStarMark({ x, y }: { readonly x: number; readonly y: number }) {
 export function LudoBoard({
   view,
   canMove,
+  pendingTokenId,
+  previewSpace,
   highlightedTokenId,
   onSelectToken,
   callouts,
@@ -111,6 +113,8 @@ export function LudoBoard({
 }: {
   readonly view: GameView;
   readonly canMove: boolean;
+  readonly pendingTokenId?: string;
+  readonly previewSpace?: string;
   readonly highlightedTokenId: string | null;
   readonly onSelectToken: (tokenId: GameView["tokens"][number]["id"]) => void;
   readonly callouts: readonly LudoCallout[];
@@ -874,7 +878,12 @@ export function LudoBoard({
             <g className="ludo-tokens-layer">
               {view.tokens.map((token) => {
                 const visual = SEAT_VISUALS[token.seat];
-                const base = spaceCoords(token.spaceId);
+                const pending = token.id === pendingTokenId;
+                const target = pending ? previewSpace : undefined;
+                const base = spaceCoords(target ?? token.spaceId);
+                // Keep an occupant visible until the confirmed landing. Offset
+                // only the artwork so the BoardToken retains its hop target.
+                const sharedTarget = target && tokensBySpace.has(target);
                 const group = tokensBySpace.get(token.spaceId) ?? [token];
                 const indexInSpace = group.findIndex((t) => t.id === token.id);
                 const count = group.length;
@@ -886,7 +895,7 @@ export function LudoBoard({
                 );
                 const legalMove = legalByTokenId.get(token.id) ?? null;
                 const isLegal = legalMove !== null;
-                const isFocused = focusedTokenId === token.id;
+                const isFocused = isLegal && focusedTokenId === token.id;
                 const tokenScale = count > 1 ? 0.8 : 1;
                 const countdown =
                   stepCountdown?.tokenId === token.id
@@ -897,8 +906,8 @@ export function LudoBoard({
                   <BoardToken
                     key={token.id}
                     as="g"
-                    x={base.x + dx}
-                    y={base.y + dy}
+                    x={target ? base.x : base.x + dx}
+                    y={target ? base.y : base.y + dy}
                     motion="hop"
                     lift={28}
                     duration={0.2}
@@ -915,6 +924,11 @@ export function LudoBoard({
                       data-token-id={token.id}
                       data-token-seat={token.seat}
                       data-token-space={token.spaceId}
+                      data-preview-space={target}
+                      className={
+                        sharedTarget ? "ludo-token--approaching" : undefined
+                      }
+                      aria-busy={pending || undefined}
                       data-legal-token={isLegal ? "true" : undefined}
                       data-capture-token={
                         legalMove && legalMove.captureCount > 0
@@ -929,6 +943,16 @@ export function LudoBoard({
                         isLegal ? () => setHoveredTokenId(null) : undefined
                       }
                     >
+                      {pending && (
+                        <circle
+                          r={44}
+                          fill="none"
+                          stroke={visual.deep}
+                          strokeWidth={7}
+                          strokeDasharray="12 6"
+                          pointerEvents="none"
+                        />
+                      )}
                       {/* Warm-gold breathing ring for legal moves */}
                       {isLegal && (
                         <circle
