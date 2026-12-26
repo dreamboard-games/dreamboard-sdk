@@ -98,9 +98,13 @@ test.describe("Ludo responsive tabletop UI", () => {
     const die = page.locator("[data-roll-seq]");
     await expect(die).toHaveAttribute("data-roll-seq", "0");
     await activate(rollButton, isMobile);
-    // The seeded three leaves Red in the yard and passes play to Blue.
+    // The seeded three leaves Red in the yard, displays pass feedback, then hands off to Blue.
     await expect(die).toHaveAttribute("data-roll-seq", "1");
     await expect(page.getByLabel("Ludo die: 3", { exact: true })).toBeVisible();
+    await expect(page.getByText("You rolled 3. No legal move.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Play as Blue" }),
+    ).toHaveCount(0);
     await expect(page.getByText("Waiting for Blue to roll…")).toBeVisible();
     await activate(
       page.getByRole("button", { name: "Play as Blue" }),
@@ -168,15 +172,34 @@ test.describe("Ludo responsive tabletop UI", () => {
 
     // Take Red's opening turn (including any bonus move/roll if Red rolls a 6).
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      if (await rollButton.isEnabled()) {
+      if ((await rollButton.isVisible()) && (await rollButton.isEnabled())) {
+        const beforeSeq = (await die.getAttribute("data-roll-seq")) ?? "";
         await activate(rollButton, isMobile);
+        await expect(die).not.toHaveAttribute("data-roll-seq", beforeSeq);
       }
       const moveChoice = page.locator("[data-token-choice]").first();
+      await expect
+        .poll(
+          async () => {
+            if (await moveChoice.isVisible()) return "move";
+            if (
+              await page
+                .getByText(/No legal move\.|Turn lost!|\(Bot\)/)
+                .isVisible()
+            ) {
+              return "passed";
+            }
+            return "rolling";
+          },
+          { timeout: 5_000 },
+        )
+        .not.toBe("rolling");
       if (await moveChoice.isVisible()) {
         await activate(moveChoice, isMobile);
+        await expect(rollButton).toBeEnabled({ timeout: 5_000 });
         continue;
       }
-      if (!(await rollButton.isEnabled())) break;
+      break;
     }
 
     const seqAfterRed = Number(await die.getAttribute("data-roll-seq"));
@@ -188,7 +211,7 @@ test.describe("Ludo responsive tabletop UI", () => {
     );
 
     // Wait for Blue, Yellow, and Green bots to complete their turns and return to Red.
-    await expect(rollButton).toBeEnabled({ timeout: 20_000 });
+    await expect(rollButton).toBeEnabled({ timeout: 25_000 });
     const seqAfterBots = Number(await die.getAttribute("data-roll-seq"));
     expect(seqAfterBots).toBeGreaterThanOrEqual(seqAfterRed + 3);
     await assertNoOverflow(page);

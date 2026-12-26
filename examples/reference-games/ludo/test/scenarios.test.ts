@@ -23,7 +23,10 @@ import {
   computeLegalMovesFromTokens,
   type TokenSnapshot,
 } from "../app/rules.ts";
-import { createDevelopmentSource } from "../ui/development-source.ts";
+import {
+  createDevelopmentSource,
+  runBotStepForActiveSeat,
+} from "../ui/development-source.ts";
 import ludoScenario, { move, roll } from "./scenarios/ludo.scenario.ts";
 
 test("canonical full-match scenario replays deterministically to four-token victory", async () => {
@@ -264,12 +267,27 @@ test("four tactical bots complete a full Ludo match via runBotGame", async () =>
   assert.equal(result.terminal?.standings[0]?.score, 4);
 });
 
-test("development source resolves checkpoints and defaults to live 4-player match", async () => {
+test("development source resolves checkpoints, runs bot turns via playBotTurn, and defaults to live 4-player match", async () => {
   const live = await createDevelopmentSource(new URLSearchParams());
   try {
     assert.equal(live.inspect().players.length, 4);
     assert.equal(live.inspect().me, "player-1");
     assert.equal(live.inspect().frame.flow.currentPhase, "rolling");
+
+    // Human seat is active: runBotStepForActiveSeat must not act for player-1.
+    assert.equal(await runBotStepForActiveSeat(live), false);
+
+    // Advance past Red's opening pass roll so Blue becomes active, then let Blue bot step.
+    live.setRngQueue([3, 4]);
+    const redRoll = await live.apply(roll(0));
+    assert.equal(redRoll.accepted, true);
+    assert.deepEqual(live.inspect().frame.flow.activePlayers, ["player-2"]);
+
+    const versionBeforeBot = live.inspect().version;
+    assert.equal(await runBotStepForActiveSeat(live, versionBeforeBot), true);
+    assert.equal(live.inspect().me, "player-1");
+    assert.equal(live.inspect().version, versionBeforeBot + 1);
+    assert.deepEqual(live.inspect().frame.flow.activePlayers, ["player-3"]);
   } finally {
     live.dispose();
   }

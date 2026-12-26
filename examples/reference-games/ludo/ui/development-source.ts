@@ -1,11 +1,6 @@
-import {
-  computePluginActionSetVersion,
-  materializePluginGameplayFrame,
-} from "@dreamboard-games/sdk";
 import { localSource, scenarioSource } from "@dreamboard-games/sdk/testing";
 import game from "../app/game";
 import bundle from "../app/index";
-import { ids } from "../app/manifest";
 import ludoScenario from "../test/scenarios/ludo.scenario";
 
 export const SCENARIOS = {
@@ -54,7 +49,6 @@ export async function runBotStepForActiveSeat(
   expectedVersion?: number,
   strategyId = "tactical",
 ): Promise<boolean> {
-  if (!bundle.decideBot) return false;
   const snapshot = source.inspect();
   if (expectedVersion !== undefined && snapshot.version !== expectedVersion) {
     return false;
@@ -64,72 +58,8 @@ export async function runBotStepForActiveSeat(
   const activeId = snapshot.frame.flow.activePlayers[0];
   if (!activeId || activeId === snapshot.me) return false;
 
-  const playerIds = snapshot.players.map((player) => player.playerId);
-  const seatIndex = playerIds.indexOf(activeId);
-  if (seatIndex < 0) return false;
-
-  const sessionId = "local-bot-projection";
-  const checkpoint = source.checkpoint();
-  const projection = bundle.project({
-    state: checkpoint.state,
-    playerIds: [activeId],
-    referenceBasis: {
-      sessionId,
-      version: snapshot.version,
-    },
+  const outcome = await source.playBotTurn(strategyId, {
+    playerId: activeId,
   });
-  const provisional = materializePluginGameplayFrame({
-    players: playerIds,
-    currentPhase: checkpoint.state.domain.flow.currentPhase,
-    activePlayers: projection.schedulerFlow?.activePlayerIds ?? [],
-    dynamicProjection: projection,
-    perspectivePlayerId: activeId,
-    sessionId,
-    version: snapshot.version,
-    actionSetVersion: "pending",
-  });
-  const frame = {
-    ...provisional,
-    basis: {
-      ...provisional.basis,
-      actionSetVersion: computePluginActionSetVersion({
-        version: snapshot.version,
-        availableInteractions: provisional.availableInteractions,
-      }),
-    },
-  };
-
-  const decision = bundle.decideBot({ strategyId, frame });
-  if (!decision) return false;
-
-  if (
-    decision.interactionId === "roll" ||
-    decision.interactionId === "rolling.roll"
-  ) {
-    const result = await source.apply({
-      actor: { seat: seatIndex },
-      interactionId: "roll",
-      params: {},
-    });
-    return result.accepted;
-  }
-
-  if (
-    (decision.interactionId === "moveToken" ||
-      decision.interactionId === "moving.moveToken") &&
-    typeof decision.params === "object" &&
-    decision.params !== null &&
-    "tokenId" in decision.params
-  ) {
-    const parsedTokenId = ids.pieceId.safeParse(decision.params.tokenId);
-    if (!parsedTokenId.success) return false;
-    const result = await source.apply({
-      actor: { seat: seatIndex },
-      interactionId: "moveToken",
-      params: { tokenId: parsedTokenId.data },
-    });
-    return result.accepted;
-  }
-
-  return false;
+  return Boolean(outcome?.result.accepted);
 }

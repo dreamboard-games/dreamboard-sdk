@@ -27,42 +27,125 @@ function planLudoBeats(
   next: GameView,
 ): readonly PresentationBeat<GameView>[] {
   const move = next.lastMove;
-  if (!move || move.seq === previous.lastMove?.seq) return [];
-  if (move.kind !== "move" || !move.tokenId || move.path.length === 0) {
-    return [];
+  const hasNewMove = Boolean(move && move.seq !== previous.lastMove?.seq);
+
+  if (hasNewMove && move) {
+    const actorSeatIndex = Math.max(
+      0,
+      next.playerIds.indexOf(move.actorId),
+    ) as SeatIndex;
+
+    // Case 1: Pass roll (no legal move)
+    if (move.kind === "noMove") {
+      return [
+        {
+          id: `ludo-pass-${move.seq}`,
+          durationMs: 900,
+          blocking: true,
+          cue: "dice.roll",
+          phase: "rolling",
+          subject: move.actorId,
+          view: {
+            ...next,
+            activePlayerId: move.actorId,
+            activePlayerIndex: actorSeatIndex,
+            turnNumber: previous.turnNumber,
+            currentRoll: move.roll,
+            lastRollValue: move.roll,
+            rollSeq: next.rollSeq,
+            lastMove: move,
+            legalMoves: [],
+          },
+        },
+      ];
+    }
+
+    // Case 2: Triple-six forfeit
+    if (move.kind === "tripleSix") {
+      return [
+        {
+          id: `ludo-triple-six-${move.seq}`,
+          durationMs: 1100,
+          blocking: true,
+          cue: "dice.roll",
+          phase: "rolling",
+          subject: move.actorId,
+          view: {
+            ...next,
+            activePlayerId: move.actorId,
+            activePlayerIndex: actorSeatIndex,
+            turnNumber: previous.turnNumber,
+            currentRoll: move.roll,
+            lastRollValue: move.roll,
+            rollSeq: next.rollSeq,
+            lastMove: move,
+            legalMoves: [],
+          },
+        },
+      ];
+    }
+
+    // Case 4: Token move (hop-by-hop motion)
+    if (move.kind === "move" && move.tokenId && move.path.length > 0) {
+      const movingTokenId = move.tokenId;
+      const captured = move.captured;
+      const settleMs = move.captured || move.reachedHome ? 380 : 180;
+
+      return planPathBeats<GameView, string>({
+        path: move.path,
+        idPrefix: `ludo-move-${move.seq}`,
+        stepMs: 165,
+        settleMs,
+        cue: "piece.hop",
+        haptic: "tick",
+        subject: movingTokenId,
+        viewAt(spaceId, index) {
+          const isFinalStep = index === move.path.length - 1;
+          return {
+            ...next,
+            activePlayerId: move.actorId,
+            activePlayerIndex: actorSeatIndex,
+            turnNumber: previous.turnNumber,
+            currentRoll: move.roll,
+            tokens: next.tokens.map((token) => {
+              if (token.id === movingTokenId) {
+                return {
+                  ...token,
+                  spaceId: spaceId as GameView["tokens"][number]["spaceId"],
+                };
+              }
+              // Keep captured token on the landing square until the final hop lands.
+              if (captured && !isFinalStep && token.id === captured.tokenId) {
+                return { ...token, spaceId: captured.fromSpace };
+              }
+              return token;
+            }),
+          };
+        },
+      });
+    }
   }
 
-  const movingTokenId = move.tokenId;
-  const captured = move.captured;
+  // Case 3: Roll that opened legal moves
+  if (
+    next.rollSeq !== previous.rollSeq &&
+    next.currentRoll !== null &&
+    next.legalMoves.length > 0
+  ) {
+    return [
+      {
+        id: `ludo-roll-${next.rollSeq}`,
+        durationMs: 650,
+        blocking: true,
+        cue: "dice.roll",
+        phase: "moving",
+        subject: next.activePlayerId,
+        view: next,
+      },
+    ];
+  }
 
-  return planPathBeats<GameView, string>({
-    path: move.path,
-    idPrefix: `ludo-move-${move.seq}`,
-    stepMs: 165,
-    settleMs: 140,
-    cue: "piece.hop",
-    haptic: "tick",
-    subject: movingTokenId,
-    viewAt(spaceId, index) {
-      const isFinalStep = index === move.path.length - 1;
-      return {
-        ...next,
-        tokens: next.tokens.map((token) => {
-          if (token.id === movingTokenId) {
-            return {
-              ...token,
-              spaceId: spaceId as GameView["tokens"][number]["spaceId"],
-            };
-          }
-          // Keep captured token on the landing square until the final hop lands.
-          if (captured && !isFinalStep && token.id === captured.tokenId) {
-            return { ...token, spaceId: captured.fromSpace };
-          }
-          return token;
-        }),
-      };
-    },
-  });
+  return [];
 }
 
 function buildMoveHistoryGroups(
@@ -293,14 +376,29 @@ export function App({
     botSettledCount,
   ]);
 
-  // Derive on-board callout from latest committed move
+  // Derive on-board callout from presented move so it stays synchronized with beats
   const latestCallout = useMemo<LudoCallout | null>(() => {
-    const move = game.view?.lastMove;
-    if (!move || !game.view) return null;
+    const move = view?.lastMove;
+    if (!move || !view) return null;
+    if (move.kind === "noMove") {
+      const seat = Math.max(
+        0,
+        view.playerIds.indexOf(move.actorId),
+      ) as SeatIndex;
+      const startTrack = `track-${seat * 13}`;
+      const pos = spaceCoords(startTrack);
+      return {
+        key: `callout-${move.seq}`,
+        text: `Rolled ${move.roll} · pass`,
+        x: pos.x,
+        y: pos.y,
+        tone: "neutral",
+      };
+    }
     if (move.kind === "tripleSix") {
       const seat = Math.max(
         0,
-        game.view.playerIds.indexOf(move.actorId),
+        view.playerIds.indexOf(move.actorId),
       ) as SeatIndex;
       const startTrack = `track-${seat * 13}`;
       const pos = spaceCoords(startTrack);
@@ -343,7 +441,7 @@ export function App({
       }
     }
     return null;
-  }, [game.view]);
+  }, [view]);
 
   const callouts = useBoardCallouts(latestCallout, {
     ttlMs: 2200,
@@ -399,22 +497,45 @@ export function App({
 
   const historyGroups = buildMoveHistoryGroups(view, playerName);
 
+  const isPassBeat = Boolean(beat?.id.startsWith("ludo-pass-"));
+  const isTripleSixBeat = Boolean(beat?.id.startsWith("ludo-triple-six-"));
+  const isRollBeat = Boolean(beat?.id.startsWith("ludo-roll-"));
+  const isMoveBeat = Boolean(beat?.id.startsWith("ludo-move-"));
+  const activeActorLabel =
+    botsEnabled && view.activePlayerId !== me.id
+      ? `${activeVisual.name} (Bot)`
+      : activeVisual.name;
+
   const promptText =
-    phase === "gameOver"
-      ? (view.outcome?.reason.message ?? "Game complete.")
-      : canRoll
-        ? view.consecutiveSixes > 0
-          ? `Bonus roll! Tap the die (${view.consecutiveSixes} six${view.consecutiveSixes > 1 ? "es" : ""} in a row).`
-          : "Your turn. Roll the die."
-        : canMove
-          ? `Rolled ${view.currentRoll}. Pick a highlighted token.`
-          : phase === "moving"
-            ? botsEnabled && view.activePlayerId !== me.id
-              ? `${activeVisual.name} (Bot) rolled ${view.currentRoll} and is choosing a token…`
-              : `${activeVisual.name} rolled ${view.currentRoll} and is choosing a token…`
-            : botsEnabled && view.activePlayerId !== me.id
-              ? `${activeVisual.name} (Bot) is rolling…`
-              : `Waiting for ${activeVisual.name} to roll…`;
+    isPassBeat && view.lastMove?.kind === "noMove"
+      ? view.lastMove.actorId === me.id
+        ? `You rolled ${view.lastMove.roll}. No legal move.`
+        : `${activeActorLabel} rolled ${view.lastMove.roll}. No legal move.`
+      : isTripleSixBeat && view.lastMove?.kind === "tripleSix"
+        ? view.lastMove.actorId === me.id
+          ? "You rolled 3 sixes. Turn lost!"
+          : `${activeActorLabel} rolled 3 sixes. Turn lost!`
+        : isRollBeat && view.currentRoll !== null
+          ? view.activePlayerId === me.id
+            ? `You rolled ${view.currentRoll}.`
+            : `${activeActorLabel} rolled ${view.currentRoll}.`
+          : isMoveBeat
+            ? view.activePlayerId === me.id
+              ? "Moving token…"
+              : `${activeActorLabel} moving token…`
+            : phase === "gameOver"
+              ? (view.outcome?.reason.message ?? "Game complete.")
+              : canRoll
+                ? view.consecutiveSixes > 0
+                  ? `Bonus roll! Tap the die (${view.consecutiveSixes} six${view.consecutiveSixes > 1 ? "es" : ""} in a row).`
+                  : "Your turn. Roll the die."
+                : canMove
+                  ? `Rolled ${view.currentRoll}. Pick a highlighted token.`
+                  : phase === "moving"
+                    ? `${activeActorLabel} rolled ${view.currentRoll} and is choosing a token…`
+                    : botsEnabled && view.activePlayerId !== me.id
+                      ? `${activeVisual.name} (Bot) is rolling…`
+                      : `Waiting for ${activeVisual.name} to roll…`;
 
   const stepCountdown =
     beat?.subject && typeof beat.remaining === "number"
@@ -604,6 +725,14 @@ export function App({
             ) : (
               <span className="ludo-done-chip">Match complete</span>
             )
+          ) : isPassBeat || isTripleSixBeat ? (
+            <button type="button" className="ludo-roll-btn" disabled>
+              Passing turn…
+            </button>
+          ) : isRollBeat ? (
+            <button type="button" className="ludo-roll-btn" disabled>
+              Rolled {view.currentRoll}…
+            </button>
           ) : !botsEnabled &&
             onSeatChange &&
             !busy &&
