@@ -15,6 +15,7 @@ npx giget@3.3.1 gh:dreamboard-games/dreamboard-sdk/templates/game#main my-game
 cd my-game
 pnpm install
 pnpm check
+pnpm exec playwright install chromium
 pnpm test:browser
 pnpm dev
 ```

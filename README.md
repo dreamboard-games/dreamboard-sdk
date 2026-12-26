@@ -21,11 +21,12 @@ npx giget@3.3.1 gh:dreamboard-games/dreamboard-sdk/templates/game#main my-game
 cd my-game
 pnpm install
 pnpm check
+pnpm exec playwright install chromium
 pnpm test:browser
 pnpm dev
 ```
 
-If Playwright Chromium is not installed on your machine yet, run `pnpm exec playwright install chromium` before `pnpm test:browser`. See [templates/game/README.md](templates/game/README.md) for the starter layout and scenario URLs.
+See [templates/game/README.md](templates/game/README.md) for the starter layout and scenario URLs.
 
 ### What you get out of the box
 
@@ -125,10 +126,10 @@ You can also load `plugins/dreamboard/` as a native Antigravity plugin under `.a
 
 ## Repository development & commands
 
-Use Node 24+ and pnpm 10.4.1 when contributing to or verifying this monorepo:
+Use Node 26 and pnpm 10.4.1 when contributing to or verifying this monorepo:
 
 ```sh
-corepack pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile
 pnpm check
 pnpm ui dev --game ludo
 ```

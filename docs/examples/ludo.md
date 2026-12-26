@@ -6,6 +6,11 @@ pnpm ui test --game ludo
 pnpm reference ludo
 ```
 
+Open the local URL and select **Play as Blue** after Red's opening roll to
+continue the same match. To try a capture, append
+`?scenario=ludo&at=capture-ready&as=player-1` to the URL. Add
+`&devtools=1` to show seat selection and JSON save and restore controls.
+
 Read the [rules](../../examples/reference-games/ludo/rule.md),
 [board topology](../../examples/reference-games/ludo/app/board-topology.ts),
 [game definition](../../examples/reference-games/ludo/app/game.ts),

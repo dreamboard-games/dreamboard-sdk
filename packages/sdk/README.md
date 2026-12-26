@@ -22,7 +22,12 @@ To bootstrap a complete runnable game project (with reducer, mobile-first table 
 
 ```sh
 npx giget@3.3.1 gh:dreamboard-games/dreamboard-sdk/templates/game#main my-game
-cd my-game && pnpm install && pnpm check && pnpm test:browser && pnpm dev
+cd my-game
+pnpm install
+pnpm check
+pnpm exec playwright install chromium
+pnpm test:browser
+pnpm dev
 ```
 
 ## Entry points
@@ -30,7 +35,7 @@ cd my-game && pnpm install && pnpm check && pnpm test:browser && pnpm dev
 | Entry point                     | Purpose                                                                                                                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@dreamboard-games/sdk`         | Framework-free gameplay instances, sources (`iframeSource`, `hostSource`), optional UI features, and canonical host protocol schemas.                                      |
-| `@dreamboard-games/sdk/react`   | Typed React `GameProvider`, selectors, subscriptions, and card gesture/drop-area hooks (`createGameHook`, `useCardGesture`, `useDropArea`, `useMarqueeSelection`).         |
+| `@dreamboard-games/sdk/react`   | Use `createGameHook` to bind `GameProvider`, selectors, `useCardGesture`, and `useDropArea`. The entry point also exports `useMarqueeSelection`.                           |
 | `@dreamboard-games/sdk/reducer` | Manifest compilation, deterministic game authoring (`createGame`, `defineTopologyManifest`, `compileManifest`, `defineBots`, `createReducerBundle`), and runner contracts. |
 | `@dreamboard-games/sdk/testing` | Browser-safe local execution (`localSource`, `scenarioSource`), replay, inspection, bounded exploration, and automated bot matches (`runBotGame`).                         |
 
@@ -102,7 +107,7 @@ export default play.define({
       reduce({ tx, input, q }) {
         tx.moveComponentToZone({
           componentId: input.params.cardId,
-          to: { zoneId: "trick" },
+          to: { zoneId: "table" },
           playedBy: input.playerId,
         });
         tx.patchPhaseState({ leadCardId: input.params.cardId });
@@ -174,24 +179,23 @@ A missing, extra, or misspelled phase key fails to typecheck at `game.assemble` 
 
 ## Bots and local testing
 
-Register bot personalities with `defineBots` and attach them to `createReducerBundle`:
+The [High Card Clash starter](https://github.com/dreamboard-games/dreamboard-sdk/tree/main/templates/game) exposes each hand card’s rank and suit in its player view. Its bot scores legal plays by rank and breaks ties in favor of Sun.
 
 ```ts
 import { createReducerBundle, defineBots } from "@dreamboard-games/sdk/reducer";
 import game from "./game";
-import { RANK_VALUE } from "./rules";
 
-const botStrategies = defineBots(game, {
+export const botStrategies = defineBots(game, {
   resolve: { card: (view) => view.hand },
   strategies: [
     {
-      id: "moon-chaser",
-      name: "Moon Chaser",
-      description: "Passes low cards and plays high to win tricks.",
+      id: "high-card",
+      name: "High Card",
+      description:
+        "Plays the highest-rank card available, preferring sun on ties.",
       score: {
-        "passing.submit": ({ cards }) =>
-          -cards.reduce((sum, c) => sum + RANK_VALUE[c.properties.rank], 0),
-        "playing.playCard": ({ card }) => RANK_VALUE[card.properties.rank],
+        "play.playCard": ({ card }) =>
+          card.properties.rank * 10 + (card.properties.suit === "sun" ? 1 : 0),
       },
     },
   ],
@@ -200,7 +204,7 @@ const botStrategies = defineBots(game, {
 export default createReducerBundle(game, { botStrategies });
 ```
 
-Test rules, bots, and authored checkpoints locally with `localSource`, `scenarioSource`, and `runBotGame` from `@dreamboard-games/sdk/testing`:
+Play one turn with `localSource` or a complete match with `runBotGame`. Pass a single strategy ID to use the same bot for both seats.
 
 ```ts
 import assert from "node:assert/strict";
@@ -208,10 +212,10 @@ import { localSource, runBotGame } from "@dreamboard-games/sdk/testing";
 import game from "../app/game";
 import bundle from "../app/index";
 
-const source = await localSource(game, { bundle, players: 4, seed: 7 });
+const source = await localSource(game, { bundle, players: 2, seed: 7 });
 try {
   source.switchSeat("player-1");
-  const turn = await source.playBotTurn("moon-chaser");
+  const turn = await source.playBotTurn("high-card");
   assert.equal(turn?.result.accepted, true);
 } finally {
   source.dispose();
@@ -219,11 +223,12 @@ try {
 
 const match = await runBotGame(game, {
   bundle,
-  players: 4,
+  players: 2,
   seed: 11,
-  bots: { default: "moon-chaser" },
+  strategies: "high-card",
 });
-assert.equal(match.terminal !== null, true);
+assert.equal(match.completed, true);
+assert.equal(match.terminal?.reason.code, "MATCH_COMPLETE");
 ```
 
 ## UI bindings and optional features
