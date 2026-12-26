@@ -54,7 +54,7 @@ function DirectionArrow({
       transform={`translate(${x} ${y}) rotate(${rotation})`}
       aria-hidden="true"
     >
-      <path d="M-16,-12 L6,0 L-16,12 L-10,0 Z" fill={color} opacity={0.78} />
+      <path d="M-16,-11 L7,0 L-16,11 L-9.5,0 Z" fill={color} opacity={0.82} />
     </g>
   );
 }
@@ -62,19 +62,40 @@ function DirectionArrow({
 function SafeStarMark({ x, y }: { readonly x: number; readonly y: number }) {
   return (
     <g transform={`translate(${x} ${y})`} aria-hidden="true">
+      {/* Subtle embossed inlay shadow */}
+      <circle
+        cx={0}
+        cy={1.2}
+        r={28}
+        fill="none"
+        stroke="#fff9eb"
+        strokeWidth={2.2}
+        opacity={0.7}
+      />
       <circle
         cx={0}
         cy={0}
-        r={26}
+        r={27}
+        fill="#ead7ae"
+        fillOpacity={0.42}
+        stroke="#b88e3d"
+        strokeWidth={2.2}
+      />
+      <circle
+        cx={0}
+        cy={0}
+        r={22}
         fill="none"
-        stroke="#b89246"
-        strokeWidth={2.4}
-        opacity={0.55}
+        stroke="#c9a24f"
+        strokeWidth={1}
+        opacity={0.58}
       />
       <polygon
-        points="0,-20 5.5,-6.4 20,-5.8 8.4,3.4 12.4,17.8 0,9.4 -12.4,17.8 -8.4,3.4 -20,-5.8 -5.5,-6.4"
-        fill="#c89a3c"
-        opacity={0.72}
+        points="0,-19 5.2,-6.1 19,-5.5 8,3.2 11.8,16.8 0,8.8 -11.8,16.8 -8,3.2 -19,-5.5 -5.2,-6.1"
+        fill="url(#ludo-brass-star)"
+        stroke="#8d6822"
+        strokeWidth={1.1}
+        strokeLinejoin="round"
       />
     </g>
   );
@@ -129,6 +150,14 @@ export function LudoBoard({
   const centerMidX = centerX + centerSize / 2;
   const centerMidY = centerY + centerSize / 2;
 
+  const boardInnerSize = CELL_SIZE * 15;
+  const cornerRivets = [
+    [24, 24],
+    [BOARD_VIEWBOX_SIZE - 24, 24],
+    [24, BOARD_VIEWBOX_SIZE - 24],
+    [BOARD_VIEWBOX_SIZE - 24, BOARD_VIEWBOX_SIZE - 24],
+  ] as const;
+
   return (
     <div className="ludo-board-frame" data-ludo-board="main">
       <BoardViewport
@@ -142,17 +171,55 @@ export function LudoBoard({
         {({ guardClick }) => (
           <>
             <defs>
+              {/* Multi-layer beveled walnut wood frame gradients */}
               <linearGradient
-                id="ludo-wood-frame"
+                id="ludo-wood-outer"
                 x1="0%"
                 y1="0%"
                 x2="100%"
                 y2="100%"
               >
-                <stop offset="0%" stopColor="#5a3924" />
-                <stop offset="50%" stopColor="#3e2415" />
-                <stop offset="100%" stopColor="#2a170c" />
+                <stop offset="0%" stopColor="#633b22" />
+                <stop offset="32%" stopColor="#4c2c18" />
+                <stop offset="68%" stopColor="#3e2414" />
+                <stop offset="100%" stopColor="#29160c" />
               </linearGradient>
+              <linearGradient
+                id="ludo-wood-bevel"
+                x1="100%"
+                y1="100%"
+                x2="0%"
+                y2="0%"
+              >
+                <stop offset="0%" stopColor="#5a351e" />
+                <stop offset="48%" stopColor="#382012" />
+                <stop offset="100%" stopColor="#25130a" />
+              </linearGradient>
+              <linearGradient
+                id="ludo-brass-inlay"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="#f0d48f" />
+                <stop offset="45%" stopColor="#c9a45c" />
+                <stop offset="75%" stopColor="#e5c378" />
+                <stop offset="100%" stopColor="#9c7735" />
+              </linearGradient>
+              <linearGradient
+                id="ludo-brass-star"
+                x1="20%"
+                y1="0%"
+                x2="80%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="#e8c876" />
+                <stop offset="55%" stopColor="#c99c42" />
+                <stop offset="100%" stopColor="#9d7427" />
+              </linearGradient>
+
+              {/* Warm parchment & recessed court gradients */}
               <linearGradient
                 id="ludo-parchment"
                 x1="0%"
@@ -160,62 +227,199 @@ export function LudoBoard({
                 x2="100%"
                 y2="100%"
               >
-                <stop offset="0%" stopColor="#faf4e6" />
-                <stop offset="100%" stopColor="#efe4cc" />
+                <stop offset="0%" stopColor="#f6eedb" />
+                <stop offset="100%" stopColor="#ece0c5" />
               </linearGradient>
-              <radialGradient id="ludo-token-sheen" cx="35%" cy="28%" r="65%">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.46" />
-                <stop offset="55%" stopColor="#ffffff" stopOpacity="0.06" />
-                <stop offset="100%" stopColor="#000000" stopOpacity="0.22" />
+              <linearGradient
+                id="ludo-court-parchment"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="#f8f2e2" />
+                <stop offset="100%" stopColor="#eee3ca" />
+              </linearGradient>
+
+              {/* Sculpted sunken circular well shadow */}
+              <radialGradient id="ludo-well-recess" cx="56%" cy="58%" r="64%">
+                <stop offset="0%" stopColor="#fdf9ee" />
+                <stop offset="68%" stopColor="#f0e5cd" />
+                <stop offset="92%" stopColor="#d8c7a4" />
+                <stop offset="100%" stopColor="#b9a37b" />
               </radialGradient>
+
+              {/* Per-seat lacquered yard & enamel pawn gradients */}
+              {([0, 1, 2, 3] as const).map((seat) => {
+                const v = SEAT_VISUALS[seat];
+                return (
+                  <g key={`seat-defs-${seat}`}>
+                    <linearGradient
+                      id={`ludo-yard-grad-${seat}`}
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%"
+                    >
+                      <stop offset="0%" stopColor={v.highlight} />
+                      <stop offset="45%" stopColor={v.color} />
+                      <stop offset="100%" stopColor={v.deep} />
+                    </linearGradient>
+                    <radialGradient
+                      id={`ludo-pawn-grad-${seat}`}
+                      cx="34%"
+                      cy="28%"
+                      r="70%"
+                    >
+                      <stop offset="0%" stopColor={v.highlight} />
+                      <stop offset="52%" stopColor={v.color} />
+                      <stop offset="100%" stopColor={v.deep} />
+                    </radialGradient>
+                    <linearGradient
+                      id={`ludo-pinwheel-grad-${seat}`}
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%"
+                    >
+                      <stop offset="0%" stopColor={v.highlight} />
+                      <stop offset="55%" stopColor={v.color} />
+                      <stop offset="100%" stopColor={v.deep} />
+                    </linearGradient>
+                  </g>
+                );
+              })}
+
+              {/* Center walnut rosette gradient */}
+              <radialGradient id="ludo-rosette-wood" cx="38%" cy="32%" r="68%">
+                <stop offset="0%" stopColor="#4f2f1c" />
+                <stop offset="65%" stopColor="#2c170c" />
+                <stop offset="100%" stopColor="#1b0e07" />
+              </radialGradient>
+
+              {/* Glossy pawn dome highlight */}
+              <radialGradient id="ludo-pawn-spec" cx="50%" cy="45%" r="55%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.52" />
+                <stop offset="65%" stopColor="#ffffff" stopOpacity="0.14" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+              </radialGradient>
+
+              {/* Grounded pawn drop shadow */}
               <filter
                 id="ludo-token-shadow"
-                x="-30%"
+                x="-35%"
                 y="-30%"
-                width="160%"
-                height="170%"
+                width="175%"
+                height="185%"
+              >
+                <feDropShadow
+                  dx="1.5"
+                  dy="6.5"
+                  stdDeviation="4.5"
+                  floodColor="#140a04"
+                  floodOpacity="0.48"
+                />
+              </filter>
+
+              {/* Crisp floating badge shadow */}
+              <filter
+                id="ludo-badge-shadow"
+                x="-25%"
+                y="-35%"
+                width="150%"
+                height="190%"
               >
                 <feDropShadow
                   dx="0"
-                  dy="6"
-                  stdDeviation="5"
-                  floodColor="#140c06"
-                  floodOpacity="0.42"
+                  dy="3"
+                  stdDeviation="3.2"
+                  floodColor="#0b0907"
+                  floodOpacity="0.55"
                 />
               </filter>
             </defs>
 
-            {/* Outer beveled walnut board frame */}
+            {/* Outer carved beveled walnut wood frame */}
             <rect
               x={0}
               y={0}
               width={BOARD_VIEWBOX_SIZE}
               height={BOARD_VIEWBOX_SIZE}
-              rx={38}
-              fill="url(#ludo-wood-frame)"
+              rx={44}
+              fill="url(#ludo-wood-outer)"
             />
+            {/* Soft top-left catchlight on walnut rim */}
             <rect
-              x={14}
-              y={14}
-              width={BOARD_VIEWBOX_SIZE - 28}
-              height={BOARD_VIEWBOX_SIZE - 28}
-              rx={28}
+              x={2.5}
+              y={2.5}
+              width={BOARD_VIEWBOX_SIZE - 5}
+              height={BOARD_VIEWBOX_SIZE - 5}
+              rx={42}
               fill="none"
-              stroke="#d4ae64"
-              strokeWidth={3}
-              opacity={0.62}
+              stroke="#d9b677"
+              strokeWidth={1.6}
+              opacity={0.28}
+            />
+            {/* Inner stepped walnut molding */}
+            <rect
+              x={12}
+              y={12}
+              width={BOARD_VIEWBOX_SIZE - 24}
+              height={BOARD_VIEWBOX_SIZE - 24}
+              rx={34}
+              fill="url(#ludo-wood-bevel)"
+              stroke="#1d0f07"
+              strokeWidth={2}
+            />
+            {/* Thin brass inlay hairline */}
+            <rect
+              x={24}
+              y={24}
+              width={BOARD_VIEWBOX_SIZE - 48}
+              height={BOARD_VIEWBOX_SIZE - 48}
+              rx={25}
+              fill="none"
+              stroke="url(#ludo-brass-inlay)"
+              strokeWidth={3.2}
+              opacity={0.82}
+            />
+            {/* Brass corner inlay pins */}
+            {cornerRivets.map(([rx, ry], idx) => (
+              <g key={idx} aria-hidden="true">
+                <circle
+                  cx={rx}
+                  cy={ry}
+                  r={5.5}
+                  fill="#29160c"
+                  stroke="#e5c378"
+                  strokeWidth={2}
+                />
+                <circle cx={rx - 1} cy={ry - 1} r={2} fill="#f4dc9c" />
+              </g>
+            ))}
+
+            {/* Recessed walnut seat groove around parchment canvas */}
+            <rect
+              x={BOARD_MARGIN - 8}
+              y={BOARD_MARGIN - 8}
+              width={boardInnerSize + 16}
+              height={boardInnerSize + 16}
+              rx={19}
+              fill="#211209"
+              stroke="#5c3820"
+              strokeWidth={1.5}
             />
 
-            {/* Inner parchment board canvas */}
+            {/* Inner warm parchment board canvas */}
             <rect
               x={BOARD_MARGIN}
               y={BOARD_MARGIN}
-              width={CELL_SIZE * 15}
-              height={CELL_SIZE * 15}
-              rx={16}
+              width={boardInnerSize}
+              height={boardInnerSize}
+              rx={14}
               fill="url(#ludo-parchment)"
-              stroke="#8b6b43"
-              strokeWidth={3}
+              stroke="#8c6c42"
+              strokeWidth={2.6}
             />
 
             {/* 52-space circular outer track */}
@@ -227,12 +431,12 @@ export function LudoBoard({
                     ? SEAT_VISUALS[cell.startForSeat]
                     : null;
                 const fill = startVisual
-                  ? startVisual.color
+                  ? `url(#ludo-yard-grad-${cell.startForSeat})`
                   : cell.isStarSafe
-                    ? "#f5e8c8"
+                    ? "#f1e2be"
                     : cell.index % 2 === 0
-                      ? "#f9f3e4"
-                      : "#f2e8d4";
+                      ? "#f6eedb"
+                      : "#ede2c9";
                 return (
                   <g key={cell.id} data-space-id={cell.id}>
                     <rect
@@ -241,9 +445,21 @@ export function LudoBoard({
                       width={CELL_SIZE}
                       height={CELL_SIZE}
                       fill={fill}
-                      stroke="#cbb896"
-                      strokeWidth={2.2}
+                      stroke="#c7b38e"
+                      strokeWidth={1.9}
                     />
+                    {!startVisual && (
+                      <rect
+                        x={origin.x + 2.5}
+                        y={origin.y + 2.5}
+                        width={CELL_SIZE - 5}
+                        height={CELL_SIZE - 5}
+                        fill="none"
+                        stroke="#fffcf4"
+                        strokeWidth={1.1}
+                        opacity={0.55}
+                      />
+                    )}
                     {startVisual && (
                       <>
                         <rect
@@ -251,11 +467,11 @@ export function LudoBoard({
                           y={origin.y + 6}
                           width={CELL_SIZE - 12}
                           height={CELL_SIZE - 12}
-                          rx={10}
+                          rx={9}
                           fill="none"
-                          stroke={startVisual.ink}
+                          stroke="#f0d48f"
                           strokeWidth={2.2}
-                          opacity={0.42}
+                          opacity={0.62}
                         />
                         {cell.arrowDirection && (
                           <DirectionArrow
@@ -307,22 +523,34 @@ export function LudoBoard({
                       y={origin.y}
                       width={CELL_SIZE}
                       height={CELL_SIZE}
-                      fill={visual.tint}
-                      stroke="#cbb896"
-                      strokeWidth={2.2}
+                      fill="#f1e6ce"
+                      stroke="#c7b38e"
+                      strokeWidth={1.9}
                     />
                     <rect
-                      x={origin.x + 8}
-                      y={origin.y + 8}
-                      width={CELL_SIZE - 16}
-                      height={CELL_SIZE - 16}
+                      x={origin.x + 7}
+                      y={origin.y + 7}
+                      width={CELL_SIZE - 14}
+                      height={CELL_SIZE - 14}
                       rx={10}
-                      fill={visual.color}
-                      opacity={0.88}
+                      fill={`url(#ludo-yard-grad-${cell.seat})`}
+                      stroke={visual.deep}
+                      strokeWidth={1.4}
+                    />
+                    <rect
+                      x={origin.x + 10.5}
+                      y={origin.y + 10.5}
+                      width={CELL_SIZE - 21}
+                      height={CELL_SIZE - 21}
+                      rx={7}
+                      fill="none"
+                      stroke="#f0d48f"
+                      strokeWidth={1.2}
+                      opacity={0.42}
                     />
                     <g
                       transform={`translate(${cell.x} ${cell.y})`}
-                      opacity={0.28}
+                      opacity={0.34}
                     >
                       <SeatEmblemSvg
                         seat={cell.seat}
@@ -335,7 +563,7 @@ export function LudoBoard({
               })}
             </g>
 
-            {/* 4 home yards (6x6 corners) */}
+            {/* 4 lacquered home yards (6x6 corners) */}
             <g className="ludo-yards">
               {YARD_QUADRANTS.map(({ seat, col, row }) => {
                 const visual = SEAT_VISUALS[seat];
@@ -355,44 +583,66 @@ export function LudoBoard({
                       y={origin.y}
                       width={yardSize}
                       height={yardSize}
-                      rx={12}
-                      fill={visual.color}
-                      stroke={isActiveSeat ? "#f4cc64" : visual.deep}
-                      strokeWidth={isActiveSeat ? 7 : 3}
+                      rx={13}
+                      fill={`url(#ludo-yard-grad-${seat})`}
+                      stroke={isActiveSeat ? "#f2cf72" : visual.deep}
+                      strokeWidth={isActiveSeat ? 6.5 : 3}
                     />
-                    {/* Recessed cream court */}
+                    {/* Thin warm-gold inner framing inside each yard */}
                     <rect
-                      x={origin.x + 48}
-                      y={origin.y + 48}
-                      width={yardSize - 96}
-                      height={yardSize - 96}
-                      rx={26}
-                      fill="#fbf6ea"
-                      stroke={visual.deep}
-                      strokeWidth={4}
-                      opacity={0.98}
+                      x={origin.x + 12}
+                      y={origin.y + 12}
+                      width={yardSize - 24}
+                      height={yardSize - 24}
+                      rx={9}
+                      fill="none"
+                      stroke="#e8c980"
+                      strokeWidth={2.2}
+                      opacity={isActiveSeat ? 0.82 : 0.48}
                     />
-                    {/* Subtle watermark emblem in court center */}
+                    {/* Recessed cream court with brass accent rim */}
+                    <rect
+                      x={origin.x + 50}
+                      y={origin.y + 50}
+                      width={yardSize - 100}
+                      height={yardSize - 100}
+                      rx={26}
+                      fill="url(#ludo-court-parchment)"
+                      stroke={visual.deep}
+                      strokeWidth={3.8}
+                    />
+                    <rect
+                      x={origin.x + 56}
+                      y={origin.y + 56}
+                      width={yardSize - 112}
+                      height={yardSize - 112}
+                      rx={21}
+                      fill="none"
+                      stroke="#c9a45c"
+                      strokeWidth={1.6}
+                      opacity={0.55}
+                    />
+                    {/* Embossed court watermark emblem */}
                     <g
                       transform={`translate(${origin.x + yardSize / 2} ${origin.y + yardSize / 2})`}
                       opacity={0.14}
                     >
                       <SeatEmblemSvg
                         seat={seat}
-                        size={110}
+                        size={112}
                         fill={visual.color}
                       />
                     </g>
-                    {/* Seat label pill on outer rim */}
+                    {/* Seat label on outer rim */}
                     <g
-                      transform={`translate(${origin.x + yardSize / 2} ${origin.y + (row === 0 ? 25 : yardSize - 24)})`}
+                      transform={`translate(${origin.x + yardSize / 2} ${origin.y + (row === 0 ? 31 : yardSize - 30)})`}
                     >
                       <text
                         textAnchor="middle"
                         dominantBaseline="central"
-                        fontSize={22}
+                        fontSize={21}
                         fontWeight={800}
-                        letterSpacing="0.08em"
+                        letterSpacing="0.1em"
                         fill={visual.ink}
                       >
                         {`${visual.name.toUpperCase()} · ${finishedCount}/4`}
@@ -402,7 +652,7 @@ export function LudoBoard({
                 );
               })}
 
-              {/* 16 yard slot medallions */}
+              {/* 16 sculpted sunken circular yard wells */}
               {YARD_SLOTS.map((slot) => {
                 const visual = SEAT_VISUALS[slot.seat];
                 return (
@@ -411,61 +661,101 @@ export function LudoBoard({
                     data-space-id={slot.id}
                     transform={`translate(${slot.x} ${slot.y})`}
                   >
+                    {/* Outer subtle lip catchlight */}
                     <circle
-                      cx={0}
-                      cy={0}
-                      r={44}
-                      fill={visual.tint}
-                      stroke={visual.color}
-                      strokeWidth={4.5}
-                    />
-                    <circle
-                      cx={0}
-                      cy={0}
-                      r={32}
-                      fill="#fffdf7"
-                      stroke={visual.color}
+                      cx={1.5}
+                      cy={2}
+                      r={46}
+                      fill="none"
+                      stroke="#fffcf4"
                       strokeWidth={2}
                       opacity={0.75}
+                    />
+                    {/* Colored inlaid collar */}
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={45}
+                      fill={visual.tint}
+                      stroke={visual.color}
+                      strokeWidth={3.5}
+                    />
+                    {/* Sculpted sunken circular socket */}
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={37}
+                      fill="url(#ludo-well-recess)"
+                      stroke={visual.deep}
+                      strokeWidth={1.6}
+                      opacity={0.95}
+                    />
+                    {/* Subtle inner top shadow arc to sell depth */}
+                    <path
+                      d="M -27,-22 A 34,34 0 0 1 26,-23"
+                      fill="none"
+                      stroke="#5b4628"
+                      strokeWidth={3.2}
+                      strokeLinecap="round"
+                      opacity={0.28}
+                    />
+                    {/* Inner colored inlay hairline */}
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={31}
+                      fill="none"
+                      stroke={visual.color}
+                      strokeWidth={2}
+                      opacity={0.62}
                     />
                   </g>
                 );
               })}
             </g>
 
-            {/* Center 3x3 finish pinwheel */}
+            {/* Center 3x3 faceted home pinwheel */}
             <g className="ludo-center-pinwheel">
               {/* Left triangle: Seat 0 (Red) */}
               <polygon
                 points={`${centerX},${centerY} ${centerMidX},${centerMidY} ${centerX},${centerY + centerSize}`}
-                fill={SEAT_VISUALS[0].color}
-                stroke="#f5e6c4"
-                strokeWidth={3}
+                fill="url(#ludo-pinwheel-grad-0)"
                 data-space-id="finish-0"
               />
               {/* Top triangle: Seat 1 (Blue) */}
               <polygon
                 points={`${centerX},${centerY} ${centerX + centerSize},${centerY} ${centerMidX},${centerMidY}`}
-                fill={SEAT_VISUALS[1].color}
-                stroke="#f5e6c4"
-                strokeWidth={3}
+                fill="url(#ludo-pinwheel-grad-1)"
                 data-space-id="finish-1"
               />
               {/* Right triangle: Seat 2 (Yellow) */}
               <polygon
                 points={`${centerX + centerSize},${centerY} ${centerX + centerSize},${centerY + centerSize} ${centerMidX},${centerMidY}`}
-                fill={SEAT_VISUALS[2].color}
-                stroke="#f5e6c4"
-                strokeWidth={3}
+                fill="url(#ludo-pinwheel-grad-2)"
                 data-space-id="finish-2"
               />
               {/* Bottom triangle: Seat 3 (Green) */}
               <polygon
                 points={`${centerX},${centerY + centerSize} ${centerMidX},${centerMidY} ${centerX + centerSize},${centerY + centerSize}`}
-                fill={SEAT_VISUALS[3].color}
-                stroke="#f5e6c4"
-                strokeWidth={3}
+                fill="url(#ludo-pinwheel-grad-3)"
                 data-space-id="finish-3"
+              />
+              {/* Crisp gold diagonal divider lines */}
+              <line
+                x1={centerX}
+                y1={centerY}
+                x2={centerX + centerSize}
+                y2={centerY + centerSize}
+                stroke="url(#ludo-brass-inlay)"
+                strokeWidth={4}
+              />
+              <line
+                x1={centerX + centerSize}
+                y1={centerY}
+                x2={centerX}
+                y2={centerY + centerSize}
+                stroke="url(#ludo-brass-inlay)"
+                strokeWidth={4}
               />
               {/* Subtle emblems inside each finish triangle */}
               {([0, 1, 2, 3] as const).map((seat) => {
@@ -474,7 +764,7 @@ export function LudoBoard({
                   <g
                     key={seat}
                     transform={`translate(${pos.x} ${pos.y})`}
-                    opacity={0.34}
+                    opacity={0.36}
                   >
                     <SeatEmblemSvg
                       seat={seat}
@@ -484,28 +774,63 @@ export function LudoBoard({
                   </g>
                 );
               })}
-              {/* Center brass rosette */}
-              <circle
-                cx={centerMidX}
-                cy={centerMidY}
-                r={36}
-                fill="#2e1b0f"
-                stroke="#e8c468"
-                strokeWidth={4.5}
-              />
-              <polygon
-                points={`${centerMidX},${centerMidY - 19} ${centerMidX + 5.5},${centerMidY - 5.5} ${centerMidX + 19},${centerMidY - 5} ${centerMidX + 8},${centerMidY + 3.5} ${centerMidX + 12},${centerMidY + 17} ${centerMidX},${centerMidY + 9} ${centerMidX - 12},${centerMidY + 17} ${centerMidX - 8},${centerMidY + 3.5} ${centerMidX - 19},${centerMidY - 5} ${centerMidX - 5.5},${centerMidY - 5.5}`}
-                fill="#f4cc64"
-              />
+              {/* Outer walnut & brass collar around center home */}
               <rect
                 x={centerX}
                 y={centerY}
                 width={centerSize}
                 height={centerSize}
                 fill="none"
-                stroke="#4a2f1d"
+                stroke="#3d2313"
+                strokeWidth={5.5}
+              />
+              <rect
+                x={centerX + 3.5}
+                y={centerY + 3.5}
+                width={centerSize - 7}
+                height={centerSize - 7}
+                fill="none"
+                stroke="#e8c980"
+                strokeWidth={1.8}
+                opacity={0.78}
+              />
+              {/* Center walnut & gold crown rosette */}
+              <circle
+                cx={centerMidX}
+                cy={centerMidY}
+                r={40}
+                fill="url(#ludo-rosette-wood)"
+                stroke="url(#ludo-brass-inlay)"
                 strokeWidth={4.5}
               />
+              <circle
+                cx={centerMidX}
+                cy={centerMidY}
+                r={32}
+                fill="none"
+                stroke="#e8c980"
+                strokeWidth={1.3}
+                opacity={0.55}
+              />
+              {/* Clean gold crown + star emblem */}
+              <g transform={`translate(${centerMidX} ${centerMidY})`}>
+                <path
+                  d="M-17,11 L-20,-7 L-9,1 L0,-14 L9,1 L20,-7 L17,11 Z"
+                  fill="url(#ludo-brass-star)"
+                  stroke="#fff3cf"
+                  strokeWidth={1.2}
+                  strokeLinejoin="round"
+                />
+                <rect
+                  x={-16}
+                  y={12.5}
+                  width={32}
+                  height={4.2}
+                  rx={2}
+                  fill="#e8c980"
+                />
+                <circle cx={0} cy={-16.5} r={2.6} fill="#fff3cf" />
+              </g>
             </g>
 
             {/* Destination preview rings when choosing a token */}
@@ -516,10 +841,10 @@ export function LudoBoard({
                   const isFocused = focusedTokenId === move.tokenId;
                   const ringColor =
                     move.captureCount > 0
-                      ? "#e03e2d"
+                      ? "#e0483a"
                       : move.reachesHome
-                        ? "#f4c94b"
-                        : "#e5b84b";
+                        ? "#e8c980"
+                        : "#deb452";
                   return (
                     <g
                       key={`dest-${move.tokenId}`}
@@ -532,48 +857,20 @@ export function LudoBoard({
                       <circle
                         cx={0}
                         cy={0}
-                        r={isFocused ? 40 : 34}
+                        r={isFocused ? 42 : 36}
                         fill={ringColor}
-                        fillOpacity={isFocused ? 0.28 : 0.14}
+                        fillOpacity={isFocused ? 0.28 : 0.16}
                         stroke={ringColor}
-                        strokeWidth={isFocused ? 5.5 : 3.5}
+                        strokeWidth={isFocused ? 5.5 : 3.8}
                         strokeDasharray="10 6"
                       />
-                      {move.captureCount > 0 && (
-                        <text
-                          y={-46}
-                          textAnchor="middle"
-                          fontSize={20}
-                          fontWeight={900}
-                          fill="#991b1b"
-                          stroke="#fff8eb"
-                          strokeWidth={4}
-                          paintOrder="stroke"
-                        >
-                          CAPTURE
-                        </text>
-                      )}
-                      {move.reachesHome && (
-                        <text
-                          y={-46}
-                          textAnchor="middle"
-                          fontSize={20}
-                          fontWeight={900}
-                          fill="#854d0e"
-                          stroke="#fff8eb"
-                          strokeWidth={4}
-                          paintOrder="stroke"
-                        >
-                          HOME
-                        </text>
-                      )}
                     </g>
                   );
                 })}
               </g>
             )}
 
-            {/* Animated board tokens with spreadTokens stacking */}
+            {/* Sculpted glossy enamel tokens with spreadTokens stacking */}
             <g className="ludo-tokens-layer">
               {view.tokens.map((token) => {
                 const visual = SEAT_VISUALS[token.seat];
@@ -632,7 +929,7 @@ export function LudoBoard({
                         isLegal ? () => setHoveredTokenId(null) : undefined
                       }
                     >
-                      {/* Pulsing halo for legal moves */}
+                      {/* Warm-gold breathing ring for legal moves */}
                       {isLegal && (
                         <circle
                           cx={0}
@@ -641,9 +938,9 @@ export function LudoBoard({
                           className="ludo-token-halo"
                           fill="none"
                           stroke={
-                            legalMove.captureCount > 0 ? "#ef4444" : "#f6cc5e"
+                            legalMove.captureCount > 0 ? "#ef5a4d" : "#f0ca68"
                           }
-                          strokeWidth={6}
+                          strokeWidth={5.5}
                         />
                       )}
 
@@ -652,43 +949,56 @@ export function LudoBoard({
                         <circle cx={0} cy={0} r={48} fill="transparent" />
                       )}
 
-                      {/* Sculpted wooden/lacquer pawn disc */}
+                      {/* Sculpted glossy enamel pawn */}
                       <g filter="url(#ludo-token-shadow)">
-                        {/* Base rim */}
-                        <circle cx={0} cy={4} r={33} fill={visual.deep} />
-                        {/* Main pawn body */}
+                        {/* Turned lower pedestal rim */}
+                        <circle cx={0} cy={4.5} r={33.5} fill={visual.deep} />
+                        {/* Hairline outer contour for contrast on any square */}
                         <circle
                           cx={0}
                           cy={0}
-                          r={32}
-                          fill={visual.color}
-                          stroke="#fdf7eb"
-                          strokeWidth={4}
-                        />
-                        {/* Specular sheen */}
-                        <circle
-                          cx={0}
-                          cy={0}
-                          r={30}
-                          fill="url(#ludo-token-sheen)"
-                        />
-                        {/* Inner bezel ring */}
-                        <circle
-                          cx={0}
-                          cy={0}
-                          r={22}
+                          r={33.4}
                           fill="none"
-                          stroke={visual.ink}
-                          strokeWidth={1.8}
-                          opacity={0.45}
+                          stroke="#1a0e07"
+                          strokeOpacity={0.42}
+                          strokeWidth={1.6}
                         />
-                        {/* Geometric seat emblem for color-blind clarity */}
+                        {/* Glossy enamel dome with crisp ivory collar */}
+                        <circle
+                          cx={0}
+                          cy={0}
+                          r={31.5}
+                          fill={`url(#ludo-pawn-grad-${token.seat})`}
+                          stroke="#fbf3e2"
+                          strokeWidth={3.8}
+                        />
+                        {/* Top-left enamel dome specular sheen */}
+                        <ellipse
+                          cx={-9}
+                          cy={-11}
+                          rx={13}
+                          ry={8}
+                          transform="rotate(-28 -9 -11)"
+                          fill="url(#ludo-pawn-spec)"
+                        />
+                        {/* Recessed metallic/ivory inner bezel */}
+                        <circle
+                          cx={0}
+                          cy={0}
+                          r={21.5}
+                          fill={visual.deep}
+                          fillOpacity={0.18}
+                          stroke={visual.ink}
+                          strokeWidth={1.5}
+                          strokeOpacity={0.48}
+                        />
+                        {/* Sharp high-contrast geometric emblem */}
                         <SeatEmblemSvg
                           seat={token.seat}
                           size={26}
                           fill={visual.ink}
                           stroke={visual.deep}
-                          strokeWidth={0.8}
+                          strokeWidth={0.75}
                         />
                       </g>
 
@@ -699,8 +1009,8 @@ export function LudoBoard({
                             cx={0}
                             cy={0}
                             r={16}
-                            fill="#182b24"
-                            stroke="#f4cc64"
+                            fill="#142b23"
+                            stroke="#e8c980"
                             strokeWidth={2.5}
                           />
                           <text
@@ -708,7 +1018,7 @@ export function LudoBoard({
                             dominantBaseline="central"
                             fontSize={18}
                             fontWeight={800}
-                            fill="#fbf6ea"
+                            fill="#f6efe0"
                           >
                             {countdown}
                           </text>
@@ -719,6 +1029,60 @@ export function LudoBoard({
                 );
               })}
             </g>
+
+            {/* Crisp floating CAPTURE / HOME destination pill badges above tokens */}
+            {canMove && view.legalMoves.length > 0 && (
+              <g
+                className="ludo-destination-badges"
+                pointerEvents="none"
+                aria-hidden="true"
+              >
+                {view.legalMoves.map((move) => {
+                  if (move.captureCount <= 0 && !move.reachesHome) return null;
+                  const dest = spaceCoords(move.toSpace);
+                  const isCapture = move.captureCount > 0;
+                  const label = isCapture ? "CAPTURE" : "HOME";
+                  const pillW = isCapture ? 114 : 88;
+                  const pillH = 30;
+                  const minX = BOARD_MARGIN + pillW / 2 + 8;
+                  const maxX =
+                    BOARD_VIEWBOX_SIZE - BOARD_MARGIN - pillW / 2 - 8;
+                  const clampedX = Math.max(minX, Math.min(maxX, dest.x));
+                  const placeBelow = dest.y < BOARD_MARGIN + 2.2 * CELL_SIZE;
+                  const badgeY = dest.y + (placeBelow ? 54 : -54);
+
+                  return (
+                    <g
+                      key={`badge-${move.tokenId}`}
+                      transform={`translate(${clampedX} ${badgeY})`}
+                      filter="url(#ludo-badge-shadow)"
+                    >
+                      <rect
+                        x={-pillW / 2}
+                        y={-pillH / 2}
+                        width={pillW}
+                        height={pillH}
+                        rx={pillH / 2}
+                        fill={isCapture ? "#7d1b1d" : "#164632"}
+                        stroke={isCapture ? "#fca5a5" : "#e8c980"}
+                        strokeWidth={2.4}
+                      />
+                      <text
+                        y={0.5}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize={16.5}
+                        fontWeight={800}
+                        letterSpacing="0.08em"
+                        fill="#fff8eb"
+                      >
+                        {label}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            )}
 
             {/* Non-blocking on-board event callouts */}
             <g className="ludo-callouts-layer">

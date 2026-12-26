@@ -46,10 +46,18 @@ function ErrorNotice({
 export function GameShell({
   source,
   onSeatChange,
+  botsEnabled,
+  onToggleBots,
+  onBotStep,
+  onNewGame,
   children,
 }: {
   source: GameSource;
   onSeatChange?: (id: string) => void;
+  botsEnabled?: boolean;
+  onToggleBots?: () => void;
+  onBotStep?: (expectedVersion?: number) => Promise<boolean>;
+  onNewGame?: () => void;
   children?: ReactNode;
 }) {
   const [error, setError] = useState<Notice | null>(null);
@@ -69,6 +77,10 @@ export function GameShell({
       {children}
       <App
         onSeatChange={onSeatChange}
+        botsEnabled={botsEnabled}
+        onToggleBots={onToggleBots}
+        onBotStep={onBotStep}
+        onNewGame={onNewGame}
         notice={
           <ErrorNotice
             error={error}

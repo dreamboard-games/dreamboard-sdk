@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { planPathBeats, type PresentationBeat } from "@dreamboard-games/sdk";
 import {
   ActionDock,
@@ -209,12 +209,22 @@ function RulesContent() {
 export function App({
   notice,
   onSeatChange,
+  botsEnabled = false,
+  onToggleBots,
+  onBotStep,
+  onNewGame,
 }: {
   readonly notice?: ReactNode;
   readonly onSeatChange?: (id: string) => void;
+  readonly botsEnabled?: boolean;
+  readonly onToggleBots?: () => void;
+  readonly onBotStep?: (expectedVersion?: number) => Promise<boolean>;
+  readonly onNewGame?: () => void;
 }) {
   const game = useGame();
   const [hoveredMoveId, setHoveredMoveId] = useState<string | null>(null);
+  const [botSettledCount, setBotSettledCount] = useState(0);
+  const botInFlightRef = useRef(false);
 
   const {
     view,
@@ -228,6 +238,60 @@ export function App({
     game.me?.id,
     planLudoBeats,
   );
+
+  const snapshotVersion = game.snapshot?.version;
+  const myId = game.me?.id;
+  const activePlayerId = view?.activePlayerId;
+  const activePhase: LudoPhase = presentedPhase ?? "rolling";
+
+  // Automatically play non-human seats in local live play when bots are enabled.
+  useEffect(() => {
+    if (
+      !botsEnabled ||
+      !onBotStep ||
+      busy ||
+      !view ||
+      !myId ||
+      !activePlayerId ||
+      activePhase === "gameOver" ||
+      activePhase === "setup" ||
+      activePlayerId === myId
+    ) {
+      return;
+    }
+    if (botInFlightRef.current) return;
+
+    let cancelled = false;
+    const expectedVersion = snapshotVersion;
+    const delayMs = activePhase === "moving" ? 550 : 450;
+    const timer = window.setTimeout(() => {
+      if (cancelled || botInFlightRef.current) return;
+      botInFlightRef.current = true;
+      void onBotStep(expectedVersion)
+        .catch(() => {
+          // Ignore stale/interrupted bot steps; live errors surface via GameProvider.
+        })
+        .finally(() => {
+          botInFlightRef.current = false;
+          setBotSettledCount((count) => count + 1);
+        });
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    botsEnabled,
+    onBotStep,
+    busy,
+    view,
+    myId,
+    activePlayerId,
+    activePhase,
+    snapshotVersion,
+    botSettledCount,
+  ]);
 
   // Derive on-board callout from latest committed move
   const latestCallout = useMemo<LudoCallout | null>(() => {
@@ -345,13 +409,30 @@ export function App({
         : canMove
           ? `Rolled ${view.currentRoll}. Pick a highlighted token.`
           : phase === "moving"
-            ? `${activeVisual.name} rolled ${view.currentRoll} and is choosing a token…`
-            : `Waiting for ${activeVisual.name} to roll…`;
+            ? botsEnabled && view.activePlayerId !== me.id
+              ? `${activeVisual.name} (Bot) rolled ${view.currentRoll} and is choosing a token…`
+              : `${activeVisual.name} rolled ${view.currentRoll} and is choosing a token…`
+            : botsEnabled && view.activePlayerId !== me.id
+              ? `${activeVisual.name} (Bot) is rolling…`
+              : `Waiting for ${activeVisual.name} to roll…`;
 
   const stepCountdown =
     beat?.subject && typeof beat.remaining === "number"
       ? { tokenId: beat.subject, remaining: beat.remaining }
       : null;
+
+  const modeToggleButton = onToggleBots ? (
+    <button
+      type="button"
+      className="ludo-header-btn ludo-mode-btn"
+      aria-pressed={botsEnabled}
+      data-bots={botsEnabled ? "on" : "off"}
+      onClick={onToggleBots}
+    >
+      <span className="ludo-mode-dot" aria-hidden="true" />
+      <span>{botsEnabled ? "vs 3 Bots" : "Hot-seat"}</span>
+    </button>
+  ) : null;
 
   const rulesButton = (
     <TableSheet
@@ -451,7 +532,10 @@ export function App({
           );
         })}
       </div>
-      {rulesButton}
+      <div className="ludo-mobile-actions">
+        {modeToggleButton}
+        {rulesButton}
+      </div>
     </header>
   );
 
@@ -472,7 +556,10 @@ export function App({
             </p>
           </div>
         </div>
-        {rulesButton}
+        <div className="ludo-rail-actions">
+          {modeToggleButton}
+          {rulesButton}
+        </div>
       </header>
       {scoreboard}
       <MoveHistory
@@ -487,7 +574,11 @@ export function App({
   const actionDock = (
     <ActionDock prompt={promptText} inspectLabel={null}>
       <div className="ludo-hearth-controls">
-        <div className="ludo-die-well" data-roll-seq={view.rollSeq}>
+        <div
+          className="ludo-die-well"
+          data-roll-seq={view.rollSeq}
+          data-ready={canRoll || undefined}
+        >
           <Die
             value={view.lastRollValue}
             label="Ludo die"
@@ -502,8 +593,21 @@ export function App({
         </div>
         <div className="ludo-hearth-actions">
           {phase === "gameOver" ? (
-            <span className="ludo-done-chip">Match complete</span>
-          ) : onSeatChange && !busy && view.activePlayerId !== me.id ? (
+            onNewGame ? (
+              <button
+                type="button"
+                className="ludo-roll-btn"
+                onClick={onNewGame}
+              >
+                New game
+              </button>
+            ) : (
+              <span className="ludo-done-chip">Match complete</span>
+            )
+          ) : !botsEnabled &&
+            onSeatChange &&
+            !busy &&
+            view.activePlayerId !== me.id ? (
             <button
               type="button"
               className="ludo-roll-btn"
@@ -556,7 +660,9 @@ export function App({
                 ? "Roll Die"
                 : phase === "moving"
                   ? `${activeVisual.name} moving…`
-                  : `${activeVisual.name}'s turn`}
+                  : botsEnabled && view.activePlayerId !== me.id
+                    ? `${activeVisual.name} rolling…`
+                    : `${activeVisual.name}'s turn`}
             </button>
           )}
         </div>

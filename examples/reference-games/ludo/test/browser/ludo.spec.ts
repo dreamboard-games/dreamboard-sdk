@@ -142,4 +142,57 @@ test.describe("Ludo responsive tabletop UI", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("live play automatically advances AI bot opponents and returns turn to Red", async ({
+    page,
+    isMobile,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(`console: ${msg.text()}`);
+    });
+    page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+
+    await page.goto("/");
+    await expect(page.locator('[data-ludo-board="main"]')).toBeVisible();
+    await assertNoOverflow(page);
+
+    const modeToggle = page.getByRole("button", { name: "vs 3 Bots" }).first();
+    await expect(modeToggle).toBeVisible();
+    await expect(modeToggle).toHaveAttribute("aria-pressed", "true");
+
+    const rollButton = page.getByRole("button", { name: "Roll Die" });
+    const die = page.locator("[data-roll-seq]");
+    await expect(rollButton).toBeEnabled();
+    await expect(die).toHaveAttribute("data-roll-seq", "0");
+
+    // Take Red's opening turn (including any bonus move/roll if Red rolls a 6).
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (await rollButton.isEnabled()) {
+        await activate(rollButton, isMobile);
+      }
+      const moveChoice = page.locator("[data-token-choice]").first();
+      if (await moveChoice.isVisible()) {
+        await activate(moveChoice, isMobile);
+        continue;
+      }
+      if (!(await rollButton.isEnabled())) break;
+    }
+
+    const seqAfterRed = Number(await die.getAttribute("data-roll-seq"));
+    expect(seqAfterRed).toBeGreaterThanOrEqual(1);
+
+    // Bots should play automatically without showing manual seat-switch buttons.
+    await expect(page.getByRole("button", { name: /^Play as / })).toHaveCount(
+      0,
+    );
+
+    // Wait for Blue, Yellow, and Green bots to complete their turns and return to Red.
+    await expect(rollButton).toBeEnabled({ timeout: 20_000 });
+    const seqAfterBots = Number(await die.getAttribute("data-roll-seq"));
+    expect(seqAfterBots).toBeGreaterThanOrEqual(seqAfterRed + 3);
+    await assertNoOverflow(page);
+
+    expect(errors).toEqual([]);
+  });
 });

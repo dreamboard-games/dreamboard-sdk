@@ -3,9 +3,9 @@
  * Kept strictly independent from `app/` so hosted UI bundles stay reducer-free.
  */
 
-export const BOARD_VIEWBOX_SIZE = 1500;
-export const BOARD_MARGIN = 30;
-export const CELL_SIZE = 96; // 15 * 96 + 2 * 30 = 1500
+export const BOARD_VIEWBOX_SIZE = 1536;
+export const BOARD_MARGIN = 48;
+export const CELL_SIZE = 96; // 15 * 96 + 2 * 48 = 1536
 
 export type SeatIndex = 0 | 1 | 2 | 3;
 
@@ -15,9 +15,11 @@ export interface SeatVisual {
   readonly emblemName: string;
   /** Primary rich jewel tone for yard frame, home lane, and token body. */
   readonly color: string;
+  /** Lighter glossy highlight shade for lacquered domes and yard sheen. */
+  readonly highlight: string;
   /** Deeper border/shadow shade for crisp contrast. */
   readonly deep: string;
-  /** Soft tint for home lane / active badges. */
+  /** Soft tint for home lane / recessed wells. */
   readonly tint: string;
   /** Readable light accent for dark tabletop surfaces. */
   readonly bright: string;
@@ -30,41 +32,45 @@ export const SEAT_VISUALS: Readonly<Record<SeatIndex, SeatVisual>> = {
     seat: 0,
     name: "Red",
     emblemName: "Sun",
-    color: "#b9342c",
-    deep: "#7a1e18",
-    tint: "#f7dcd9",
-    bright: "#f1857c",
-    ink: "#fffaf6",
+    color: "#a8292b",
+    highlight: "#cf4547",
+    deep: "#6a1618",
+    tint: "#f5dcd7",
+    bright: "#f0857c",
+    ink: "#fdf8f2",
   },
   1: {
     seat: 1,
     name: "Blue",
     emblemName: "Wave",
-    color: "#225a9c",
-    deep: "#143764",
-    tint: "#d9e6f6",
-    bright: "#7ab4f5",
-    ink: "#f7fbff",
+    color: "#21538a",
+    highlight: "#3573b8",
+    deep: "#123257",
+    tint: "#dbe6f2",
+    bright: "#7bb5f5",
+    ink: "#f6faff",
   },
   2: {
     seat: 2,
     name: "Yellow",
     emblemName: "Star",
-    color: "#c88a14",
-    deep: "#825606",
-    tint: "#f9eccb",
-    bright: "#f4c961",
-    ink: "#261802",
+    color: "#c48b1c",
+    highlight: "#dfa733",
+    deep: "#7b5308",
+    tint: "#f6e9c8",
+    bright: "#f1c963",
+    ink: "#261804",
   },
   3: {
     seat: 3,
     name: "Green",
     emblemName: "Leaf",
-    color: "#24724a",
-    deep: "#15492e",
-    tint: "#d7eee1",
+    color: "#1e6b48",
+    highlight: "#2f8c61",
+    deep: "#10432c",
+    tint: "#d8ece1",
     bright: "#6bd49c",
-    ink: "#f5fff9",
+    ink: "#f4fff8",
   },
 };
 
