@@ -290,9 +290,11 @@ export function ActionDock({
   return (
     <footer ref={dock} className="db-stage-actions">
       <div role="status" className="db-stage-prompt">
-        {submitting ? text.submitting : staged?.reason
-          ? (invalidLabel ?? staged.reason)
-          : ((card && cardPrompt?.(card.id)) ?? prompt)}
+        {submitting
+          ? text.submitting
+          : staged?.reason
+            ? (invalidLabel ?? staged.reason)
+            : ((card && cardPrompt?.(card.id)) ?? prompt)}
       </div>
       <div className="db-stage-buttons">
         {card && selected && actions.length
@@ -300,7 +302,9 @@ export function ActionDock({
               <Button
                 key={action.key}
                 onClick={() => {
-                  request.track(action.id, origin, () => staged.commit(selected, action));
+                  const commit = () => staged.commit(selected, action);
+                  if (selected.choose) commit();
+                  else request.track(action.id, origin, commit);
                   card.game.feedback.play("card.slide", "medium");
                 }}
               >

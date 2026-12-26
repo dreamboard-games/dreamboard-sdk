@@ -566,9 +566,15 @@
   }
 
   @keyframes db-pending-tumble {
-    0% { transform: rotate(0); }
-    50% { transform: translateY(-12%) rotate(180deg); }
-    100% { transform: rotate(360deg); }
+    0% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: translateY(-12%) rotate(180deg);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
   }
 
   button.db-die[data-rollable="true"]:hover {

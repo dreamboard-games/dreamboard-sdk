@@ -393,7 +393,9 @@ function DieInner({
         {...submitProps}
         disabled={isDisabled}
         aria-busy={pendingRoll || props["aria-busy"]}
-        aria-label={pendingRoll ? text.rolling : (props["aria-label"] ?? ariaLabel)}
+        aria-label={
+          pendingRoll ? text.rolling : (props["aria-label"] ?? ariaLabel)
+        }
         onClick={() => {
           submitProps?.onClick();
           onRoll?.();
@@ -401,7 +403,13 @@ function DieInner({
         className={`db-die ${className}`.trim()}
         {...dataAttrs}
       >
-        {pendingRoll ? <span aria-hidden="true" className="db-pending-die">…</span> : animatedFace}
+        {pendingRoll ? (
+          <span aria-hidden="true" className="db-pending-die">
+            …
+          </span>
+        ) : (
+          animatedFace
+        )}
       </button>
     );
   }
@@ -434,7 +442,8 @@ function BoundDie<G = unknown>({
   const game = hooks.useGame();
   const action = interaction ? game.interactions.find(interaction) : null;
   const submit = action?.getSubmitProps();
-  const pending = !rest.locked && preview.active?.origin === owner ? preview.active : null;
+  const pending =
+    !rest.locked && preview.active?.origin === owner ? preview.active : null;
   const handedOff = preview.handoff?.origin === owner;
   // Start one cue for a whole dice pool. A result arriving before the first
   // frame keeps the ordinary committed toss and its sound.
@@ -450,14 +459,19 @@ function BoundDie<G = unknown>({
     <DieInner
       {...rest}
       disabled={
-        rest.disabled || (interaction ? !action?.getIsAvailable() : false)
+        rest.disabled ||
+        (interaction ? rest.locked || !action?.getIsAvailable() : false)
       }
       pendingRoll={!!pending}
       handedOff={handedOff}
-      submitProps={action && submit ? {
-        ...submit,
-        onClick: () => preview.track(action.id, owner, submit.onClick),
-      } : undefined}
+      submitProps={
+        action && submit
+          ? {
+              ...submit,
+              onClick: () => preview.track(action.id, owner, submit.onClick),
+            }
+          : undefined
+      }
       playCue={game.feedback.playDiceRoll}
     />
   );
@@ -514,9 +528,20 @@ export function Dice<G = unknown>({
           interaction: onToggleDie ? undefined : interaction,
           onRoll: onToggleDie ? () => onToggleDie(die.id) : onRoll,
         };
-        return <li key={die.id}>
-          {hooks ? <BoundDie {...item} hooks={hooks} group={group} leader={index === leader} /> : <Die {...item} />}
-        </li>;
+        return (
+          <li key={die.id}>
+            {hooks ? (
+              <BoundDie
+                {...item}
+                hooks={hooks}
+                group={group}
+                leader={index === leader}
+              />
+            ) : (
+              <Die {...item} />
+            )}
+          </li>
+        );
       })}
     </ul>
   );

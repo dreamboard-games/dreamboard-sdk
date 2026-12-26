@@ -13,7 +13,12 @@ export interface ActionsProps<G = unknown> {
   interaction: import("@dreamboard-games/sdk").InteractionKey<G>;
   className?: string;
 }
-export function Actions({ interaction: key, className }: ActionsProps) {
+export function Actions(props: ActionsProps) {
+  // Reusing a dock position for a different action retires the old owner.
+  return <BoundActions key={props.interaction} {...props} />;
+}
+
+function BoundActions({ interaction: key, className }: ActionsProps) {
   const text = useTableMessages();
   const { actionLabel, unavailableReason } = useInteractionPresentation();
   const connection = useGame((game) => game.connection);
@@ -30,9 +35,14 @@ export function Actions({ interaction: key, className }: ActionsProps) {
     <div
       className={`db-actions flex flex-wrap items-center gap-3 ${className ?? ""}`}
     >
-      <Button className="min-h-11" {...submit}
+      <Button
+        className="min-h-11"
+        {...submit}
         aria-busy={submitting || undefined}
-        onClick={() => preview.track(interaction.id, origin, submit.onClick)}>
+        onClick={(event) =>
+          preview.track(interaction.id, origin, () => submit.onClick(event))
+        }
+      >
         {submitting
           ? text.submitting
           : step

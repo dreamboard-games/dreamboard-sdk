@@ -251,18 +251,21 @@ export function CardControl({
                 : "card.place",
               "light",
             );
-          request.track(pick.id, origin, () => {
-          if (mode !== "menu" && staged && input.selectionMode === "single")
-            staged.commit(candidate, pick);
-          else if (onChooseAction) onChooseAction(pick);
-          else if (
-            mode !== "menu" &&
-            input.selectionMode === "single" &&
-            pick.getInputs().length === 1
-          )
-            pick.getSubmitHandler({ [input.key]: cardId })();
-          else input.getSelectHandler(cardId)();
-          });
+          const choose = () => {
+            if (mode !== "menu" && staged && input.selectionMode === "single")
+              staged.commit(candidate, pick);
+            else if (onChooseAction) onChooseAction(pick);
+            else if (
+              mode !== "menu" &&
+              input.selectionMode === "single" &&
+              pick.getInputs().length === 1
+            )
+              pick.getSubmitHandler({ [input.key]: cardId })();
+            else input.getSelectHandler(cardId)();
+          };
+          // A custom handler can supply its own typed preview.
+          if (onChooseAction) choose();
+          else request.track(pick.id, origin, choose);
           return;
         }
         if (mode !== "menu" && staged) {

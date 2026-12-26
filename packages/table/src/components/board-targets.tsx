@@ -180,7 +180,11 @@ export function BoardTargets({
     // An ambiguous visual destination must be bound to an explicit route.
     return matches.length === 1 ? matches[0] : null;
   }
-  function control(kind: "space" | "edge" | "vertex", target: Space | Edge | Vertex, label: string) {
+  function control(
+    kind: "space" | "edge" | "vertex",
+    target: Space | Edge | Vertex,
+    label: string,
+  ) {
     // SVG groups do not accept the native button type.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Strip the native button type before spreading props on an SVG group.
     const { disabled, type: _type, onClick, ...data } = target.getTargetProps();
@@ -263,7 +267,8 @@ export function BoardTargets({
             key={space.id}
             dropTarget={dropTarget("space", space.id)}
             {...control(
-              "space", space,
+              "space",
+              space,
               "name" in space.data && typeof space.data.name === "string"
                 ? space.data.name
                 : text.space(index + 1),
