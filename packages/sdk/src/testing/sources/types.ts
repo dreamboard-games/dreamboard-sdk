@@ -21,8 +21,11 @@ export interface LocalSource<Game>
     CommandSource,
     ApplySource<ScenarioCommandOf<Game>, Promise<SubmitResult>> {
   switchSeat(playerId: string): void;
-  /** Ask the configured reducer bundle for one decision from the selected seat. */
-  playBotTurn(strategyId: string): Promise<{
+  /** Ask the configured reducer bundle for one decision from the selected seat (or `options.playerId`). */
+  playBotTurn(
+    strategyId: string,
+    options?: { readonly playerId?: string },
+  ): Promise<{
     readonly decision: NonNullable<BotDecision>;
     readonly result: SubmitResult;
   } | null>;

@@ -116,10 +116,11 @@ test.each([false, true])(
       if (advanced) {
         expect(arrivals[0].classList.contains("db-card-back")).toBe(true);
         expect(arrivals[0].textContent).toBe("");
-        expect(
-          host.querySelector<HTMLElement>('[data-card="bob-dealt"]')?.style
-            .opacity,
-        ).toBe("0");
+        const dealt = host.querySelector<HTMLElement>(
+          '[data-card="bob-dealt"]',
+        );
+        expect(dealt?.style.opacity).toBe("0");
+        expect(dealt?.style.transition).toBe("none");
       }
       expect(
         host.querySelector<HTMLElement>('[data-card="untrusted-origin"]')?.style

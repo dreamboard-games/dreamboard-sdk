@@ -7,6 +7,12 @@
       "source": { "source": "local", "path": "./plugins/dreamboard" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Productivity"
+    },
+    {
+      "name": "dreamboard-sdk",
+      "source": { "source": "local", "path": "./plugins/dreamboard-sdk" },
+      "policy": { "installation": "AVAILABLE" },
+      "category": "Productivity"
     }
   ]
 }

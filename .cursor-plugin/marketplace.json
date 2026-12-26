@@ -8,6 +8,11 @@
       "name": "dreamboard",
       "source": "./plugins/dreamboard",
       "description": "Connect your tools to edit synced Dreamboard projects."
+    },
+    {
+      "name": "dreamboard-sdk",
+      "source": "./plugins/dreamboard-sdk",
+      "description": "Build standalone browser board games and card games locally with @dreamboard-games/sdk and @dreamboard-games/table (no account or MCP required)."
     }
   ],
   "description": "Tools for editing synced Dreamboard projects and custom game code."

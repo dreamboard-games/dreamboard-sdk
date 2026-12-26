@@ -64,7 +64,7 @@ test("compiles game reducer and UI with authored CSS and canonical manifest", as
   expect(html).toContain(".token{color:#639}");
   expect(html).toContain("dreamboard.plugin.early-error");
   expect(JSON.parse(result.manifest.canonicalJson)).toMatchObject({
-    players: { minPlayers: 1 },
+    players: { minPlayers: 2 },
   });
 }, 30_000);
 
@@ -363,19 +363,50 @@ test("validates manifest.assets and pieceTypes[].frontImage files and compiles U
 
   const validManifest = text(
     "manifest.ts",
-    `export default {
+    `import { defineTopologyManifest } from "@dreamboard-games/sdk/reducer";
+    export default defineTopologyManifest({
       players: { minPlayers: 1, maxPlayers: 2 },
       cardSets: [],
       pieceTypes: [{ id: "token", name: "Token", frontImage: "assets/token.svg" }],
       assets: { logo: "assets/logo.svg" },
-    };`,
+    });`,
+  );
+  const minimalAppGame = text(
+    "app/game.ts",
+    `import { compileManifest, createGame } from "@dreamboard-games/sdk/reducer";
+    import { z } from "zod";
+    import manifest from "../manifest";
+    const game = createGame({
+      manifest: compileManifest(manifest),
+      state: { public: z.object({}), private: z.object({}), hidden: z.object({}) },
+      phases: { play: z.object({}) },
+    });
+    const play = game.phase("play");
+    export default game.assemble({
+      initial: { public: () => ({}) },
+      initialPhase: "play",
+      phases: { play: play.define({ kind: "player", initialState: () => ({}), interactions: {} }) },
+      view: game.view(() => ({})),
+    });`,
+  );
+  const minimalAppIndex = text(
+    "app/index.ts",
+    `import { createReducerBundle } from "@dreamboard-games/sdk/reducer";
+    import game from "./game";
+    export default createReducerBundle(game);`,
   );
   const previewResult = await compileGameProject({
     sourceTree: partitionSourceTree([
       ...sources.filter(
-        (f) => f.path !== "manifest.ts" && f.path !== "ui/index.tsx",
+        (f) =>
+          f.path !== "manifest.ts" &&
+          f.path !== "app/game.ts" &&
+          f.path !== "app/index.ts" &&
+          f.path !== "ui/index.tsx",
       ),
       validManifest,
+      minimalAppGame,
+      minimalAppIndex,
       text(
         "ui/index.tsx",
         'import { createElement } from "react"; document.body.dataset.tag = String(createElement("div").type);',

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dreamboard-sdk",
+  "version": "0.1.0",
+  "description": "Build standalone browser board games and card games locally with @dreamboard-games/sdk and @dreamboard-games/table. No Dreamboard account or MCP required.",
+  "author": {
+    "name": "Dreamboard Games"
+  },
+  "homepage": "https://github.com/dreamboard-games/dreamboard-sdk",
+  "repository": "https://github.com/dreamboard-games/dreamboard-sdk",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Dreamboard SDK",
+        "shortDescription": "Build standalone browser board and card games",
+        "longDescription": "Build deterministic, mobile-first browser board games and card games locally with @dreamboard-games/sdk and @dreamboard-games/table. Covers typed reducer architecture, tabletop UI components, mobile Safari CSS rules, and Playwright visual preview loops with no account or MCP server required.",
+        "developerName": "Dreamboard Games",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://github.com/dreamboard-games/dreamboard-sdk",
+        "supportURL": "https://github.com/dreamboard-games/dreamboard-sdk/issues",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      }
+    }
+  }
+}

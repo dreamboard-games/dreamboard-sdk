@@ -275,8 +275,12 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
     else showFace();
     ghost.style.setProperty("--card-w", `${width}px`);
     document.body.append(ghost);
-    const saved = element.style.opacity;
-    if (!departing) element.style.opacity = "0";
+    const savedOpacity = element.style.opacity;
+    const savedTransition = element.style.transition;
+    if (!departing) {
+      element.style.transition = "none";
+      element.style.opacity = "0";
+    }
     const dx = to.x + to.width / 2 - from.x - from.width / 2;
     const dy = to.y + to.height / 2 - from.y - from.height / 2;
     ghost.style.borderRadius = "var(--card-radius)";
@@ -332,7 +336,13 @@ class FlightBoundary extends Component<Props, object, Snapshot | null | false> {
       this.flights.delete(cleanup);
       animation.stop();
       ghost.remove();
-      if (!departing) element.style.opacity = saved;
+      if (!departing) {
+        element.style.opacity = savedOpacity;
+        // Flush the restored opacity before re-enabling CSS transitions so cards
+        // with `transition: opacity` appear on the exact frame the ghost leaves.
+        void element.offsetWidth;
+        element.style.transition = savedTransition;
+      }
     };
     this.flights.add(cleanup);
     void animation.then(async () => {

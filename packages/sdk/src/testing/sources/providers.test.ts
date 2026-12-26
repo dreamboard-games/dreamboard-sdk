@@ -97,6 +97,63 @@ describe("production-backed local sources", () => {
     }
   });
 
+  it("plays a bot turn for a non-perspective seat while preserving perspective and awaiting presentation", async () => {
+    const source = await localSource(hearts, {
+      bundle: heartsBundle,
+      players: 4,
+      seed: 7,
+      as: "player-1",
+    });
+    try {
+      const initialVersion = source.inspect().version;
+      expect(source.inspect().me).toBe("player-1");
+
+      // Hold presentation busy and verify playBotTurn with explicit playerId waits to settle.
+      source.reportPresentation?.({ version: initialVersion, busy: true });
+      const waiting = source.playBotTurn("penalty-dodger", {
+        playerId: "player-2",
+      });
+      await Promise.resolve();
+      expect(source.inspect().version).toBe(initialVersion);
+      expect(source.inspect().me).toBe("player-1");
+
+      source.reportPresentation?.({ version: initialVersion, busy: false });
+      const played = await waiting;
+      expect(played).toMatchObject({
+        decision: { interactionId: "submit" },
+        result: { accepted: true },
+      });
+      expect(source.inspect().me).toBe("player-1");
+      expect(source.inspect().version).toBeGreaterThan(initialVersion);
+
+      await expect(
+        source.playBotTurn("penalty-dodger", { playerId: "player-99" }),
+      ).rejects.toThrow("Unknown local source seat");
+    } finally {
+      source.dispose();
+    }
+  });
+
+  it("drops a queued bot turn when the viewer takes over its seat", async () => {
+    const source = await localSource(hearts, {
+      bundle: heartsBundle,
+      players: 4,
+      seed: 7,
+    });
+    try {
+      const version = source.inspect().version;
+      source.reportPresentation?.({ version, busy: true });
+      const waiting = source.playBotTurn("penalty-dodger", {
+        playerId: "player-2",
+      });
+      source.switchSeat("player-2");
+      await expect(waiting).resolves.toBeNull();
+      expect(source.inspect()).toMatchObject({ me: "player-2", version });
+    } finally {
+      source.dispose();
+    }
+  });
+
   it("rejects a valid checkpoint from a different session roster without changing the source", async () => {
     const source = await localSource(hex, { players: 3, seed: 2 });
     const other = await localSource(hex, { players: 3, seed: 2 });
