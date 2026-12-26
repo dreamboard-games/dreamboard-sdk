@@ -100,7 +100,10 @@ for (const checkpoint of CHECKPOINTS) {
   });
 }
 
-test("plays a card from hand onto the table", async ({ page, isMobile }) => {
+test("plays all three rounds by switching seats in the local preview", async ({
+  page,
+  isMobile,
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
@@ -109,7 +112,7 @@ test("plays a card from hand onto the table", async ({ page, isMobile }) => {
     }
   });
 
-  await page.goto("/?scenario=clash&at=opening&as=player-1");
+  await page.goto("/");
   const handCards = page.locator('[data-zone="hand"] [data-card]');
   await expect(handCards).toHaveCount(3);
   await expect(page.locator('[data-zone="table"] [data-row-card]')).toHaveCount(
@@ -139,6 +142,26 @@ test("plays a card from hand onto the table", async ({ page, isMobile }) => {
   ).toHaveCount(1);
   await expect(
     page.getByText("You played Sun 6", { exact: true }),
+  ).toBeVisible();
+
+  for (const [seat, cardId] of [
+    ["player-2", "moon-3"],
+    ["player-1", "sun-5"],
+    ["player-2", "moon-2"],
+    ["player-1", "moon-5"],
+    ["player-2", "sun-1"],
+  ]) {
+    const switchSeat = page.getByRole("button", { name: "Play as " + seat });
+    await activateControl(switchSeat, isMobile);
+    await activateControl(
+      page.locator(`[data-zone="hand"] button[data-card="${cardId}"]`),
+      isMobile,
+    );
+    await activateControl(playButton, isMobile);
+  }
+
+  await expect(
+    page.getByRole("table", { name: "Final standings" }),
   ).toBeVisible();
   await assertNoOverflow(page);
   expect(errors).toEqual([]);

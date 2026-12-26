@@ -13,6 +13,9 @@ pnpm dev
 
 Open the URL printed by Vite to play **High Card Clash**, a 2-player, 3-round card game
 using a 12-card Sun/Moon deck (ranks 1–6; higher rank wins, Sun breaks rank ties).
+When the other player is up, choose **Play as player-2** or **Play as player-1**
+to switch hands and continue the same match. Reloading starts over.
+
 You can jump directly to any authored scenario checkpoint and seat:
 
 - `/?scenario=clash&at=opening&as=player-1`

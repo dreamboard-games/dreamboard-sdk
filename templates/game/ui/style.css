@@ -435,6 +435,12 @@ button:focus-visible {
   font-weight: 700;
 }
 
+.clash-switch-seat {
+  background: var(--selected);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
 .clash-dock-placeholder {
   border: 0;
   background: #d9dfd6;

@@ -90,7 +90,11 @@ function renderTableCard(card: TableRowCard) {
   );
 }
 
-export function ClashTable() {
+export function ClashTable({
+  onSeatChange,
+}: {
+  onSeatChange?: (id: string) => void;
+}) {
   const table = useGame();
   const { view, me, phase, turn, players } = table;
 
@@ -122,6 +126,7 @@ export function ClashTable() {
     };
   });
 
+  const activeSeat = view.activePlayerId;
   const prompt = phase.is("gameOver")
     ? "Match complete — final standings on the table."
     : canPlay
@@ -222,13 +227,23 @@ export function ClashTable() {
                 : prompt;
             }}
           >
-            <button type="button" className="clash-dock-placeholder" disabled>
-              {phase.is("gameOver")
-                ? "Match complete"
-                : canPlay
-                  ? "Play card"
-                  : "Waiting…"}
-            </button>
+            {onSeatChange && activeSeat && activeSeat !== me.id ? (
+              <button
+                type="button"
+                className="clash-switch-seat"
+                onClick={() => onSeatChange(activeSeat)}
+              >
+                Play as {activeSeat}
+              </button>
+            ) : (
+              <button type="button" className="clash-dock-placeholder" disabled>
+                {phase.is("gameOver")
+                  ? "Match complete"
+                  : canPlay
+                    ? "Play card"
+                    : "Waiting…"}
+              </button>
+            )}
           </ActionDock>
         }
       >
