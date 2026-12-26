@@ -80,8 +80,15 @@ const initial: SourceSnapshot = {
 
 async function mount(mode: "staged" | "hide-pass" | "default" = "default") {
   const { createTable, TableStage, ActionDock } = await import("../index");
-  const { GameProvider, useGame, Actions, Dice, Die, CardControl } =
-    createTable<unknown>();
+  const {
+    GameProvider,
+    useGame,
+    useActionPreview,
+    Actions,
+    Dice,
+    Die,
+    CardControl,
+  } = createTable<unknown, string>();
   const source = createTestSource(initial);
   const host = document.createElement("div");
   document.body.append(host);
@@ -90,6 +97,7 @@ async function mount(mode: "staged" | "hide-pass" | "default" = "default") {
   const error = vi.fn();
   function Controls() {
     const game = useGame();
+    const preview = useActionPreview();
     const rolled = game.version === 2;
     if (mode === "staged") {
       return (
@@ -127,12 +135,21 @@ async function mount(mode: "staged" | "hide-pass" | "default" = "default") {
           />
         ))}
         <Dice
+          id="locked"
+          interaction="turn.roll"
+          dice={[{ id: "held", label: "Held", value: 4, locked: true }]}
+        />
+        <Dice
           id="toggle"
           interaction="turn.roll"
-          dice={[{ id: "c", label: "C", value: 3 }]}
+          dice={[{ id: "c", label: "C", value: 3, locked: true }]}
           onToggleDie={toggle}
         />
         <Actions interaction="turn.roll" className="roll" />
+        <Actions
+          interaction={game.request ? "turn.pass" : "turn.roll"}
+          className="rebound"
+        />
         {(mode !== "hide-pass" || !game.request) && (
           <Actions interaction="turn.pass" className="pass" />
         )}
@@ -149,10 +166,17 @@ async function mount(mode: "staged" | "hide-pass" | "default" = "default") {
             key={cardId}
             cardId={cardId}
             tapMode="instant"
+            onChooseAction={
+              cardId === "king"
+                ? (route) =>
+                    preview.getSubmitHandler(route, { card: cardId }, cardId)()
+                : undefined
+            }
             drag={false}
             renderCard={(card) => card.id}
           />
         ))}
+        {preview.active && <span className="custom">{preview.active}</span>}
       </>
     );
   }
@@ -201,6 +225,38 @@ test("a bound pool previews just its unlocked dice, then settles without replayi
   await act(async () => source.submissions[0].resolve({ accepted: true }));
   expect(host.querySelector("#left [data-rolling]")).toBeNull();
   expect(host.querySelectorAll(pending)).toHaveLength(0);
+});
+
+test("a fully locked pool cannot submit but a locked toggle can still be released", async () => {
+  const { source, button, click, toggle } = await mount();
+  expect(button("#locked button").disabled).toBe(true);
+  await click("#locked button");
+  await click("#toggle button");
+  expect(toggle).toHaveBeenCalledWith("c");
+  expect(source.submissions).toHaveLength(0);
+});
+
+test("rebinding the same button to another action releases feedback to the fallback", async () => {
+  const { source, host, button, click } = await mount();
+  await click(".rebound button");
+  expect(source.submissions).toMatchObject([{ interactionId: "roll" }]);
+  expect(button(".rebound button").textContent).toBe("Pass");
+  expect(button(".rebound button").getAttribute("aria-busy")).not.toBe("true");
+  expect(host.querySelector("[role=status]")?.textContent).toBe("Submitting…");
+  await act(async () => source.submissions[0].resolve({ accepted: true }));
+  expect(host.textContent).not.toContain("Submitting…");
+});
+
+test("a custom card submit keeps its typed intent and has no automatic second owner", async () => {
+  const { source, host, click } = await mount();
+  await click("[data-card=king]");
+  expect(source.submissions).toMatchObject([
+    { interactionId: "play", params: { card: "king" } },
+  ]);
+  expect(host.querySelector(".custom")?.textContent).toBe("king");
+  expect(host.querySelector("[data-pending-tap], [role=status]")).toBeNull();
+  await act(async () => source.submissions[0].resolve({ accepted: true }));
+  expect(host.querySelector(".custom")).toBeNull();
 });
 
 test("a rejected bound die clears only its own preview and reports the error", async () => {
