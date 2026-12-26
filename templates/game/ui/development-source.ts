@@ -1,8 +1,4 @@
 import {
-  computePluginActionSetVersion,
-  materializePluginGameplayFrame,
-} from "@dreamboard-games/sdk";
-import {
   localSource,
   scenarioSource,
   type LocalSource,
@@ -63,57 +59,13 @@ export async function runBotStepForActiveSeat(
 ): Promise<boolean> {
   const snapshot = source.inspect();
   if (snapshot.version !== expectedVersion) return false;
+  if (snapshot.frame.flow.currentPhase === "gameOver") return false;
 
-  const checkpoint = source.checkpoint();
-  if (checkpoint.terminal) return false;
-
-  const activeSeat = checkpoint.state.domain.flow.activePlayers[0];
+  const activeSeat = snapshot.frame.flow.activePlayers[0];
   if (!activeSeat || activeSeat === snapshot.me) return false;
 
-  const playerIds = snapshot.players.map((player) => player.playerId);
-  const seatIndex = playerIds.indexOf(activeSeat);
-  if (seatIndex < 0) return false;
-
-  const sessionId = "local-dev-bot";
-  const projection = bundle.project({
-    state: checkpoint.state,
-    playerIds: [activeSeat],
-    referenceBasis: {
-      sessionId,
-      version: snapshot.version,
-    },
+  const played = await source.playBotTurn(strategyId, {
+    playerId: activeSeat,
   });
-  const provisional = materializePluginGameplayFrame({
-    players: playerIds,
-    currentPhase: checkpoint.state.domain.flow.currentPhase,
-    activePlayers: projection.schedulerFlow?.activePlayerIds ?? [],
-    dynamicProjection: projection,
-    perspectivePlayerId: activeSeat,
-    sessionId,
-    version: snapshot.version,
-    actionSetVersion: "pending",
-  });
-  const frame = {
-    ...provisional,
-    basis: {
-      ...provisional.basis,
-      actionSetVersion: computePluginActionSetVersion({
-        version: snapshot.version,
-        availableInteractions: provisional.availableInteractions,
-      }),
-    },
-  };
-
-  if (!bundle.decideBot) return false;
-  const decision = bundle.decideBot({ strategyId, frame });
-  if (!decision) return false;
-
-  if (source.inspect().version !== expectedVersion) return false;
-
-  const result = await source.apply({
-    actor: { seat: seatIndex },
-    interactionId: decision.interactionId,
-    params: decision.params,
-  } as Parameters<LocalSource<typeof game>["apply"]>[0]);
-  return result.accepted;
+  return Boolean(played?.result.accepted);
 }

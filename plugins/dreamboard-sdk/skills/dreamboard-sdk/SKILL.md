@@ -42,6 +42,7 @@ Keep game rules, bot logic, and React UI strictly separated so state bugs and UI
 - Project seat-filtered data in `game.view(...)` so hidden hands, face-down piles, or secret roles never reach other seats.
 - Keep reducers atomic. When a piece traverses multiple spaces, project `lastMove: { actorId, path }` in the view and pace the steps in the UI rather than introducing artificial animation phases in the reducer.
 - When authoring bots with `defineBots(game, { resolve, strategies })`, never score cancel/back actions higher than committing a valid choice, and verify complete matches end-to-end with `runBotGame` from `@dreamboard-games/sdk/testing`.
+- In local preview and dev shells, run non-human AI turns with `source.playBotTurn(strategyId, { playerId })` instead of manually projecting frames or switching seats. It automatically awaits `usePresentation` settlement and acts for the bot seat without switching or flickering the human player's perspective.
 - For local custom images under `assets/`, declare them in `manifest.assets` (or `pieceTypes[].frontImage`), pass `assets: manifest.assets` to `createTable`, and resolve URLs via `useGame().assets` or `game.resolveAsset("assets/...")`. Do not statically import binary files under `assets/`.
 
 ### UI boundary rule
@@ -88,7 +89,7 @@ Use `[data-phase]`, `[data-zone-id]`, `[data-host-id]`, `[data-display]`, `[data
   - `layout="board"`: non-overlapping aspect-bounded board with desktop right `sideRail` + pinned `footer` action hearth, stacking into a mobile top bar, `Details` sheet, board, and bottom hearth.
   - `layout="full-bleed"`: full-viewport arena with floating HUD controls.
 - **`ActionDock`**: place in `footer` and keep it mounted across turns and pending moves. Disable buttons or swap labels while an action resolves instead of unmounting the dock, so hands and board geometry never jump.
-- **Seats and cards**: use `OpponentStrip` in `top`, `Hand` for the viewer's fanned/scrollable hand, `Card` / `CardBack` for faces, `CardRow` and `CardPile` for table zones, and `CardControl` with `tapMode="inspect"` inside sheets or inspectors.
+- **Seats, cards, and drag-and-drop**: use `OpponentStrip` in `top`, `Hand` for the viewer's fanned/scrollable hand, `Card` / `CardBack` for faces, `CardRow` and `CardPile` for table zones, and `CardControl` with `tapMode="inspect"` inside sheets or inspectors. Always wrap every playable table or discard target in `<DropArea binding={{ interaction: "..." }} />` alongside `ActionDock` so players can drag-and-drop directly from `Hand` in addition to tap-to-play.
 - **Inspection and sheets**: use `CardReaderSheet` for enlarged browseable card inspection, and `TableSheet` for secondary panels (pass `surface="table"` on dark tables so sheets harmonize with `--table` instead of flashing white). Style rulebooks with `.db-prose`.
 - **Boards, tokens, and dice**:
   - Wrap dense SVG boards in `BoardViewport` for touch pinch-to-zoom and pan with automatic post-pinch click suppression.
@@ -98,9 +99,9 @@ Use `[data-phase]`, `[data-zone-id]`, `[data-host-id]`, `[data-display]`, `[data
   - Show routine outcomes on the board with `BoardCallout` + `useBoardCallouts` (so callouts finish reading even when the next seat or bot acts), without dimming or blocking banners.
   - Render turn-grouped recaps with `MoveHistory`, and end-of-game standings with `Results`.
 - **Presentation and sound**:
-  - Pace reveals, dice rolls, piece hops, and trick winners with `usePresentation` (from `@dreamboard-games/table`) and `planPathBeats` (from `@dreamboard-games/sdk`, with `subject`, `remaining`, and `settleMs`).
+  - Always pace atomic resolutions and no-move rolls with `usePresentation` (from `@dreamboard-games/table`) and `planPathBeats` (from `@dreamboard-games/sdk`, with `subject`, `remaining`, and `settleMs`). When an atomic reducer clears played cards/tricks or skips turns on a no-move dice roll, project `lastClash` or `lastMove` in the view and return `land` + `resolve` (or `pass-roll`) beats from `usePresentation` so players see opponent cards, dice landings, and round outcomes before the next turn starts.
   - Drive screens and viewer turn prompts from `phase`, `activePlayers`, and `isMyTurn` returned by `usePresentation`. Never mix presented `phase` with live `game.turn.isMyTurn` during turn handoffs.
-  - Reserve `StageBanner variant="ribbon"` (with dimming scrim) for major round or game endings; use `variant="toast"` or `BoardCallout` for routine beats.
+  - Reserve `StageBanner variant="ribbon"` (with dimming scrim) for major round or game endings; use `variant="toast"` (with `scrim="none"`) or `BoardCallout` for routine beats.
   - Wire semantic sound via `createTable({ feedback: { soundPack: "wood", onEvent, sounds } })`, distinguishing viewer wins (`moment.win`) from neutral resolutions (`moment.settle`), and triggering `dice.roll`, `piece.hop`, `piece.slide`, `resource.gain`, and `button.tap`.
 
 ## Mobile and iOS Safari anti-slop rules

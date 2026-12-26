@@ -102,10 +102,58 @@ for (const checkpoint of CHECKPOINTS) {
   });
 }
 
-test("plays against the automatic bot opponent in live preview", async ({
+test("drags a card from hand onto the drop area to play it into the clash", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console.error: ${message.text()}`);
+    }
+  });
+
+  await page.goto("/?bots=0");
+  const card = page.locator('[data-zone="hand"] button[data-card="sun-6"]');
+  const dropArea = page.locator(".clash-center-mat.db-drop-area");
+  await expect(card).toBeVisible();
+  await expect(dropArea).toBeVisible();
+
+  const cardBox = await card.boundingBox();
+  const dropBox = await dropArea.boundingBox();
+  expect(cardBox).not.toBeNull();
+  expect(dropBox).not.toBeNull();
+
+  const startX = cardBox!.x + cardBox!.width / 2;
+  const startY = cardBox!.y + cardBox!.height / 2;
+  const targetX = dropBox!.x + dropBox!.width / 2;
+  const targetY = dropBox!.y + dropBox!.height / 2;
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(targetX, targetY, { steps: 12 });
+
+  await expect(page.locator('[data-drag-card="sun-6"]')).toBeVisible();
+  await expect(dropArea).toHaveAttribute("data-drop-target", "true");
+  await expect(dropArea).toHaveAttribute("data-drop-over", "true");
+
+  await page.mouse.up();
+
+  await expect(
+    page.locator('[data-zone="table"] [data-row-card="sun-6"]'),
+  ).toHaveCount(1);
+  await expect(page.locator('[data-zone="hand"] [data-card]')).toHaveCount(2);
+  await expect(
+    page.getByText("You played Sun 6", { exact: true }),
+  ).toBeVisible();
+  await assertNoOverflow(page);
+  expect(errors).toEqual([]);
+});
+
+test("plays against the automatic bot opponent with round resolution feedback", async ({
   page,
   isMobile,
-}) => {
+}, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
@@ -137,7 +185,25 @@ test("plays against the automatic bot opponent in live preview", async ({
   await expect(playButton).toBeEnabled();
   await activateControl(playButton, isMobile);
 
-  // Bot (player-2) answers automatically and resolves Round 1 into Round 2.
+  // Bot (player-2) answers automatically; both clash cards stay visible with winner banner before Round 2.
+  const winnerBanner = page.locator('.db-stage-banner[data-variant="toast"]');
+  await expect(winnerBanner).toBeVisible({ timeout: 5_000 });
+  await expect(winnerBanner).toContainText(
+    /(You win Round 1|player-2 wins Round 1)/,
+  );
+  await expect(page.locator('[data-zone="table"] [data-row-card]')).toHaveCount(
+    2,
+  );
+  await expect(
+    page.locator('[data-zone="table"] [data-winner="true"]'),
+  ).toHaveCount(1);
+
+  await assertNoOverflow(page);
+  await mkdir(PREVIEW_DIR, { recursive: true });
+  await page.screenshot({
+    path: path.join(PREVIEW_DIR, `${testInfo.project.name}-clash-winner.png`),
+  });
+
   await expect(page.getByText("Round 2/3", { exact: true })).toBeVisible({
     timeout: 5_000,
   });

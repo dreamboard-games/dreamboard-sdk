@@ -308,19 +308,42 @@ export function createLocalProvider<
       settledWaiters = [];
       for (const resolve of waiters) resolve();
     },
-    async playBotTurn(strategyId) {
+    async playBotTurn(strategyId, options) {
+      assertOpen();
+      const actor = options?.playerId;
+      if (actor !== undefined && !playerIds.includes(actor))
+        throw new Error(`Unknown local source seat '${actor}'.`);
       await presentationSettled();
       assertIdle();
       if (!runtime.decideBot)
         throw new Error(
           "The local source requires a bundle with bot strategies.",
         );
-      const decision = runtime.decideBot({ strategyId, frame: makeFrame() });
+      if (actor === undefined || actor === playerId) {
+        const decision = runtime.decideBot({ strategyId, frame: makeFrame() });
+        if (!decision) return null;
+        const result = await lifecycle.source.submit(
+          decision.interactionId,
+          decision.params,
+        );
+        return { decision, result };
+      }
+      const actorFrame = makeFrame(checkpoint.state, actor);
+      const decision = runtime.decideBot({ strategyId, frame: actorFrame });
       if (!decision) return null;
-      const result = await lifecycle.source.submit(
-        decision.interactionId,
-        decision.params,
+      const executed = await execute(
+        {
+          kind: "interaction",
+          basis: actorFrame.basis,
+          playerId: actor,
+          interactionId: decision.interactionId,
+          params: decision.params,
+        },
+        false,
       );
+      const result: SubmitResult = executed.accepted
+        ? { accepted: true }
+        : executed;
       return { decision, result };
     },
     async cancel(interactionId) {

@@ -135,7 +135,13 @@ test("runBotStepForActiveSeat answers for player-2 without switching human persp
     expect(instance.view?.playerId).toBe("player-1");
 
     const versionBeforeBot = source.inspect().version;
-    expect(await runBotStepForActiveSeat(source, versionBeforeBot)).toBe(true);
+    source.reportPresentation?.({ version: versionBeforeBot, busy: true });
+    const pendingBot = runBotStepForActiveSeat(source, versionBeforeBot);
+    await Promise.resolve();
+    expect(source.inspect().version).toBe(versionBeforeBot);
+
+    source.reportPresentation?.({ version: versionBeforeBot, busy: false });
+    expect(await pendingBot).toBe(true);
 
     expect(instance.view?.playerId).toBe("player-1");
     expect(instance.view?.round).toBe(2);

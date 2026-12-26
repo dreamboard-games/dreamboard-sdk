@@ -9,7 +9,7 @@ import {
   runBotStepForActiveSeat,
 } from "./development-source";
 
-const BOT_THINK_DELAY_MS = 500;
+const BOT_THINK_DELAY_MS = 450;
 
 const initialParams = new URLSearchParams(location.search);
 const hasScenario = Boolean(initialParams.get("scenario"));
@@ -61,7 +61,7 @@ function DevShell() {
         timer = undefined;
         if (cancelled) return;
         void runBotStepForActiveSeat(source, expectedVersion).catch((error) => {
-          console.error("Bot step failed:", error);
+          if (!cancelled) console.error("Bot step failed:", error);
         });
       }, BOT_THINK_DELAY_MS);
     };

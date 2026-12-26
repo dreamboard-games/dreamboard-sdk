@@ -1,31 +1,120 @@
 import type { ComponentProps } from "react";
-import type { InteractionKey } from "@dreamboard-games/sdk";
+import type {
+  InteractionKey,
+  PresentationBeat,
+  ViewOf,
+} from "@dreamboard-games/sdk";
 import {
   ActionDock,
   Card,
   CardBack,
   OpponentStrip,
   Results,
+  StageBanner,
   TableSheet,
   TableStage,
   createTable,
+  usePresentation,
   type CardState,
 } from "@dreamboard-games/table";
 import type game from "../app/game";
 
-export const { GameProvider, useGame, Hand, CardRow } =
-  createTable<typeof game>();
+export const { GameProvider, useGame, Hand, CardRow, DropArea } = createTable<
+  typeof game
+>({
+  feedback: { soundPack: "wood" },
+});
 
 export const coverage = {
   "play.playCard": ClashTable,
 } satisfies Record<InteractionKey<typeof game>, typeof ClashTable>;
 
 type Suit = "sun" | "moon";
+type ClashView = ViewOf<typeof game>;
+type ClashPhase = ClashView["phase"];
+type ClashPlayerId = ClashView["playerId"];
 type HandCard = Parameters<ComponentProps<typeof Hand>["renderCard"]>[0];
-type TableRowCard = Parameters<ComponentProps<typeof CardRow>["renderCard"]>[0];
+
+const TABLE_ZONE = { zoneId: "table", hostId: "table" } as const;
 
 function suitName(suit: Suit) {
   return suit === "sun" ? "Sun" : "Moon";
+}
+
+function clashBeats(
+  previous: ClashView,
+  next: ClashView,
+  playerLabel: (id: ClashPlayerId | null) => string,
+): PresentationBeat<ClashView>[] {
+  if (next.lastClash && next.lastClash.round !== previous.lastClash?.round) {
+    const { round, winnerId, cards } = next.lastClash;
+    const winningEntry = cards.find((entry) => entry.playerId === winnerId);
+    const losingEntry = cards.find((entry) => entry.playerId !== winnerId);
+    const landView: ClashView = {
+      ...next,
+      phase: "play",
+      round,
+      scores: previous.scores,
+      table: cards,
+    };
+    const winnerView: ClashView = {
+      ...landView,
+      scores: next.scores,
+    };
+    const viewerWon = winnerId === next.playerId;
+    const title = viewerWon
+      ? `You win Round ${round}`
+      : `${playerLabel(winnerId)} wins Round ${round}`;
+    const subtitle =
+      winningEntry && losingEntry
+        ? `${winningEntry.card.name} beats ${losingEntry.card.name}`
+        : undefined;
+
+    return [
+      {
+        id: `clash-land-${round}`,
+        durationMs: 450,
+        phase: "play",
+        view: landView,
+        cue: "card.place",
+        haptic: "tick",
+      },
+      {
+        id: `clash-winner-${round}`,
+        durationMs: 1350,
+        phase: "play",
+        view: winnerView,
+        subject: winnerId,
+        banner: {
+          title,
+          subtitle,
+          tone: viewerWon ? "win" : "neutral",
+          seatId: winnerId,
+        },
+        cue: viewerWon ? "moment.win" : "moment.settle",
+        haptic: viewerWon ? "success" : "medium",
+      },
+    ];
+  }
+
+  if (
+    previous.table.length === 0 &&
+    next.table.length === 1 &&
+    next.table[0].playerId !== next.playerId
+  ) {
+    return [
+      {
+        id: `clash-lead-${next.round}`,
+        durationMs: 420,
+        phase: "play",
+        view: next,
+        cue: "card.place",
+        haptic: "tick",
+      },
+    ];
+  }
+
+  return [];
 }
 
 function SunEmblem({
@@ -177,17 +266,6 @@ function renderHandCard(card: HandCard, state: CardState) {
   );
 }
 
-function renderTableCard(card: TableRowCard) {
-  return card.hidden ? (
-    <CardBack className="clash-deck-back" />
-  ) : (
-    <ClashCardFace
-      suit={card.view.properties.suit}
-      rank={card.view.properties.rank}
-    />
-  );
-}
-
 export function ClashTable({
   onSeatChange,
   botsEnabled,
@@ -200,7 +278,22 @@ export function ClashTable({
   onReset?: () => void;
 }) {
   const table = useGame();
-  const { view, me, phase, turn, players } = table;
+  const { me, players } = table;
+
+  const playerLabel = (playerId: ClashPlayerId | null) => {
+    if (!playerId) return "the table";
+    const player = players.find(playerId);
+    if (!player) return playerId;
+    return player.isMe ? "You" : player.name;
+  };
+
+  const presentation = usePresentation<ClashView, ClashPhase>(
+    table.view,
+    table.snapshot?.version,
+    me?.id,
+    (previous, next) => clashBeats(previous, next, playerLabel),
+  );
+  const { view, beat, busy: isPresenting, announcement } = presentation;
 
   if (!view || !me) {
     return (
@@ -210,14 +303,11 @@ export function ClashTable({
     );
   }
 
+  const presentedPhase = presentation.phase ?? view.phase;
+  const isGameOver = presentedPhase === "gameOver";
+  const isMyTurn = !isPresenting && presentation.isMyTurn;
   const playCard = table.interactions.find("play.playCard");
-  const canPlay = Boolean(playCard?.getIsAvailable());
-  const playerLabel = (playerId: typeof me.id | null) => {
-    if (!playerId) return "the table";
-    const player = players.find(playerId);
-    if (!player) return playerId;
-    return player.isMe ? "You" : player.name;
-  };
+  const canPlay = isMyTurn && Boolean(playCard?.getIsAvailable());
 
   const seats = players.getAll().map((player) => {
     const score = view.scores[player.id] ?? 0;
@@ -225,21 +315,40 @@ export function ClashTable({
     return {
       id: player.id,
       label: player.isMe ? "You" : player.name,
-      active: turn.activePlayerIds.includes(player.id),
+      active: !isPresenting && presentation.activePlayers.includes(player.id),
       detail: `${score} ${score === 1 ? "pt" : "pts"} · ${cardsLeft} ${cardsLeft === 1 ? "card" : "cards"}`,
     };
   });
 
-  const activeSeat = view.activePlayerId;
-  const prompt = phase.is("gameOver")
-    ? "Match complete. Final standings on the table."
-    : canPlay
-      ? view.table.length === 0
-        ? `Round ${view.round}: select a card to lead the clash.`
-        : `Round ${view.round}: select a card to answer the clash.`
-      : botsEnabled
-        ? `${playerLabel(turn.currentPlayerId)} is choosing a card...`
-        : `Waiting for ${playerLabel(turn.currentPlayerId)} to play.`;
+  const activeSeat = isPresenting ? null : view.activePlayerId;
+  const winnerSeatId = beat?.id.startsWith("clash-winner-")
+    ? beat.banner?.seatId
+    : undefined;
+  const winnerCardId = winnerSeatId
+    ? view.table.find((entry) => entry.playerId === winnerSeatId)?.card.id
+    : undefined;
+
+  const prompt = announcement?.title
+    ? announcement.subtitle
+      ? `${announcement.title}: ${announcement.subtitle}`
+      : announcement.title
+    : beat?.banner
+      ? beat.banner.subtitle
+        ? `${beat.banner.title}: ${beat.banner.subtitle}`
+        : beat.banner.title
+      : isPresenting
+        ? view.table.length === 2
+          ? `Resolving Round ${view.round}...`
+          : `${playerLabel(view.table[0]?.playerId ?? null)} leads Round ${view.round}...`
+        : isGameOver
+          ? "Match complete. Final standings on the table."
+          : canPlay
+            ? view.table.length === 0
+              ? `Round ${view.round}: tap or drag a card to lead the clash.`
+              : `Round ${view.round}: tap or drag a card to answer the clash.`
+            : botsEnabled
+              ? `${playerLabel(activeSeat)} is choosing a card...`
+              : `Waiting for ${playerLabel(activeSeat)} to play.`;
 
   const resultsTitle = (() => {
     if (!view.outcome) return undefined;
@@ -260,12 +369,14 @@ export function ClashTable({
   return (
     <div className="clash-room">
       <TableStage
+        presentationKey={beat?.id}
+        departurePlayer={winnerSeatId}
         top={
           <div className="clash-top">
             <header className="clash-hud">
               <h1>High Card Clash</h1>
               <span className="clash-round-pill">
-                {phase.is("gameOver")
+                {isGameOver
                   ? "Final"
                   : `Round ${view.round}/${view.totalRounds}`}
               </span>
@@ -316,21 +427,23 @@ export function ClashTable({
           </div>
         }
         hand={
-          phase.is("play") ? (
-            <Hand
-              zoneId="hand"
-              hostId={me.id}
-              label="Your hand"
-              className="clash-hand"
-              options={{
-                tuck: 0.04,
-                focusScale: 1.12,
-                angle: 2,
-                spacing: 0.92,
-              }}
-              getCardLabel={cardLabel}
-              renderCard={renderHandCard}
-            />
+          !isGameOver ? (
+            <div className="clash-hand-wrap" inert={isPresenting || undefined}>
+              <Hand
+                zoneId="hand"
+                hostId={me.id}
+                label="Your hand"
+                className="clash-hand"
+                options={{
+                  tuck: 0.04,
+                  focusScale: 1.12,
+                  angle: 2,
+                  spacing: 0.92,
+                }}
+                getCardLabel={cardLabel}
+                renderCard={renderHandCard}
+              />
+            </div>
           ) : null
         }
         footer={
@@ -344,7 +457,7 @@ export function ClashTable({
                 : prompt;
             }}
           >
-            {phase.is("gameOver") && onReset ? (
+            {isGameOver && onReset ? (
               <button
                 type="button"
                 className="clash-primary-action"
@@ -352,7 +465,10 @@ export function ClashTable({
               >
                 Play again
               </button>
-            ) : onSeatChange && activeSeat && activeSeat !== me.id ? (
+            ) : !isPresenting &&
+              onSeatChange &&
+              activeSeat &&
+              activeSeat !== me.id ? (
               <button
                 type="button"
                 className="clash-switch-seat"
@@ -362,20 +478,31 @@ export function ClashTable({
               </button>
             ) : (
               <button type="button" className="clash-dock-placeholder" disabled>
-                {phase.is("gameOver")
+                {isGameOver
                   ? "Match complete"
-                  : canPlay
-                    ? "Play card"
-                    : botsEnabled
-                      ? "Bot thinking..."
-                      : "Waiting..."}
+                  : isPresenting
+                    ? "Resolving..."
+                    : canPlay
+                      ? "Play card"
+                      : botsEnabled
+                        ? "Bot thinking..."
+                        : "Waiting..."}
               </button>
             )}
           </ActionDock>
         }
       >
         <div className="clash-felt">
-          {phase.is("gameOver") && view.outcome ? (
+          {beat?.banner && (
+            <StageBanner
+              variant="toast"
+              scrim="none"
+              title={beat.banner.title}
+              subtitle={beat.banner.subtitle}
+              tone={beat.banner.tone}
+            />
+          )}
+          {isGameOver && view.outcome ? (
             <div className="clash-results-wrap">
               <Results
                 title={resultsTitle}
@@ -398,28 +525,63 @@ export function ClashTable({
                   <CardBack className="clash-deck-back" />
                   <span className="clash-deck-badge">{view.deckCount}</span>
                 </div>
-                <div className="clash-center-mat">
-                  <div className="clash-row-frame">
-                    <CardRow
-                      zoneId="table"
-                      hostId="table"
-                      label="Current clash"
-                      className="clash-table-row"
-                      renderCard={renderTableCard}
-                    />
+                <DropArea
+                  binding={{ interaction: "play.playCard" }}
+                  label="Current clash"
+                  zone={TABLE_ZONE}
+                  visibility="public"
+                  className="clash-center-mat"
+                >
+                  <div
+                    className="clash-row-frame"
+                    data-zone="table"
+                    data-zone-host="table"
+                    data-flight-to-player={winnerSeatId}
+                  >
+                    {view.table.map((entry) => {
+                      const isWinner = winnerCardId === entry.card.id;
+                      const isLoser = winnerCardId !== undefined && !isWinner;
+                      return (
+                        <div
+                          key={entry.card.id}
+                          className="clash-mat-card"
+                          data-row-card={entry.card.id}
+                          data-card={entry.card.id}
+                          data-winner={isWinner || undefined}
+                          data-loser={isLoser || undefined}
+                        >
+                          <ClashCardFace
+                            suit={entry.card.properties.suit}
+                            rank={entry.card.properties.rank}
+                          />
+                        </div>
+                      );
+                    })}
                     {view.table.length === 0 && (
-                      <div className="clash-empty-slot" aria-hidden="true">
+                      <div
+                        className="clash-empty-slot"
+                        data-drop-landing="slot"
+                        aria-hidden="true"
+                      >
                         <span>Lead</span>
                       </div>
                     )}
                     {view.table.length < 2 && (
-                      <div className="clash-empty-slot" aria-hidden="true">
+                      <div
+                        className="clash-empty-slot"
+                        data-drop-landing={
+                          view.table.length === 1 ? "slot" : undefined
+                        }
+                        aria-hidden="true"
+                      >
                         <span>Clash</span>
                       </div>
                     )}
                   </div>
                   <p className="clash-table-caption">
-                    {view.table.length === 1 ? (
+                    {view.table.length === 2 ? (
+                      `${playerLabel(view.table[0].playerId)} played ${view.table[0].card.name} vs ${playerLabel(view.table[1].playerId)}’s ${view.table[1].card.name}`
+                    ) : view.table.length === 1 ? (
                       `${playerLabel(view.table[0].playerId)} played ${view.table[0].card.name}`
                     ) : lastClashSummary ? (
                       lastClashSummary
@@ -432,7 +594,7 @@ export function ClashTable({
                       </span>
                     )}
                   </p>
-                </div>
+                </DropArea>
               </div>
             </section>
           )}
