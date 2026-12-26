@@ -107,7 +107,7 @@ export function CardControl({
   const staged = useStagedCard();
   const mode = tapMode ?? (staged ? "select" : "menu");
   const origin = useId();
-  const request = useControlPreview();
+  const request = useControlPreview(cardId);
   const submitting = request.active?.origin === origin;
   const feedback = useGame((game) => game.feedback);
   const presentation = useCardPresentation(cardId);

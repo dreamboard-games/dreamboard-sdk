@@ -13,18 +13,13 @@ export interface ActionsProps<G = unknown> {
   interaction: import("@dreamboard-games/sdk").InteractionKey<G>;
   className?: string;
 }
-export function Actions(props: ActionsProps) {
-  // Reusing a dock position for a different action retires the old owner.
-  return <BoundActions key={props.interaction} {...props} />;
-}
-
-function BoundActions({ interaction: key, className }: ActionsProps) {
+export function Actions({ interaction: key, className }: ActionsProps) {
   const text = useTableMessages();
   const { actionLabel, unavailableReason } = useInteractionPresentation();
   const connection = useGame((game) => game.connection);
   const interaction = useGame((game) => game.interactions.find(key));
   const origin = useId();
-  const preview = useControlPreview();
+  const preview = useControlPreview(key);
   if (!interaction) return null;
   const submit = interaction.getSubmitProps();
   const submitting = preview.active?.origin === origin;
