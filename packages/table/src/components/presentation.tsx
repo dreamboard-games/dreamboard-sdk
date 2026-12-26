@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 import { useGame } from "../runtime";
+import { usePresentationHandoff, type ActionHandoff } from "./action-preview";
 
 const ribbonSparks: readonly [number, number][] = [
   [-110, -44],
@@ -43,6 +44,7 @@ export function usePresentation<View, Phase extends string = string>(
     previous: View,
     next: View,
     events: readonly GameEvent[],
+    handoff?: ActionHandoff,
   ) => readonly PresentationBeat<View>[],
 ) {
   const [queue] = useState(presentationFeature<View>);
@@ -64,6 +66,7 @@ export function usePresentation<View, Phase extends string = string>(
   );
   const reduced = useReducedMotion();
   const game = useGame();
+  const handoff = usePresentationHandoff();
   const source = game.getOptions().source;
   const livePhase = (game.snapshot?.frame.flow.currentPhase ??
     null) as Phase | null;
@@ -95,7 +98,16 @@ export function usePresentation<View, Phase extends string = string>(
       version === transition.version + 1;
     const beats =
       consecutive && transition.view !== null && view !== null
-        ? planBeats(transition.view, view, game.snapshot?.frame.events ?? [])
+        ? planBeats(
+            transition.view,
+            view,
+            game.snapshot?.frame.events ?? [],
+            !reduced &&
+              version === game.snapshot?.version &&
+              perspective === game.snapshot?.me
+              ? handoff
+              : undefined,
+          )
         : [];
     setTransition({
       view,

@@ -6,6 +6,10 @@ import {
   type TableOptions,
 } from "./runtime";
 import type { GameTableProps, TableZoneProps } from "./types";
+import {
+  createActionPreview,
+  type ActionPreview,
+} from "./components/action-preview";
 import { AmbientProvider } from "./ambient";
 import { CardMotionProvider } from "./components/card-motion";
 import { GameTable } from "./components/game-table";
@@ -59,7 +63,9 @@ export type {
   BoardTargetsProps,
   InteractionFormProps,
 };
-export type TableBinding<G> = TableHooks<G> & {
+export type { ActionPreview, ActionHandoff } from "./components/action-preview";
+export type TableBinding<G, Intent = never> = TableHooks<G> & {
+  useActionPreview(): ActionPreview<Intent>;
   GameTable: ComponentType<GameTableProps<G>>;
   TableZone: ComponentType<TableZoneProps<G>>;
   Hand: ComponentType<HandProps<G>>;
@@ -81,9 +87,13 @@ export type TableBinding<G> = TableHooks<G> & {
 };
 /** Binds public controls to the game's literal ids, card data and interaction descriptors.
  * Each returned provider owns its SDK instance, gesture session and table motion. */
-export function createTable<G>(options?: TableOptions<G>): TableBinding<G>;
+export function createTable<G, Intent = never>(
+  options?: TableOptions<G>,
+): TableBinding<G, Intent>;
 export function createTable(options: TableOptions<unknown> = {}): object {
   const hooks = createTableHooks(options);
+  const { Provider: PreviewProvider, useActionPreview } =
+    createActionPreview<unknown>();
   function GameProvider({
     children,
     ...props
@@ -92,7 +102,9 @@ export function createTable(options: TableOptions<unknown> = {}): object {
       <hooks.GameProvider {...props}>
         <RuntimeContext value={hooks}>
           <AmbientProvider>
-            <CardMotionProvider>{children}</CardMotionProvider>
+            <CardMotionProvider>
+              <PreviewProvider>{children}</PreviewProvider>
+            </CardMotionProvider>
           </AmbientProvider>
         </RuntimeContext>
       </hooks.GameProvider>
@@ -100,6 +112,7 @@ export function createTable(options: TableOptions<unknown> = {}): object {
   }
   return {
     ...hooks,
+    useActionPreview,
     GameProvider,
     GameTable,
     TableZone,
@@ -119,7 +132,7 @@ export function createTable(options: TableOptions<unknown> = {}): object {
     CardPreview,
     Die,
     Dice,
-  } satisfies TableBinding<unknown>;
+  } satisfies TableBinding<unknown, unknown>;
 }
 
 export * from "./components/table-surface";
