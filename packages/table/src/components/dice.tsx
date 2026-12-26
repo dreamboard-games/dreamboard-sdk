@@ -1,3 +1,4 @@
+import { useControlPreview } from "./action-preview";
 import { useTableMessages } from "../table-locale";
 import { DiePips } from "./die-pips";
 import {
@@ -10,6 +11,7 @@ import type { ActionProps, InteractionKey } from "@dreamboard-games/sdk";
 import { useReducedMotion } from "motion/react";
 import {
   useContext,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -218,10 +220,14 @@ function DieInner({
   disabled,
   playCue,
   submitProps,
+  pendingRoll,
+  handedOff,
   ...props
 }: Omit<DieProps, "interaction"> & {
   playCue?: TableModel<unknown>["feedback"]["playDiceRoll"];
   submitProps?: ActionProps;
+  pendingRoll?: boolean;
+  handedOff?: boolean;
 }) {
   const reduced = useReducedMotion();
   const standard = !renderFace && isStandardDie(sides);
@@ -247,6 +253,7 @@ function DieInner({
     const shouldRoll =
       rollKey !== undefined &&
       rollKey !== lastRollKey.current &&
+      !handedOff &&
       value !== null &&
       !locked;
     if (rollKey !== undefined) lastRollKey.current = rollKey;
@@ -291,6 +298,7 @@ function DieInner({
       for (const timer of timers) clearTimeout(timer);
     };
   }, [
+    handedOff,
     rollKey,
     value,
     locked,
@@ -368,6 +376,7 @@ function DieInner({
     "data-die-variant": variant,
     "data-ready": value === null || undefined,
     "data-rolling": rolling || undefined,
+    "data-pending-roll": pendingRoll || undefined,
     "data-locked": locked || undefined,
     "data-selected": selected || undefined,
     "data-spent": spent || undefined,
@@ -379,11 +388,12 @@ function DieInner({
     return (
       <button
         type="button"
-        aria-label={ariaLabel}
         aria-pressed={locked || selected ? true : undefined}
         {...props}
         {...submitProps}
         disabled={isDisabled}
+        aria-busy={pendingRoll || props["aria-busy"]}
+        aria-label={pendingRoll ? text.rolling : (props["aria-label"] ?? ariaLabel)}
         onClick={() => {
           submitProps?.onClick();
           onRoll?.();
@@ -391,7 +401,7 @@ function DieInner({
         className={`db-die ${className}`.trim()}
         {...dataAttrs}
       >
-        {animatedFace}
+        {pendingRoll ? <span aria-hidden="true" className="db-pending-die">…</span> : animatedFace}
       </button>
     );
   }
@@ -414,18 +424,40 @@ function BoundDie<G = unknown>({
   ...props
 }: DieProps<G> & {
   hooks: NonNullable<React.ContextType<typeof RuntimeContext>>;
+  group?: string;
+  leader?: boolean;
 }) {
-  const { hooks, ...rest } = props;
+  const { hooks, group, leader = true, ...rest } = props;
+  const origin = useId();
+  const owner = group ?? origin;
+  const preview = useControlPreview();
   const game = hooks.useGame();
   const action = interaction ? game.interactions.find(interaction) : null;
-  const submitProps = action ? action.getSubmitProps() : undefined;
+  const submit = action?.getSubmitProps();
+  const pending = !rest.locked && preview.active?.origin === owner ? preview.active : null;
+  const handedOff = preview.handoff?.origin === owner;
+  // Start one cue for a whole dice pool. A result arriving before the first
+  // frame keeps the ordinary committed toss and its sound.
+  useLayoutEffect(() => {
+    if (!pending || !leader) return;
+    const frame = requestAnimationFrame(() => {
+      pending.markDisplayed();
+      if (!rest.silent) game.feedback.playDiceRoll([0]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pending, leader, rest.silent, game]);
   return (
     <DieInner
       {...rest}
       disabled={
         rest.disabled || (interaction ? !action?.getIsAvailable() : false)
       }
-      submitProps={submitProps}
+      pendingRoll={!!pending}
+      handedOff={handedOff}
+      submitProps={action && submit ? {
+        ...submit,
+        onClick: () => preview.track(action.id, owner, submit.onClick),
+      } : undefined}
       playCue={game.feedback.playDiceRoll}
     />
   );
@@ -455,33 +487,37 @@ export function Dice<G = unknown>({
   className = "",
   ...props
 }: DiceProps<G>) {
+  const group = useId();
+  const leader = dice.findIndex((die) => !die.locked);
+  const hooks = useContext(RuntimeContext);
   return (
     <ul
       aria-label={useTableMessages().diceResults}
       {...props}
       className={`db-dice ${className}`.trim()}
     >
-      {dice.map((die, index) => (
-        <li key={die.id}>
-          <Die<G>
-            value={die.value}
-            label={die.label}
-            sides={die.sides}
-            variant={die.variant ?? variant}
-            rollKey={rollKey}
-            locked={die.locked}
-            selected={die.selected}
-            spent={die.spent}
-            active={die.active}
-            staggerIndex={index}
-            size={size}
-            silent={silent}
-            renderFace={die.renderFace}
-            interaction={onToggleDie ? undefined : interaction}
-            onRoll={onToggleDie ? () => onToggleDie(die.id) : onRoll}
-          />
-        </li>
-      ))}
+      {dice.map((die, index) => {
+        const item: DieProps<G> = {
+          value: die.value,
+          label: die.label,
+          sides: die.sides,
+          variant: die.variant ?? variant,
+          rollKey,
+          locked: die.locked,
+          selected: die.selected,
+          spent: die.spent,
+          active: die.active,
+          staggerIndex: index,
+          size,
+          silent,
+          renderFace: die.renderFace,
+          interaction: onToggleDie ? undefined : interaction,
+          onRoll: onToggleDie ? () => onToggleDie(die.id) : onRoll,
+        };
+        return <li key={die.id}>
+          {hooks ? <BoundDie {...item} hooks={hooks} group={group} leader={index === leader} /> : <Die {...item} />}
+        </li>;
+      })}
     </ul>
   );
 }
