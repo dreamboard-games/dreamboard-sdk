@@ -766,7 +766,7 @@ export function App({
             variant="tactile"
             size="md"
             rollKey={preview.rollKey}
-            silent
+            silent={!preview.reduced}
             interaction={rolling ? undefined : "rolling.roll"}
             onClickCapture={(event) => {
               if (game.request) event.stopPropagation();

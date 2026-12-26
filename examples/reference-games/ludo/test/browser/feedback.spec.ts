@@ -68,12 +68,25 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await page.clock.install({ time: start });
     const game = await open(page, "opening");
     const button = game.locator(".ludo-roll-btn");
+    await button.evaluate(() => {
+      window.contacts = 0;
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        start.apply(this, args);
+        window.contacts++;
+      };
+    });
+    const contacts = () =>
+      game.locator(".db-die").evaluate(() => window.contacts);
     await page.clock.pauseAt(paused);
     await button.press("Enter");
     await expect(button).toBeFocused();
     const waiting = game.getByText("Waiting for confirmation…");
     await page.clock.runFor(1499);
     await expect(waiting).toHaveCount(0);
+    // Animated rolls play three contacts in the preview. Reduced motion
+    // waits for the confirmed die and plays one contact.
+    await expect.poll(contacts).toBe(reducedMotion === "reduce" ? 0 : 3);
     if (reducedMotion === "reduce") {
       await expect(game.locator(".ludo-tumble")).toHaveCSS(
         "animation-name",
@@ -98,6 +111,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       ),
     ).toHaveCount(0);
     await page.clock.runFor(1000);
+    await expect.poll(contacts).toBe(reducedMotion === "reduce" ? 1 : 3);
     await expect(game.getByText("Waiting for Blue to roll…")).toBeVisible();
   });
 }
@@ -245,6 +259,7 @@ for (const until of ["mid-flight", "landed"]) {
 
 declare global {
   interface Window {
+    contacts: number;
     capture: { path: string[]; ys: number[] };
   }
 }
