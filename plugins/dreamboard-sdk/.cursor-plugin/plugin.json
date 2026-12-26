@@ -1,0 +1,9 @@
+{
+  "name": "dreamboard-sdk",
+  "version": "0.1.0",
+  "description": "Build standalone browser board games and card games locally with @dreamboard-games/sdk and @dreamboard-games/table. No Dreamboard account or MCP required.",
+  "author": {
+    "name": "Dreamboard Games"
+  },
+  "logo": "assets/icon.png"
+}

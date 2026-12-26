@@ -1,15 +1,18 @@
 import { useState } from "react";
 import type { GameSource } from "@dreamboard-games/sdk";
-import { Counter, GameProvider } from "./game";
+import { ClashTable, GameProvider } from "./game";
 
 export function App({ source }: { source: GameSource }) {
   const [error, setError] = useState<string | null>(null);
   return (
-    <GameProvider source={source} onError={(error) => setError(String(error))}>
-      <Counter />
+    <GameProvider source={source} onError={(err) => setError(String(err))}>
+      <ClashTable />
       {error && (
-        <p role="alert">
-          {error} <button onClick={() => setError(null)}>Dismiss</button>
+        <p role="alert" className="clash-error">
+          {error}{" "}
+          <button type="button" onClick={() => setError(null)}>
+            Dismiss
+          </button>
         </p>
       )}
     </GameProvider>

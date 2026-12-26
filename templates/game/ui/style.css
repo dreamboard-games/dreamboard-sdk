@@ -29,41 +29,593 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #192b35;
-  --card: #ffffff;
-  --card-foreground: #192b35;
+  --foreground: #172a27;
+  --card: #fffdf8;
+  --card-foreground: #172a27;
   --popover: #ffffff;
-  --popover-foreground: #192b35;
-  --primary: #23576a;
+  --popover-foreground: #172a27;
+  --primary: #1f5c4e;
   --primary-foreground: #ffffff;
-  --secondary: #e4edf0;
-  --secondary-foreground: #203f4b;
-  --muted: #edf2f4;
-  --muted-foreground: #526570;
-  --accent: #d7e9ec;
-  --accent-foreground: #203f4b;
+  --secondary: #e5efe9;
+  --secondary-foreground: #173a32;
+  --muted: #edf4f0;
+  --muted-foreground: #4c635c;
+  --accent: #d7eae1;
+  --accent-foreground: #173a32;
   --destructive: #b32b37;
-  --border: #c7d4db;
-  --input: #c7d4db;
-  --ring: #147f97;
-  --radius: 0.5rem;
+  --border: #c5d6ce;
+  --input: #c5d6ce;
+  --ring: #257a67;
+  --radius: 0.625rem;
+  --table: #183e36;
+  --table-foreground: #f8f3e6;
+  --card-face: #fffdf8;
+  --card-back: #204b5e;
+  --playable: #f7dc8d;
+  --selected: #f5b942;
 }
+
 .dark {
-  --background: #172c35;
-  --foreground: #edf4f7;
-  --card: #213b46;
-  --card-foreground: #edf4f7;
-  --popover: #213b46;
-  --popover-foreground: #edf4f7;
-  --primary: #abd5e1;
-  --primary-foreground: #173b48;
-  --secondary: #304d59;
-  --secondary-foreground: #edf4f7;
-  --muted: #304d59;
-  --muted-foreground: #b6cbd4;
-  --accent: #345c65;
-  --accent-foreground: #edf4f7;
-  --border: #526d79;
-  --input: #526d79;
-  --ring: #abd5e1;
+  --background: #142824;
+  --foreground: #f1f6f3;
+  --card: #1d3530;
+  --card-foreground: #f1f6f3;
+  --popover: #1d3530;
+  --popover-foreground: #f1f6f3;
+  --primary: #9ad8c6;
+  --primary-foreground: #102a24;
+  --secondary: #28463f;
+  --secondary-foreground: #f1f6f3;
+  --muted: #28463f;
+  --muted-foreground: #b2cac2;
+  --accent: #2e534a;
+  --accent-foreground: #f1f6f3;
+  --border: #486960;
+  --input: #486960;
+  --ring: #9ad8c6;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--table);
+  color: var(--table-foreground);
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+#root {
+  height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--selected);
+  outline-offset: 2px;
+}
+
+.clash-loading {
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  color: var(--table-foreground);
+  font-weight: 600;
+}
+
+.clash-room {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  --card-w-hand: clamp(4.25rem, min(22vw, 17dvh), 6.25rem);
+  --card-w-table: clamp(4.25rem, min(22vw, 18dvh), 6.25rem);
+}
+
+.clash-room .db-table-stage {
+  height: 100%;
+}
+
+.clash-room .db-table-table {
+  background: radial-gradient(
+    ellipse 76% 62% at 50% 42%,
+    #255c4f 0%,
+    #183e36 70%,
+    #112c26 100%
+  );
+}
+
+.clash-room .db-table-table-top {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 1.15rem clamp(1.25rem, 3.5vw, 2.25rem) 0.25rem;
+}
+
+.clash-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-width: 54rem;
+  margin: 0 auto;
+}
+
+.clash-hud {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.clash-hud h1 {
+  margin: 0;
+  margin-right: auto;
+  font:
+    700 clamp(1.1rem, 3.2vw, 1.55rem) / 1.15 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.02em;
+}
+
+.clash-round-pill {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.26);
+  border: 1px solid rgb(248 243 230 / 0.2);
+  font-size: 0.8rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clash-rules-button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgb(248 243 230 / 0.32);
+  background: rgb(0 0 0 / 0.24);
+  color: var(--table-foreground);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.clash-room .db-opponent-strip {
+  height: auto;
+  gap: 0.5rem;
+}
+
+.clash-room .db-opponent-strip > div {
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.65rem;
+  background: rgb(0 0 0 / 0.24);
+  border: 1px solid rgb(248 243 230 / 0.14);
+}
+
+.clash-room .db-opponent-strip > [data-active] {
+  outline: 2px solid var(--selected);
+  outline-offset: -2px;
+  background: rgb(245 185 66 / 0.16);
+}
+
+.clash-room .db-opponent-strip span {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.clash-room .db-opponent-strip small {
+  font-size: 0.75rem;
+  color: rgb(248 243 230 / 0.82);
+  font-variant-numeric: tabular-nums;
+}
+
+.clash-room .db-stage-arena {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 0.35rem 0.75rem;
+}
+
+.clash-felt {
+  width: min(100%, 44rem);
+  display: grid;
+  place-items: center;
+}
+
+.clash-arena {
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.clash-table-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.85rem, 3vw, 2rem);
+}
+
+.clash-deck-stack {
+  position: relative;
+  flex: none;
+  --card-w: clamp(3rem, min(14vw, 13dvh), 4.5rem);
+}
+
+.clash-deck-back {
+  width: var(--card-w);
+}
+
+.clash-deck-badge {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.45rem;
+  min-width: 1.5rem;
+  padding: 0.125rem 0.4rem;
+  border-radius: 999px;
+  background: #fff2d1;
+  color: #20312d;
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}
+
+.clash-center-mat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 0.18);
+  box-shadow:
+    inset 0 2px 10px rgb(0 0 0 / 0.3),
+    inset 0 0 0 1px rgb(248 243 230 / 0.12);
+}
+
+.clash-row-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  --card-w: var(--card-w-table);
+}
+
+.clash-table-row {
+  padding: 0;
+  min-height: 0;
+}
+
+.clash-table-row::before {
+  display: none;
+}
+
+.clash-row-frame .db-card-row-group:not(:has(.db-card-row-card)) {
+  display: none;
+}
+
+.clash-empty-slot {
+  width: var(--card-w);
+  aspect-ratio: 5 / 7;
+  border-radius: var(--card-radius);
+  border: 1.5px dashed rgb(248 243 230 / 0.35);
+  background: rgb(0 0 0 / 0.12);
+  display: grid;
+  place-items: center;
+  color: rgb(248 243 230 / 0.72);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.clash-table-caption {
+  margin: 0;
+  font-size: 0.82rem;
+  color: rgb(248 243 230 / 0.88);
+  text-align: center;
+}
+
+/* Custom card face: no nested filters; clean elevation on box-shadow only. */
+.clash-card {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  padding: 0.35rem;
+  border: 1px solid #d7cfc0;
+  background: var(--card-face);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.clash-card[data-suit="sun"] {
+  color: #b54712;
+}
+
+.clash-card[data-suit="moon"] {
+  color: #214585;
+}
+
+.clash-card-corner {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  font-size: clamp(0.75rem, 2.2vw, 0.95rem);
+}
+
+.clash-card-corner b {
+  font-weight: 800;
+}
+
+.clash-card-corner i {
+  font-style: normal;
+  font-size: 0.85em;
+}
+
+.clash-card-corner-bottom {
+  top: auto;
+  left: auto;
+  right: 0.35rem;
+  bottom: 0.3rem;
+  transform: rotate(180deg);
+}
+
+.clash-card-center {
+  display: grid;
+  place-items: center;
+  gap: 0.05rem;
+}
+
+.clash-card-emblem {
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  line-height: 1;
+}
+
+.clash-card-rank {
+  font-size: clamp(0.85rem, 2.2vw, 1.05rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.clash-room .db-stage-hand:has(> *) {
+  height: auto;
+}
+
+.clash-hand {
+  touch-action: none;
+}
+
+.clash-room .db-stage-actions {
+  width: 100%;
+  max-width: none;
+  min-height: 5.25rem;
+  padding: 0.4rem 0.75rem max(0.5rem, env(safe-area-inset-bottom));
+  background: #f2f1e8;
+  color: #16332c;
+  border-top: 1px solid rgb(22 51 44 / 0.14);
+}
+
+.clash-room .db-stage-prompt {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.clash-room .db-stage-buttons {
+  min-height: 2.75rem;
+  padding-top: 0.3rem;
+}
+
+.clash-room .db-stage-buttons button {
+  min-height: 2.75rem;
+  min-width: 8.5rem;
+  padding: 0 1.25rem;
+  border-radius: 0.65rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.clash-dock-placeholder {
+  border: 0;
+  background: #d9dfd6;
+  color: #465a54;
+}
+
+.clash-results-wrap {
+  width: min(100%, 28rem);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.clash-room .db-results {
+  background: #fbf8ef;
+  color: #17362e;
+  border-radius: 1rem;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.32);
+}
+
+.clash-last-summary {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: rgb(248 243 230 / 0.86);
+}
+
+.clash-sheet-content {
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.clash-sheet-content h3 {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.clash-sheet-content ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.clash-error {
+  position: fixed;
+  bottom: 5.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  background: #8f1d27;
+  color: #ffffff;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.clash-error button {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .clash-rules-button:hover {
+    background: rgb(248 243 230 / 0.14);
+    border-color: rgb(248 243 230 / 0.52);
+  }
+}
+
+/* Landscape mobile viewport (e.g. 844x390): keep header + arena + hand + dock inside 100dvh. */
+@media (max-height: 480px) {
+  .clash-room {
+    --card-w-hand: 3.25rem;
+    --card-w-table: 3.25rem;
+  }
+
+  .clash-room .db-table-table-top {
+    padding: 0.65rem 1.25rem 0.15rem;
+  }
+
+  .clash-card-corner {
+    top: 0.2rem;
+    left: 0.24rem;
+    font-size: 0.64rem;
+  }
+
+  .clash-card-corner-bottom {
+    right: 0.24rem;
+    bottom: 0.2rem;
+  }
+
+  .clash-card-emblem {
+    font-size: 1.05rem;
+  }
+
+  .clash-card-rank {
+    font-size: 0.72rem;
+  }
+
+  .clash-top {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .clash-hud {
+    flex: 0 0 auto;
+    gap: 0.45rem;
+  }
+
+  .clash-hud h1 {
+    font-size: 1rem;
+  }
+
+  .clash-room .db-opponent-strip {
+    flex: 1;
+    gap: 0.35rem;
+  }
+
+  .clash-room .db-opponent-strip > div {
+    padding: 0.2rem 0.55rem;
+  }
+
+  .clash-room .db-stage-arena {
+    padding: 0.15rem 0.75rem;
+  }
+
+  .clash-deck-stack {
+    --card-w: 2.6rem;
+  }
+
+  .clash-center-mat {
+    flex-direction: row;
+    gap: 0.75rem;
+    padding: 0.35rem 0.75rem;
+  }
+
+  .clash-table-caption {
+    max-width: 12rem;
+    text-align: left;
+    font-size: 0.76rem;
+  }
+
+  .clash-room .db-stage-actions {
+    min-height: 4.25rem;
+    padding: 0.2rem 0.75rem 0.25rem;
+  }
+
+  .clash-room .db-stage-prompt {
+    font-size: 0.76rem;
+  }
+
+  .clash-room .db-stage-buttons {
+    padding-top: 0.1rem;
+  }
+
+  .clash-room .db-results {
+    padding: 0.55rem 0.9rem;
+    gap: 0.45rem;
+  }
+
+  .clash-room .db-results-title {
+    font-size: 1.15rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clash-card,
+  .clash-rules-button {
+    transition: none;
+  }
 }

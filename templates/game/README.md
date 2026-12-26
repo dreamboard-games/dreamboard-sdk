@@ -1,4 +1,4 @@
-# Local game starter
+# High Card Clash — Local Game Starter
 
 Create a Dreamboard game on your own machine with [Giget](https://github.com/unjs/giget).
 Use Node 24+ and pnpm 10.4.1. No Dreamboard account or backend is required.
@@ -11,46 +11,56 @@ pnpm check
 pnpm dev
 ```
 
-Open the URL printed by Vite. Click Add one to play the counter and refresh to
-start again. Open `/?scenario=increment&at=incremented` to begin at the authored
-scenario checkpoint. The local entry runs the reducer and UI in your browser.
+Open the URL printed by Vite to play **High Card Clash**, a 2-player, 3-round card game
+using a 12-card Sun/Moon deck (ranks 1–6; higher rank wins, Sun breaks rank ties).
+You can jump directly to any authored scenario checkpoint and seat:
 
-The template pins its published SDK and table versions and
-owns its TypeScript settings. No dependency conversion or parent repository is
-needed. Keep the generated `pnpm-lock.yaml` in your project. Change `name` in
-`package.json` to name your game package.
+- `/?scenario=clash&at=opening&as=player-1`
+- `/?scenario=clash&at=mid-round&as=player-2`
+- `/?scenario=clash&at=finished&as=player-1`
 
-The command uses the current starter on `main`. To reproduce a specific version,
+To run the mobile and desktop Playwright preview suite (and save screenshots to
+`test-results/previews/`):
+
+```sh
+pnpm exec playwright install chromium
+pnpm test:browser
+```
+
+The template pins its published SDK and table versions and owns its TypeScript settings.
+No dependency conversion or parent repository is needed. Keep the generated
+`pnpm-lock.yaml` in your project and update `name` in `package.json` for your game.
+
+The command above uses the current starter on `main`. To reproduce a specific version,
 replace `#main` with a Git tag or commit containing this starter.
 
 ## Project layout
 
-- `manifest.ts` defines the game components and supported player counts.
-- `app/game.ts` owns the rules and player view; `app/index.ts` exports the reducer bundle.
-- `ui/index.tsx` connects the UI to the host using `iframeSource()`.
-- `ui/game.tsx` provides the typed React binding and the counter component.
+- `manifest.ts` defines the 2-player seat count, 12-card Sun/Moon deck, and zones (`deck`, `hand`, `table`, `discard`).
+- `app/game.ts` owns the rules, phases (`setup`, `play`, `gameOver`), and player view.
+- `app/index.ts` registers the `high-card` bot strategy and exports the reducer bundle.
+- `ui/index.tsx` connects the UI to a host using `iframeSource()` with no executable reducer/testing imports.
+- `ui/game.tsx` provides the typed React table binding and the High Card Clash tabletop UI.
 - `ui/dev.tsx` starts the local UI with the source owned by `ui/development-source.ts`.
-- `test/` contains rule tests and the named increment scenario.
+- `test/scenarios/clash.ts` defines the `opening`, `mid-round`, and `finished` checkpoints.
+- `test/game.test.ts` runs rule, scenario replay, full bot match (`runBotGame`), and hosted purity tests.
+- `test/browser/preview.spec.ts` checks zero overflow, `>= 44px` touch targets, live card play, and screenshots across `390×844`, `844×390`, and `1280×800`.
 
-`pnpm check` runs TypeScript and Vitest. `pnpm build` builds the standalone local
-example with Vite, using `ui/dev.tsx` and its testing source. View that build with
-`pnpm exec vite preview`; it also accepts `/?scenario=increment&at=incremented`.
-Its output is not a hosted
-Dreamboard UI bundle: the hosted entry is `ui/index.tsx` and imports only erased
-game types, while the host executes `app/index.ts` separately.
-
-This starter supports advanced local authoring. It does not upload to Studio or
-publish a hosted Playtest.
+`pnpm check` runs TypeScript and Vitest. `pnpm test:browser` runs the Playwright preview suite.
+`pnpm build` builds the standalone local example with Vite, using `ui/dev.tsx` and its testing source.
+View that build with `pnpm exec vite preview`; it also accepts `/?scenario=clash&at=mid-round&as=player-2`.
+Its output is not a hosted Dreamboard UI bundle: the hosted entry is `ui/index.tsx` and imports
+only erased game types, while a host executes `app/index.ts` separately.
 
 ## SDK repository verification
 
 The starter stays here alongside its SDK contract tests. From the SDK checkout,
-run `pnpm --dir templates/game check` or `pnpm --dir templates/game dev` after
-installing dependencies. The template consumes the published SDK even in this
-checkout. `pnpm check` additionally tests an isolated starter against both packed
-candidate packages. CI bootstraps the exact commit
-with Giget and runs install, check, and build against the unchanged published pins.
+run `pnpm --dir templates/game check`, `pnpm --dir templates/game build`, or
+`pnpm --dir templates/game test:browser` after installing dependencies. `pnpm check`
+at the repository root also verifies an isolated starter against packed candidate packages.
 
 ## Table components
 
-`ui/game.tsx` binds the table to the reducer definition with `createTable<typeof game>()`. Import `@dreamboard-games/table/styles.css` after Tailwind in `ui/style.css`. Start with `GameTable` for a card table. Customize its layout slots for a different arrangement or use individual controls on a bespoke screen. See the [table authoring guide](https://github.com/dreamboard-games/dreamboard-sdk/blob/main/packages/table/README.md).
+`ui/game.tsx` binds the table to the reducer definition with `createTable<typeof game>()`.
+Import `@dreamboard-games/table/styles.css` after Tailwind in `ui/style.css`.
+See `AGENTS.md` for the mobile tabletop contract and the local visual verification loop.

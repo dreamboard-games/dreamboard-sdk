@@ -1,0 +1,145 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+const CHECKPOINTS = [
+  { name: "opening", seat: "player-1", expectedText: "Round 1/3", exact: true },
+  {
+    name: "mid-round",
+    seat: "player-2",
+    expectedText: "player-1 played Sun 6",
+    exact: true,
+  },
+  {
+    name: "finished",
+    seat: "player-1",
+    expectedText: "Final standings",
+    exact: true,
+  },
+] as const;
+
+const PREVIEW_DIR = path.resolve(
+  import.meta.dirname,
+  "../../test-results/previews",
+);
+
+async function assertNoOverflow(page: Page) {
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    scrollHeight: document.documentElement.scrollHeight,
+    innerHeight: window.innerHeight,
+  }));
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.innerHeight);
+}
+
+async function assertTouchTargets(page: Page) {
+  const buttons = page.locator(".db-stage-buttons button, .clash-rules-button");
+  const buttonCount = await buttons.count();
+  expect(buttonCount).toBeGreaterThan(0);
+  for (let i = 0; i < buttonCount; i += 1) {
+    const box = await buttons.nth(i).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+  }
+
+  const cards = page.locator('[data-zone="hand"] [data-card]');
+  const cardCount = await cards.count();
+  for (let i = 0; i < cardCount; i += 1) {
+    const box = await cards.nth(i).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+  }
+}
+
+async function activateControl(locator: Locator, isMobile: boolean) {
+  if (isMobile) {
+    await locator.tap();
+  } else {
+    await locator.click();
+  }
+}
+
+for (const checkpoint of CHECKPOINTS) {
+  test(`renders ${checkpoint.name} cleanly with zero overflow and saves preview`, async ({
+    page,
+  }, testInfo) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        errors.push(`console.error: ${message.text()}`);
+      }
+    });
+
+    await page.goto(
+      `/?scenario=clash&at=${checkpoint.name}&as=${checkpoint.seat}`,
+    );
+    await expect(
+      page.getByRole("heading", { name: "High Card Clash" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(checkpoint.expectedText, { exact: checkpoint.exact }),
+    ).toBeVisible();
+
+    await assertNoOverflow(page);
+    await assertTouchTargets(page);
+
+    await mkdir(PREVIEW_DIR, { recursive: true });
+    await page.screenshot({
+      path: path.join(
+        PREVIEW_DIR,
+        `${testInfo.project.name}-${checkpoint.name}.png`,
+      ),
+    });
+
+    expect(errors).toEqual([]);
+  });
+}
+
+test("plays a card from hand onto the table", async ({ page, isMobile }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(`console.error: ${message.text()}`);
+    }
+  });
+
+  await page.goto("/?scenario=clash&at=opening&as=player-1");
+  const handCards = page.locator('[data-zone="hand"] [data-card]');
+  await expect(handCards).toHaveCount(3);
+  await expect(page.locator('[data-zone="table"] [data-row-card]')).toHaveCount(
+    0,
+  );
+
+  const firstCard = page.locator(
+    '[data-zone="hand"] button[data-card="sun-6"]',
+  );
+  await expect(firstCard).toBeVisible();
+  await activateControl(firstCard, isMobile);
+
+  const playButton = page.getByRole("button", {
+    name: "Play card",
+    exact: true,
+  });
+  await expect(playButton).toBeEnabled();
+  const buttonBox = await playButton.boundingBox();
+  expect(buttonBox).not.toBeNull();
+  expect(buttonBox!.height).toBeGreaterThanOrEqual(44);
+
+  await activateControl(playButton, isMobile);
+
+  await expect(handCards).toHaveCount(2);
+  await expect(
+    page.locator('[data-zone="table"] [data-row-card="sun-6"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.getByText("You played Sun 6", { exact: true }),
+  ).toBeVisible();
+  await assertNoOverflow(page);
+  expect(errors).toEqual([]);
+});
