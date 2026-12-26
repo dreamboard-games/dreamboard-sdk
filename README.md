@@ -1,16 +1,29 @@
+<div align="center">
+
 # Dreamboard SDK
+
+**Build deterministic, mobile-first browser board games and card games locally with TypeScript, bots, and Playwright visual checks.**
 
 [![npm @dreamboard-games/sdk](https://img.shields.io/npm/v/@dreamboard-games/sdk)](https://www.npmjs.com/package/@dreamboard-games/sdk)
 [![npm @dreamboard-games/table](https://img.shields.io/npm/v/@dreamboard-games/table)](https://www.npmjs.com/package/@dreamboard-games/table)
 [![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-games.dreamboard%2Fstudio-blue)](https://registry.modelcontextprotocol.io/v0.1/servers?search=games.dreamboard/studio)
 [![Dreamboard Studio MCP connector](https://glama.ai/mcp/connectors/games.dreamboard/studio/badges/score.svg)](https://glama.ai/mcp/connectors/games.dreamboard/studio)
 
-Build deterministic, mobile-first browser board games and card games locally with `@dreamboard-games/sdk` and `@dreamboard-games/table` (no Dreamboard account required), or connect your AI assistant to [Dreamboard Studio](https://dreamboard.games) over [MCP](https://dreamboard.games/mcp) for hosted card templates, duplex print-and-play PDFs, and zero-install multiplayer playtest rooms.
+[Quick start](#quick-start-standalone-no-account-required) · [Agent skill](#standalone-agent-plugin--skill-zero-mcp--oauth) · [Reference games](#reference-games) · [Dreamboard Studio MCP](#dreamboard-studio--mcp-plugin-optional-hosted-workflow) · [Docs](docs/index.md)
 
-|                                                 Desktop tabletop (`1280x800`)                                                 |                                                     Mobile board (`390x844`)                                                     |                                            Standalone card starter (`390x844`)                                             |
-| :---------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------: |
-| ![Ludo desktop tabletop with 15x15 cross-track board, player badges, move log, and tactile die](docs/assets/ludo-desktop.png) | ![Ludo mobile portrait tabletop with glowing capture target, tactile die, and touch action buttons](docs/assets/ludo-mobile.png) | ![High Card Clash standalone card starter on mobile portrait with fanned Sun and Moon cards](docs/assets/clash-mobile.png) |
-|                                              **Ludo** reference game on desktop                                               |                                           **Ludo** capture choice on `390x844` mobile                                            |                                   **High Card Clash** Giget starter on `390x844` mobile                                    |
+<br />
+
+<img src="docs/assets/dreamboard-sdk-demo.gif" width="960" alt="Animated gameplay demo of Dreamboard SDK showing Ludo on desktop on the left (token capture hop across the track and tumbling 3D d6 roll) and High Card Clash on 390x844 mobile on the right (card drag-and-drop onto a glowing drop zone, bot reply flight, and round winner toast)." />
+<br />
+<sub>Left: <strong>Ludo</strong> reference game on desktop (capture hop and tumbling d6 roll). Right: <strong>High Card Clash</strong> starter on 390x844 mobile (drag-and-drop card play against a local bot).</sub>
+
+</div>
+
+<br />
+
+Use `@dreamboard-games/sdk` and `@dreamboard-games/table` standalone on your machine with no Dreamboard account required, or connect your AI assistant to [Dreamboard Studio](https://dreamboard.games) over [MCP](https://dreamboard.games/mcp) for hosted card templates, duplex print-and-play PDFs, and zero-install multiplayer playtest rooms.
+
+---
 
 ## Quick start (standalone, no account required)
 
@@ -61,6 +74,11 @@ Explore three complete, tested games in [`examples/reference-games/`](examples/r
 | [**Ludo**](docs/examples/ludo.md)                              | 15x15 cross-track topology, single `d6`, yard entry on 6, captures, safe squares, bonus rolls, `planPathBeats`, tactile `Die`, `BoardCallout`, and 4-bot verification | `pnpm ui dev --game ludo` / `pnpm ui test --game ludo`                               |
 | [**Hearts**](docs/examples/hearts.md)                          | Private hands, simultaneous 3-card passing, follow-suit and hearts-broken legality, local hand sorting, shortcuts, and trick-taking bots                              | `pnpm ui dev --game hearts` / `pnpm ui test --game hearts`                           |
 | [**Stormtrail** (`hex-network-trading`)](docs/examples/hex.md) | Hex vertex/edge network topology, seeded `2d6` production, multi-player discard barriers, private steals, depot exchanges, and bilateral trades                       | `pnpm ui dev --game hex-network-trading` / `pnpm ui test --game hex-network-trading` |
+
+|                                                 Desktop tabletop (`1280x800`)                                                 |                                                     Mobile board (`390x844`)                                                     |                                            Standalone card starter (`390x844`)                                             |
+| :---------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------: |
+| ![Ludo desktop tabletop with 15x15 cross-track board, player badges, move log, and tactile die](docs/assets/ludo-desktop.png) | ![Ludo mobile portrait tabletop with glowing capture target, tactile die, and touch action buttons](docs/assets/ludo-mobile.png) | ![High Card Clash standalone card starter on mobile portrait with fanned Sun and Moon cards](docs/assets/clash-mobile.png) |
+|                                              **Ludo** reference game on desktop                                               |                                           **Ludo** capture choice on `390x844` mobile                                            |                                   **High Card Clash** Giget starter on `390x844` mobile                                    |
 
 Read the [SDK documentation](docs/index.md), [`@dreamboard-games/sdk` package README](packages/sdk/README.md), and [`@dreamboard-games/table` authoring guide](packages/table/README.md).
 
