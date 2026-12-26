@@ -237,8 +237,6 @@ export function computeStandings(
       seat: asSeatIndex(index),
       finished,
       progressTotal,
-      // Combine finished count (dominant) and progress steps into one clear score
-      score: finished * 1000 + progressTotal,
     };
   });
 

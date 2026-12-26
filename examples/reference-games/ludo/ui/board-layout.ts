@@ -42,7 +42,7 @@ export const SEAT_VISUALS: Readonly<Record<SeatIndex, SeatVisual>> = {
   1: {
     seat: 1,
     name: "Blue",
-    emblemName: "Wave",
+    emblemName: "Diamond",
     color: "#21538a",
     highlight: "#3573b8",
     deep: "#123257",

@@ -6,7 +6,7 @@ A classic four-player race-and-capture board game built on a 15×15 cross track.
 
 - **4 players** seated clockwise around the board:
   - **Seat 1 — Red** (Sun emblem, top-left yard)
-  - **Seat 2 — Blue** (Wave emblem, top-right yard)
+  - **Seat 2 — Blue** (Diamond emblem, top-right yard)
   - **Seat 3 — Yellow** (Star emblem, bottom-right yard)
   - **Seat 4 — Green** (Leaf emblem, bottom-left yard)
 - Each player controls **4 tokens** (16 tokens total).

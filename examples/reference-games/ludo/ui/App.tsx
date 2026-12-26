@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { planPathBeats, type PresentationBeat } from "@dreamboard-games/sdk";
 import {
   ActionDock,
@@ -88,7 +88,6 @@ function planLudoBeats(
     // Case 4: Token move (hop-by-hop motion)
     if (move.kind === "move" && move.tokenId && move.path.length > 0) {
       const movingTokenId = move.tokenId;
-      const captured = move.captured;
       const settleMs = move.captured || move.reachedHome ? 380 : 180;
 
       return planPathBeats<GameView, string>({
@@ -100,23 +99,21 @@ function planLudoBeats(
         haptic: "tick",
         subject: movingTokenId,
         viewAt(spaceId, index) {
-          const isFinalStep = index === move.path.length - 1;
+          // Keep all victims, scores and history in place until the landing hop.
+          const frame = index === move.path.length - 1 ? next : previous;
           return {
-            ...next,
+            ...frame,
+            legalMoves: [],
             activePlayerId: move.actorId,
             activePlayerIndex: actorSeatIndex,
             turnNumber: previous.turnNumber,
             currentRoll: move.roll,
-            tokens: next.tokens.map((token) => {
+            tokens: frame.tokens.map((token) => {
               if (token.id === movingTokenId) {
                 return {
                   ...token,
                   spaceId: spaceId as GameView["tokens"][number]["spaceId"],
                 };
-              }
-              // Keep captured token on the landing square until the final hop lands.
-              if (captured && !isFinalStep && token.id === captured.tokenId) {
-                return { ...token, spaceId: captured.fromSpace };
               }
               return token;
             }),
@@ -306,9 +303,6 @@ export function App({
 }) {
   const game = useGame();
   const [hoveredMoveId, setHoveredMoveId] = useState<string | null>(null);
-  const [botSettledCount, setBotSettledCount] = useState(0);
-  const botInFlightRef = useRef(false);
-
   const {
     view,
     phase: presentedPhase,
@@ -333,7 +327,7 @@ export function App({
       !botsEnabled ||
       !onBotStep ||
       busy ||
-      !view ||
+      snapshotVersion === undefined ||
       !myId ||
       !activePlayerId ||
       activePhase === "gameOver" ||
@@ -342,38 +336,24 @@ export function App({
     ) {
       return;
     }
-    if (botInFlightRef.current) return;
-
-    let cancelled = false;
-    const expectedVersion = snapshotVersion;
-    const delayMs = activePhase === "moving" ? 550 : 450;
-    const timer = window.setTimeout(() => {
-      if (cancelled || botInFlightRef.current) return;
-      botInFlightRef.current = true;
-      void onBotStep(expectedVersion)
-        .catch(() => {
-          // Ignore stale/interrupted bot steps; live errors surface via GameProvider.
-        })
-        .finally(() => {
-          botInFlightRef.current = false;
-          setBotSettledCount((count) => count + 1);
-        });
-    }, delayMs);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
+    // A committed frame schedules the next step. Never retry a failed turn in a loop.
+    const timer = window.setTimeout(
+      () => {
+        void onBotStep(snapshotVersion).catch((error) =>
+          console.error("Bot step failed:", error),
+        );
+      },
+      activePhase === "moving" ? 550 : 450,
+    );
+    return () => window.clearTimeout(timer);
   }, [
     botsEnabled,
     onBotStep,
     busy,
-    view,
     myId,
     activePlayerId,
     activePhase,
     snapshotVersion,
-    botSettledCount,
   ]);
 
   // Derive on-board callout from presented move so it stays synchronized with beats

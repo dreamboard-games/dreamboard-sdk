@@ -3,7 +3,7 @@ import type { SeatIndex } from "./board-layout";
 /**
  * Distinct geometric emblems paired with each seat color for color-blind clarity:
  * - Seat 0 (Red): Sun (circle + rays)
- * - Seat 1 (Blue): Diamond / Wave crest
+ * - Seat 1 (Blue): Diamond
  * - Seat 2 (Yellow): Five-point Star
  * - Seat 3 (Green): Botanical Leaf
  */
