@@ -1,8 +1,11 @@
+import { useControlPreview } from "./action-preview";
+import { useTableMessages } from "../table-locale";
 import { CardFlightLayer } from "./card-flight";
 import { Drawer } from "@base-ui/react/drawer";
 import {
   createContext,
   useContext,
+  useId,
   useState,
   type ReactElement,
   type ReactNode,
@@ -270,6 +273,10 @@ export function ActionDock({
 }) {
   const staged = useStagedCard();
   const selected = staged?.selected;
+  const request = useControlPreview();
+  const origin = useId();
+  const text = useTableMessages();
+  const submitting = request.active?.origin === origin;
   const card = useGame((game) =>
     selected ? game.cards.find(selected.id) : undefined,
   );
@@ -283,7 +290,7 @@ export function ActionDock({
   return (
     <footer ref={dock} className="db-stage-actions">
       <div role="status" className="db-stage-prompt">
-        {staged?.reason
+        {submitting ? text.submitting : staged?.reason
           ? (invalidLabel ?? staged.reason)
           : ((card && cardPrompt?.(card.id)) ?? prompt)}
       </div>
@@ -293,7 +300,7 @@ export function ActionDock({
               <Button
                 key={action.key}
                 onClick={() => {
-                  staged.commit(selected, action);
+                  request.track(action.id, origin, () => staged.commit(selected, action));
                   card.game.feedback.play("card.slide", "medium");
                 }}
               >

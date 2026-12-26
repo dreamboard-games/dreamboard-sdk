@@ -1,3 +1,5 @@
+import { useId } from "react";
+import { useControlPreview } from "./action-preview";
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
 import { Button } from "../ui/button";
@@ -16,7 +18,11 @@ export function Actions({ interaction: key, className }: ActionsProps) {
   const { actionLabel, unavailableReason } = useInteractionPresentation();
   const connection = useGame((game) => game.connection);
   const interaction = useGame((game) => game.interactions.find(key));
+  const origin = useId();
+  const preview = useControlPreview();
   if (!interaction) return null;
+  const submit = interaction.getSubmitProps();
+  const submitting = preview.active?.origin === origin;
   const step = interaction.getStep();
   const blocked = unavailableReason(interaction);
   const busy = interaction.getStatus() !== "open" || connection !== "ready";
@@ -24,8 +30,10 @@ export function Actions({ interaction: key, className }: ActionsProps) {
     <div
       className={`db-actions flex flex-wrap items-center gap-3 ${className ?? ""}`}
     >
-      <Button className="min-h-11" {...interaction.getSubmitProps()}>
-        {busy
+      <Button className="min-h-11" {...submit}
+        aria-busy={submitting || undefined}
+        onClick={() => preview.track(interaction.id, origin, submit.onClick)}>
+        {submitting
           ? text.submitting
           : step
             ? text.continue
