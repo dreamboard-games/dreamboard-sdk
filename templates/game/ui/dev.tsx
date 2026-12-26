@@ -9,8 +9,6 @@ import {
   runBotStepForActiveSeat,
 } from "./development-source";
 
-const BOT_THINK_DELAY_MS = 450;
-
 const initialParams = new URLSearchParams(location.search);
 const hasScenario = Boolean(initialParams.get("scenario"));
 const initialBotsEnabled = !hasScenario && initialParams.get("bots") !== "0";
@@ -37,59 +35,14 @@ function DevShell() {
     };
   }, [source]);
 
-  useEffect(() => {
-    if (!botsEnabled) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let cancelled = false;
-
-    const scheduleBotIfNeeded = () => {
-      if (cancelled) return;
-      if (timer !== undefined) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
-
-      const snapshot = source.store.get().snapshot;
-      if (!snapshot) return;
-      if (snapshot.frame.flow.currentPhase === "gameOver") return;
-
-      const activeSeat = snapshot.frame.flow.activePlayers[0];
-      if (!activeSeat || activeSeat === snapshot.me) return;
-
-      const expectedVersion = snapshot.version;
-      timer = setTimeout(() => {
-        timer = undefined;
-        if (cancelled) return;
-        void runBotStepForActiveSeat(source, expectedVersion).catch((error) => {
-          if (!cancelled) console.error("Bot step failed:", error);
-        });
-      }, BOT_THINK_DELAY_MS);
-    };
-
-    scheduleBotIfNeeded();
-    const subscription = source.store.subscribe(() => {
-      scheduleBotIfNeeded();
-    });
-
-    return () => {
-      cancelled = true;
-      if (timer !== undefined) clearTimeout(timer);
-      subscription.unsubscribe();
-    };
-  }, [source, botsEnabled]);
+  const handleBotStep = useCallback(
+    (version: number) => runBotStepForActiveSeat(source, version),
+    [source],
+  );
 
   const handleToggleBots = useCallback(() => {
-    setBotsEnabled((previous) => {
-      const next = !previous;
-      if (next) {
-        const snapshot = source.store.get().snapshot;
-        if (snapshot && snapshot.me !== "player-1") {
-          source.switchSeat("player-1");
-        }
-      }
-      return next;
-    });
-  }, [source]);
+    setBotsEnabled((enabled) => !enabled);
+  }, []);
 
   const handleReset = useCallback(() => {
     if (resettingRef.current) return;
@@ -112,6 +65,7 @@ function DevShell() {
       source={source}
       onSeatChange={botsEnabled ? undefined : (id) => source.switchSeat(id)}
       botsEnabled={hasScenario ? undefined : botsEnabled}
+      onBotStep={botsEnabled ? handleBotStep : undefined}
       onToggleBots={hasScenario ? undefined : handleToggleBots}
       onReset={hasScenario ? undefined : handleReset}
     />

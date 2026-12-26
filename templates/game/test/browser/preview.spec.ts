@@ -292,3 +292,31 @@ test("plays all three rounds by switching seats in hot-seat mode", async ({
   await assertNoOverflow(page);
   expect(errors).toEqual([]);
 });
+
+test("switching to hot-seat during a bot win leaves the next lead to the player", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/?as=player-2");
+  const play = page.getByRole("button", { name: "Play card", exact: true });
+  await expect(
+    page.getByText("player-1 played Sun 6", { exact: true }),
+  ).toBeVisible();
+  await activateControl(
+    page.locator('[data-zone="hand"] button[data-card="moon-3"]'),
+    isMobile,
+  );
+  await activateControl(play, isMobile);
+  await expect(page.locator(".db-stage-banner")).toContainText(
+    "player-1 wins Round 1",
+  );
+  await activateControl(page.getByRole("button", { name: "vs Bot" }), isMobile);
+  await expect(page.getByText("Round 2/3", { exact: true })).toBeVisible();
+  const switchSeat = page.getByRole("button", { name: "Play as player-1" });
+  await expect(switchSeat).toBeVisible();
+  await activateControl(switchSeat, isMobile);
+  await expect(page.locator('[data-zone="hand"] [data-card]')).toHaveCount(2);
+  await expect(page.locator('[data-zone="table"] [data-row-card]')).toHaveCount(
+    0,
+  );
+});

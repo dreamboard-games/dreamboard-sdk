@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { useEffect, type ComponentProps } from "react";
 import type {
   InteractionKey,
   PresentationBeat,
@@ -269,11 +269,13 @@ function renderHandCard(card: HandCard, state: CardState) {
 export function ClashTable({
   onSeatChange,
   botsEnabled,
+  onBotStep,
   onToggleBots,
   onReset,
 }: {
   onSeatChange?: (id: string) => void;
   botsEnabled?: boolean;
+  onBotStep?: (version: number) => Promise<boolean>;
   onToggleBots?: () => void;
   onReset?: () => void;
 }) {
@@ -294,6 +296,25 @@ export function ClashTable({
     (previous, next) => clashBeats(previous, next, playerLabel),
   );
   const { view, beat, busy: isPresenting, announcement } = presentation;
+
+  // Schedule only after the result has finished so changing modes can cancel the next lead.
+  const version = table.snapshot?.version;
+  const activeSeat = isPresenting ? null : (view?.activePlayerId ?? null);
+  useEffect(() => {
+    if (
+      !onBotStep ||
+      version === undefined ||
+      !activeSeat ||
+      activeSeat === me?.id
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      void onBotStep(version).catch((error) =>
+        console.error("Bot step failed:", error),
+      );
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [onBotStep, version, activeSeat, me?.id]);
 
   if (!view || !me) {
     return (
@@ -320,7 +341,6 @@ export function ClashTable({
     };
   });
 
-  const activeSeat = isPresenting ? null : view.activePlayerId;
   const winnerSeatId = beat?.id.startsWith("clash-winner-")
     ? beat.banner?.seatId
     : undefined;
