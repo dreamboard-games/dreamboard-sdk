@@ -3,6 +3,23 @@
 The `Release` GitHub Actions workflow is the supported publisher for
 `@dreamboard-games/sdk`, `@dreamboard-games/table` and `@dreamboard-games/compiler`. The packages share a version. The workflow publishes each verified archive with npm Trusted Publishing.
 
+## 0.5.0 candidate
+
+Include the pending control feedback and typed custom preview binding in
+the same 0.5.0 candidate. Before dispatch, check that the table declaration
+exports `useActionPreview` on the result of `createTable` and that the
+[Ludo tests](../examples/reference-games/ludo/test/browser/feedback.spec.ts)
+pass for both immediate and delayed confirmation. The controlled latency
+comparison is opt-in. From `examples/reference-games/ludo` run
+`LUDO_SAMPLES=100 pnpm exec playwright test latency --project=desktop`.
+Record the first feedback and confirmed display percentiles separately.
+
+Verify Hearts, Stormtrail, Ludo and the starter against the **same** packed
+candidate with `pnpm release:verify`. Their workspace dependencies resolve to
+the package set being tested. After publication, downstream games can pin
+all three packages to exactly `0.5.0`, regenerate their lockfiles and rebuild.
+An existing room retains its original UI.
+
 ## Prepare the version
 
 Use a package version whose suffix selects the intended npm tag:
