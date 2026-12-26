@@ -10,6 +10,7 @@ import {
   createActionPreview,
   type ActionPreview,
 } from "./components/action-preview";
+import { SubmitStatus } from "./components/submit-status";
 import { AmbientProvider } from "./ambient";
 import { CardMotionProvider } from "./components/card-motion";
 import { GameTable } from "./components/game-table";
@@ -103,7 +104,10 @@ export function createTable(options: TableOptions<unknown> = {}): object {
         <RuntimeContext value={hooks}>
           <AmbientProvider>
             <CardMotionProvider>
-              <PreviewProvider>{children}</PreviewProvider>
+              <PreviewProvider>
+                {children}
+                <SubmitStatus />
+              </PreviewProvider>
             </CardMotionProvider>
           </AmbientProvider>
         </RuntimeContext>
