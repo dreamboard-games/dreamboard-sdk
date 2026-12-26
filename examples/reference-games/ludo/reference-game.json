@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 5,
+  "id": "ludo",
+  "displayName": "Ludo",
+  "workspace": {
+    "manifest": "manifest.ts",
+    "reducer": "app/game.ts",
+    "ui": "ui/index.tsx"
+  },
+  "teaching": {
+    "whatThisTeaches": [
+      "classic 15x15 cross-track Ludo board topology with yards, 52-space loop, safe squares, home columns, and finish zones",
+      "seeded single-d6 rolls with yard entry on 6, exact finish rolls, bonus turns, and triple-six turn forfeiture",
+      "non-safe capture resolution returning opponent tokens to open yard slots",
+      "tactical bot strategy verified with full four-bot matches via runBotGame",
+      "mobile-first SVG board UI using TableStage board layout, BoardToken + spreadTokens, planPathBeats, tactile Die, and BoardCallout"
+    ],
+    "whenToCopyThisPattern": [
+      "Use this pattern for race-and-capture board games with named track spaces, safe squares, and per-player home lanes.",
+      "Keep movement atomic in the reducer while projecting step-by-step paths in lastMove for UI animation with planPathBeats.",
+      "Pair seat colors with distinct geometric emblems across yards, tokens, and HUD indicators for color-blind accessibility."
+    ],
+    "readFirst": [
+      "rule.md",
+      "manifest.ts",
+      "app/board-topology.ts",
+      "app/rules.ts",
+      "app/phases/rolling.ts",
+      "app/phases/moving.ts",
+      "app/bot-strategies.ts",
+      "ui/LudoBoard.tsx",
+      "ui/App.tsx",
+      "test/scenarios/ludo.scenario.ts"
+    ]
+  },
+  "mechanics": [
+    "roll-and-move",
+    "race",
+    "capture",
+    "safe-squares",
+    "bonus-turns"
+  ],
+  "uiPatterns": [
+    "board-stage-layout",
+    "svg-board-tokens",
+    "path-hop-presentation",
+    "tactile-die",
+    "board-callouts",
+    "move-history"
+  ],
+  "rights": {
+    "mechanicsProvenance": "public-domain-traditional",
+    "sourceCode": "original-for-this-repository",
+    "codeLicense": "PolyForm-Shield-1.0.0",
+    "ruleText": "original-summary",
+    "thirdPartyMarks": []
+  }
+}

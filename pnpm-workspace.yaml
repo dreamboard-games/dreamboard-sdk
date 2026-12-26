@@ -3,6 +3,7 @@ packages:
   - "templates/game"
   - "examples/reference-games/hearts"
   - "examples/reference-games/hex-network-trading"
+  - "examples/reference-games/ludo"
 
 catalog:
   "@eslint-community/eslint-plugin-eslint-comments": 4.8.1

@@ -1,0 +1,126 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { checkA11y, injectAxe } from "axe-playwright";
+
+const PREVIEW_DIR = path.resolve(import.meta.dirname, "../../build/previews");
+
+async function activate(locator: Locator, isMobile: boolean) {
+  if (isMobile) {
+    await locator.tap();
+  } else {
+    await locator.click();
+  }
+}
+
+async function assertNoOverflow(page: Page) {
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    scrollHeight: document.documentElement.scrollHeight,
+    innerHeight: window.innerHeight,
+  }));
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.innerHeight);
+}
+
+test.describe("Ludo responsive tabletop UI", () => {
+  test("renders opening, mid-game, and finished checkpoints without errors or overflow and saves visual previews", async ({
+    page,
+  }, testInfo) => {
+    const errors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(`console: ${msg.text()}`);
+    });
+    page.on("pageerror", (err) => {
+      errors.push(`pageerror: ${err.message}`);
+    });
+
+    await mkdir(PREVIEW_DIR, { recursive: true });
+    const project = testInfo.project.name;
+
+    for (const checkpoint of [
+      "opening",
+      "capture-ready",
+      "mid-game",
+      "finished",
+    ] as const) {
+      await page.goto(`/?scenario=ludo&at=${checkpoint}&as=player-1`);
+      await expect(page.locator('[data-ludo-board="main"]')).toBeVisible();
+      await assertNoOverflow(page);
+
+      if (checkpoint === "opening") {
+        await expect(
+          page.getByRole("button", { name: "Roll Die" }),
+        ).toBeEnabled();
+        // Run WCAG 2.1 AA accessibility check on opening board
+        await injectAxe(page);
+        await checkA11y(page, undefined, {
+          axeOptions: {
+            runOnly: {
+              type: "tag",
+              values: ["wcag2a", "wcag2aa", "wcag21aa"],
+            },
+          },
+        });
+      }
+
+      if (checkpoint === "finished") {
+        await expect(
+          page.getByRole("table", { name: "Final standings" }),
+        ).toBeVisible();
+      }
+
+      await page.screenshot({
+        path: path.join(PREVIEW_DIR, `${project}-${checkpoint}.png`),
+      });
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test("rolls the die on opening and moves tokens via real interaction on rolled-six and capture-ready", async ({
+    page,
+    isMobile,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    // 1. Opening roll interaction
+    await page.goto("/?scenario=ludo&at=opening&as=player-1");
+    const rollButton = page.getByRole("button", { name: "Roll Die" });
+    await expect(rollButton).toBeEnabled();
+    // Touch target minimum >= 44x44
+    const rollBounds = await rollButton.boundingBox();
+    expect(rollBounds).not.toBeNull();
+    expect(rollBounds!.height).toBeGreaterThanOrEqual(44);
+    expect(rollBounds!.width).toBeGreaterThanOrEqual(44);
+    await activate(rollButton, isMobile);
+    // Turn advances or enters moving phase with a roll recorded
+    await expect(page.locator('[data-ludo-board="main"]')).toBeVisible();
+
+    // 2. Rolled-six checkpoint: enter a token from yard onto start square
+    await page.goto("/?scenario=ludo&at=rolled-six&as=player-1");
+    const legalTokens = page.locator('[data-legal-token="true"]');
+    await expect(legalTokens).toHaveCount(4);
+    const firstMoveBtn = page.locator("[data-token-choice]").first();
+    await expect(firstMoveBtn).toBeVisible();
+    const moveBounds = await firstMoveBtn.boundingBox();
+    expect(moveBounds).not.toBeNull();
+    expect(moveBounds!.height).toBeGreaterThanOrEqual(44);
+    await activate(firstMoveBtn, isMobile);
+    // Token enters track-0 and Red receives a bonus roll
+    await expect(page.locator('[data-token-space="track-0"]')).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Roll Die" })).toBeEnabled();
+
+    // 3. Capture-ready checkpoint: execute a capture move directly
+    await page.goto("/?scenario=ludo&at=capture-ready&as=player-1");
+    const captureBtn = page.locator('[data-token-choice][data-capture="true"]');
+    await expect(captureBtn).toHaveCount(1);
+    await activate(captureBtn, isMobile);
+    // Bonus roll after capture keeps Red rolling
+    await expect(page.getByRole("button", { name: "Roll Die" })).toBeEnabled();
+
+    expect(errors).toEqual([]);
+  });
+});
