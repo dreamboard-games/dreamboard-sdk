@@ -70,7 +70,7 @@ export function BoardTargets({
     (target): target is DropTarget => "valueKind" in target,
   );
   const origin = useId();
-  const preview = useControlPreview();
+  const preview = useControlPreview(boardId);
   const interactions = useGame((game) => game.interactions);
   const viewport = useGame((game) => game.viewport);
   const surface = useRef<SVGSVGElement>(null);

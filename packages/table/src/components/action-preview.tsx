@@ -72,9 +72,10 @@ const ControlContext = createContext<Controls>({
   release() {},
 });
 
-export function useControlPreview(): ControlPreview {
+/** The same React position may be rebound while a request is pending. */
+export function useControlPreview(binding = ""): ControlPreview {
   const { track, release, ...state } = useContext(ControlContext);
-  const owner = useId();
+  const owner = `${useId()}:${binding}`;
   useLayoutEffect(() => () => release(owner), [owner, release]);
   return {
     ...state,
@@ -88,7 +89,7 @@ export function usePresentationHandoff() {
 
 type Binding<Intent> =
   | { kind: "custom"; intent: Intent }
-  | { kind: "control"; origin: string; owner: string | null };
+  | { kind: "control"; origin: string; owner: string };
 
 type Slot<Intent> = Identity & {
   source: GameSource;
@@ -166,7 +167,7 @@ export function createActionPreview<Intent>() {
     const release = useCallback((owner: string) => {
       setSlot((current) =>
         current?.binding.kind === "control" && current.binding.owner === owner
-          ? { ...current, binding: { ...current.binding, owner: null } }
+          ? null
           : current,
       );
     }, []);
@@ -207,8 +208,7 @@ export function createActionPreview<Intent>() {
       <ControlContext
         value={{
           pending,
-          owned:
-            active?.binding.kind === "custom" || active?.binding.owner != null,
+          owned: !!active,
           active: active?.control ?? null,
           handoff:
             motion && slot?.control

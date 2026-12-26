@@ -438,7 +438,7 @@ function BoundDie<G = unknown>({
   const { hooks, group, leader = true, ...rest } = props;
   const origin = useId();
   const owner = group ?? origin;
-  const preview = useControlPreview();
+  const preview = useControlPreview(interaction);
   const game = hooks.useGame();
   const action = interaction ? game.interactions.find(interaction) : null;
   const submit = action?.getSubmitProps();
