@@ -206,7 +206,13 @@ function RulesContent() {
   );
 }
 
-export function App({ notice }: { readonly notice?: ReactNode }) {
+export function App({
+  notice,
+  onSeatChange,
+}: {
+  readonly notice?: ReactNode;
+  readonly onSeatChange?: (id: string) => void;
+}) {
   const game = useGame();
   const [hoveredMoveId, setHoveredMoveId] = useState<string | null>(null);
 
@@ -481,7 +487,7 @@ export function App({ notice }: { readonly notice?: ReactNode }) {
   const actionDock = (
     <ActionDock prompt={promptText} inspectLabel={null}>
       <div className="ludo-hearth-controls">
-        <div className="ludo-die-well">
+        <div className="ludo-die-well" data-roll-seq={view.rollSeq}>
           <Die
             value={view.lastRollValue}
             label="Ludo die"
@@ -497,6 +503,14 @@ export function App({ notice }: { readonly notice?: ReactNode }) {
         <div className="ludo-hearth-actions">
           {phase === "gameOver" ? (
             <span className="ludo-done-chip">Match complete</span>
+          ) : onSeatChange && !busy && view.activePlayerId !== me.id ? (
+            <button
+              type="button"
+              className="ludo-roll-btn"
+              onClick={() => onSeatChange(view.activePlayerId)}
+            >
+              Play as {activeVisual.name}
+            </button>
           ) : canMove ? (
             <div
               className="ludo-token-choices"

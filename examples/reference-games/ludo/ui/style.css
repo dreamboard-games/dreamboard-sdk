@@ -574,7 +574,9 @@ body,
   background: rgb(10 22 18 / 0.78);
   border-radius: 1rem;
   backdrop-filter: blur(4px);
-  padding: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem;
   z-index: 15;
 }
 
@@ -716,6 +718,15 @@ body,
 
 /* Compact mobile landscape layout (e.g. 844x390): place board & hearth side-by-side */
 @media (max-width: 899px) and (orientation: landscape) and (max-height: 500px) {
+  .ludo-results-overlay .db-results {
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .ludo-results-overlay .db-results-title {
+    font-size: 1.25rem;
+  }
+
   .ludo-room .db-board-shell {
     padding: 0.25rem 0.5rem;
     gap: 0.25rem;

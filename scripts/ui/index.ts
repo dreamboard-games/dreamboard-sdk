@@ -21,7 +21,7 @@ export function uiHelp(): string {
   pnpm ui test [--game <id>]
 
 Local game URLs accept ?scenario=<id>&at=<checkpoint>&as=<player-id>.
-Unfiltered tests run the table Storybook proofs and both actual game browser suites.
+Unfiltered tests run the table Storybook proofs and all reference game browser suites.
 `;
 }
 export async function runUi(

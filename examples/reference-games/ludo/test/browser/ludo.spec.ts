@@ -68,7 +68,7 @@ test.describe("Ludo responsive tabletop UI", () => {
       if (checkpoint === "finished") {
         await expect(
           page.getByRole("table", { name: "Final standings" }),
-        ).toBeVisible();
+        ).toBeInViewport({ ratio: 1 });
       }
 
       await page.screenshot({
@@ -95,9 +95,19 @@ test.describe("Ludo responsive tabletop UI", () => {
     expect(rollBounds).not.toBeNull();
     expect(rollBounds!.height).toBeGreaterThanOrEqual(44);
     expect(rollBounds!.width).toBeGreaterThanOrEqual(44);
+    const die = page.locator("[data-roll-seq]");
+    await expect(die).toHaveAttribute("data-roll-seq", "0");
     await activate(rollButton, isMobile);
-    // Turn advances or enters moving phase with a roll recorded
-    await expect(page.locator('[data-ludo-board="main"]')).toBeVisible();
+    // The seeded three leaves Red in the yard and passes play to Blue.
+    await expect(die).toHaveAttribute("data-roll-seq", "1");
+    await expect(page.getByLabel("Ludo die: 3", { exact: true })).toBeVisible();
+    await expect(page.getByText("Waiting for Blue to roll…")).toBeVisible();
+    await activate(
+      page.getByRole("button", { name: "Play as Blue" }),
+      isMobile,
+    );
+    await expect(rollButton).toBeEnabled();
+    await expect(die).toHaveAttribute("data-roll-seq", "1");
 
     // 2. Rolled-six checkpoint: enter a token from yard onto start square
     await page.goto("/?scenario=ludo&at=rolled-six&as=player-1");
@@ -117,7 +127,16 @@ test.describe("Ludo responsive tabletop UI", () => {
     await page.goto("/?scenario=ludo&at=capture-ready&as=player-1");
     const captureBtn = page.locator('[data-token-choice][data-capture="true"]');
     await expect(captureBtn).toHaveCount(1);
+    await expect(
+      page.locator('[data-token-seat="1"][data-token-space="track-28"]'),
+    ).toHaveCount(1);
     await activate(captureBtn, isMobile);
+    await expect(
+      page.locator('[data-token-seat="0"][data-token-space="track-28"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('[data-token-seat="1"][data-token-space="yard-1-0"]'),
+    ).toHaveCount(1);
     // Bonus roll after capture keeps Red rolling
     await expect(page.getByRole("button", { name: "Roll Die" })).toBeEnabled();
 

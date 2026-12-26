@@ -28,7 +28,7 @@ function DevelopmentControls() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <GameShell source={source}>
+  <GameShell source={source} onSeatChange={(id) => source.switchSeat(id)}>
     <DevelopmentControls />
   </GameShell>,
 );

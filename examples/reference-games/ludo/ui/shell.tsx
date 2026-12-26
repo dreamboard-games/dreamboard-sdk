@@ -45,9 +45,11 @@ function ErrorNotice({
 
 export function GameShell({
   source,
+  onSeatChange,
   children,
 }: {
   source: GameSource;
+  onSeatChange?: (id: string) => void;
   children?: ReactNode;
 }) {
   const [error, setError] = useState<Notice | null>(null);
@@ -66,6 +68,7 @@ export function GameShell({
     >
       {children}
       <App
+        onSeatChange={onSeatChange}
         notice={
           <ErrorNotice
             error={error}
