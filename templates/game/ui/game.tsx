@@ -324,6 +324,8 @@ export function ClashTable({
   const winnerSeatId = beat?.id.startsWith("clash-winner-")
     ? beat.banner?.seatId
     : undefined;
+  const sweepWinnerSeat =
+    table.view?.phase === "gameOver" ? undefined : winnerSeatId;
   const winnerCardId = winnerSeatId
     ? view.table.find((entry) => entry.playerId === winnerSeatId)?.card.id
     : undefined;
@@ -370,7 +372,7 @@ export function ClashTable({
     <div className="clash-room">
       <TableStage
         presentationKey={beat?.id}
-        departurePlayer={winnerSeatId}
+        departurePlayer={sweepWinnerSeat}
         top={
           <div className="clash-top">
             <header className="clash-hud">
@@ -536,7 +538,7 @@ export function ClashTable({
                     className="clash-row-frame"
                     data-zone="table"
                     data-zone-host="table"
-                    data-flight-to-player={winnerSeatId}
+                    data-flight-to-player={sweepWinnerSeat}
                   >
                     {view.table.map((entry) => {
                       const isWinner = winnerCardId === entry.card.id;

@@ -114,6 +114,7 @@ Follow these rules strictly to prevent broken hit targets, sliced card renders, 
 - **No `transition: all` or resting `preserve-3d`**: list explicit transition properties (`transform`, `opacity`) and scope `transform-style: preserve-3d` strictly to active flip animations rather than resting hand cards.
 - **Gate hover styles**: wrap pointer hover lifts and highlights inside `@media (hover: hover) and (pointer: fine)` so touch taps never stick in hover state.
 - **Touch targets and gestures**: keep every interactive target at least `44 x 44 px`. Set `touch-action: manipulation` on buttons (and `touch-action: none` on fixed-hand swipe targets). Put `-webkit-user-select: none; -webkit-touch-callout: none` on cards.
+- **Keep drop targets stationary and avoid `gameOver` sweeps**: style `<DropArea>` hover/over feedback with border, background, and box-shadow rather than `transform: scale(...)` so drop-slot coordinates never shift on release, and omit `departurePlayer` / `data-flight-to-player` when transitioning into `gameOver` so departing cards never fly across the `Results` screen.
 - **Reduced motion**: honor `@media (prefers-reduced-motion: reduce)` by disabling shakes, spins, and non-essential transitions.
 
 ## Agent test and visual preview loop

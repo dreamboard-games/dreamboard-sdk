@@ -443,8 +443,7 @@ button:focus-visible {
   transition:
     border-color 150ms ease,
     background-color 150ms ease,
-    box-shadow 150ms ease,
-    transform 150ms ease;
+    box-shadow 150ms ease;
 }
 
 .clash-center-mat.db-drop-area[data-drop-target="true"] {
@@ -472,7 +471,6 @@ button:focus-visible {
     inset 0 0 0 1px rgba(242, 213, 138, 0.42),
     0 0 26px rgba(110, 231, 183, 0.28),
     0 8px 24px rgb(3 10 8 / 0.46);
-  transform: scale(1.02);
   scale: 1;
 }
 
@@ -487,17 +485,21 @@ button:focus-visible {
 .clash-mat-card {
   position: relative;
   flex: none;
+}
+
+.clash-mat-card .clash-card {
   transition:
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
     opacity 220ms ease;
 }
 
 .clash-mat-card[data-winner="true"] {
   z-index: 2;
-  transform: translateY(-4px) scale(1.045);
 }
 
 .clash-mat-card[data-winner="true"] .clash-card {
+  transform: translateY(-4px) scale(1.045);
   border-color: #f3d794;
   box-shadow:
     0 0 0 2.5px #f0d082,
@@ -507,7 +509,7 @@ button:focus-visible {
     0 12px 26px rgb(5 18 14 / 0.54);
 }
 
-.clash-mat-card[data-loser="true"] {
+.clash-mat-card[data-loser="true"] .clash-card {
   opacity: 0.72;
 }
 
