@@ -78,7 +78,9 @@ const initial: SourceSnapshot = {
   },
 };
 
-async function mount(mode: "staged" | "hide-pass" | "default" = "default") {
+async function mount(
+  mode: "staged" | "hide-pass" | "rebind" | "default" = "default",
+) {
   const { createTable, TableStage, ActionDock } = await import("../index");
   const {
     GameProvider,
@@ -99,6 +101,7 @@ async function mount(mode: "staged" | "hide-pass" | "default" = "default") {
     const game = useGame();
     const preview = useActionPreview();
     const rolled = game.version === 2;
+    const rebound = mode === "rebind" && game.request;
     if (mode === "staged") {
       return (
         <TableStage footer={<ActionDock prompt="Choose" inspectLabel={null} />}>
@@ -125,7 +128,7 @@ async function mount(mode: "staged" | "hide-pass" | "default" = "default") {
           <Dice
             key={id}
             id={id}
-            interaction="turn.roll"
+            interaction={rebound ? "turn.pass" : "turn.roll"}
             rollKey={game.version ?? undefined}
             dice={[
               { id: "a", label: "A", value: rolled ? 4 : 1 },
@@ -161,10 +164,10 @@ async function mount(mode: "staged" | "hide-pass" | "default" = "default") {
         >
           Manual
         </button>
-        {["ace", "king"].map((cardId) => (
+        {(mode === "rebind" ? ["ace"] : ["ace", "king"]).map((cardId) => (
           <CardControl
             key={cardId}
-            cardId={cardId}
+            cardId={rebound ? "king" : cardId}
             tapMode="instant"
             onChooseAction={
               cardId === "king"
@@ -242,6 +245,32 @@ test("rebinding the same button to another action releases feedback to the fallb
   expect(source.submissions).toMatchObject([{ interactionId: "roll" }]);
   expect(button(".rebound button").textContent).toBe("Pass");
   expect(button(".rebound button").getAttribute("aria-busy")).not.toBe("true");
+  expect(host.querySelector("[role=status]")?.textContent).toBe("Submitting…");
+  await act(async () => source.submissions[0].resolve({ accepted: true }));
+  expect(host.textContent).not.toContain("Submitting…");
+});
+
+test("rebinding a pool does not tumble dice for the replacement action", async () => {
+  const { source, host, click, button } = await mount("rebind");
+  await click("#left button");
+  expect(source.submissions).toMatchObject([{ interactionId: "roll" }]);
+  expect(button("#left button").getAttribute("data-interaction")).toBe(
+    "turn.pass",
+  );
+  expect(host.querySelector(pending)).toBeNull();
+  expect(host.querySelector("[role=status]")?.textContent).toBe("Submitting…");
+  await act(async () => source.submissions[0].resolve({ accepted: true }));
+  expect(host.textContent).not.toContain("Submitting…");
+});
+
+test("replacing a tapped card in the same slot leaves the new card idle", async () => {
+  const { source, host, click, button } = await mount("rebind");
+  await click("[data-card=ace]");
+  expect(source.submissions).toMatchObject([
+    { interactionId: "play", params: { card: "ace" } },
+  ]);
+  expect(button("[data-card=king]").getAttribute("aria-busy")).not.toBe("true");
+  expect(host.querySelector("[data-pending-tap]")).toBeNull();
   expect(host.querySelector("[role=status]")?.textContent).toBe("Submitting…");
   await act(async () => source.submissions[0].resolve({ accepted: true }));
   expect(host.textContent).not.toContain("Submitting…");
