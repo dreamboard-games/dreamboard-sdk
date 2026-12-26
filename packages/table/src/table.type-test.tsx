@@ -95,3 +95,19 @@ checkZone({
     params: { amount: 5 },
   },
 });
+
+const previewTable = createTable<Hearts, { card: string }>();
+export function PreviewProof() {
+  const action = previewTable.useGame().interactions.get("playing.playCard");
+  const preview = previewTable.useActionPreview();
+  const intent = { card: "clubs-2" };
+  void preview.submit(action, { cardId: "clubs-2" }, intent);
+  preview.getSubmitHandler(action, { cardId: "clubs-2" }, intent);
+  // @ts-expect-error Command inputs must still match the bound interaction.
+  void preview.submit(action, { cardId: "joker" }, intent);
+  // @ts-expect-error Every consumer uses the same intent schema.
+  preview.getSubmitHandler(action, { cardId: "clubs-2" }, { token: "one" });
+  // @ts-expect-error Intent is bound at createTable, not chosen by each reader.
+  previewTable.useActionPreview<{ token: string }>();
+  return preview.active?.card;
+}

@@ -19,18 +19,14 @@ import {
 import { SeatEmblemIcon } from "./Emblems";
 import { Die, useGame, type GameView } from "./game";
 import { LudoBoard, type LudoCallout } from "./LudoBoard";
-import {
-  HOP_MS,
-  useLudoPreview,
-  type DisplayedPreview,
-} from "./use-ludo-preview";
+import { HOP_MS, useLudoPreview } from "./use-ludo-preview";
 
 type LudoPhase = "setup" | "rolling" | "moving" | "gameOver";
 
 function planLudoBeats(
   previous: GameView,
   next: GameView,
-  handoff: DisplayedPreview | null,
+  handoff: ReturnType<typeof useLudoPreview>["handoff"],
 ): readonly PresentationBeat<GameView>[] {
   const move = next.lastMove;
   const preview = handoff?.intent;
@@ -132,7 +128,7 @@ function planLudoBeats(
       if (
         !handoff ||
         preview?.kind !== "move" ||
-        move.actorId !== handoff.seat ||
+        move.actorId !== previous.playerId ||
         move.tokenId !== preview.tokenId ||
         move.fromSpace !== preview.fromSpace ||
         move.path.length !== preview.path.length ||
@@ -346,7 +342,8 @@ export function App({
     game.view,
     game.snapshot?.version,
     game.me?.id,
-    (previous, next) => planLudoBeats(previous, next, preview.handoff),
+    (previous, next, _events, motion) =>
+      planLudoBeats(previous, next, motion ? preview.handoff : null),
   );
 
   const snapshotVersion = game.snapshot?.version;
@@ -506,24 +503,22 @@ export function App({
     const move = view.legalMoves.find((choice) => choice.tokenId === tokenId);
     if (!move) return;
     setHoveredMoveId(null);
-    moveInteraction.getSubmitHandler({ tokenId })();
-    preview.observeSubmit(moveInteraction.id, {
-      kind: "move",
-      tokenId,
-      tokenNumber: move.tokenNumber,
-      fromSpace: move.fromSpace,
-      path: move.path,
-    });
-  };
-
-  const observeRoll = () => {
-    if (canRoll) preview.observeSubmit(rollInteraction.id, { kind: "roll" });
+    preview.getSubmitHandler(
+      moveInteraction,
+      { tokenId },
+      {
+        kind: "move",
+        tokenId,
+        tokenNumber: move.tokenNumber,
+        fromSpace: move.fromSpace,
+        path: move.path,
+      },
+    )();
   };
 
   const handleRoll = () => {
     if (!canRoll || game.request) return;
-    rollInteraction.getSubmitHandler({})();
-    observeRoll();
+    preview.getSubmitHandler(rollInteraction, {}, { kind: "roll" })();
   };
 
   const historyGroups = buildMoveHistoryGroups(view, playerName);
@@ -767,11 +762,7 @@ export function App({
             size="md"
             rollKey={preview.rollKey}
             silent
-            interaction={rolling ? undefined : "rolling.roll"}
-            onClickCapture={(event) => {
-              if (game.request) event.stopPropagation();
-            }}
-            onRoll={rolling || canRoll ? observeRoll : undefined}
+            onRoll={rolling || canRoll ? handleRoll : undefined}
             {...(rolling && { "aria-label": "Ludo die: Rolling…" })}
             aria-busy={rolling || undefined}
             aria-disabled={rolling || undefined}
