@@ -134,6 +134,26 @@ describe("production-backed local sources", () => {
     }
   });
 
+  it("drops a queued bot turn when the viewer takes over its seat", async () => {
+    const source = await localSource(hearts, {
+      bundle: heartsBundle,
+      players: 4,
+      seed: 7,
+    });
+    try {
+      const version = source.inspect().version;
+      source.reportPresentation?.({ version, busy: true });
+      const waiting = source.playBotTurn("penalty-dodger", {
+        playerId: "player-2",
+      });
+      source.switchSeat("player-2");
+      await expect(waiting).resolves.toBeNull();
+      expect(source.inspect()).toMatchObject({ me: "player-2", version });
+    } finally {
+      source.dispose();
+    }
+  });
+
   it("rejects a valid checkpoint from a different session roster without changing the source", async () => {
     const source = await localSource(hex, { players: 3, seed: 2 });
     const other = await localSource(hex, { players: 3, seed: 2 });

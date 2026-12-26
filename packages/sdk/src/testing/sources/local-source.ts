@@ -134,6 +134,10 @@ export function createLocalProvider<
     if (isPresentationSettled()) return Promise.resolve();
     return new Promise<void>((resolve) => settledWaiters.push(resolve));
   }
+  function releasePresentationWaiters() {
+    for (const resolve of settledWaiters) resolve();
+    settledWaiters = [];
+  }
   function assertOpen() {
     if (disposed) throw new Error("Local source disposed.");
   }
@@ -229,6 +233,7 @@ export function createLocalProvider<
     if (!playerIds.includes(playerId))
       throw new Error("Unknown local source seat.");
     epoch++;
+    releasePresentationWaiters();
     inFlight = false;
     disconnect();
     lifecycle?.source.dispose();
@@ -303,34 +308,33 @@ export function createLocalProvider<
     },
     reportPresentation(status) {
       presented = status;
-      if (!isPresentationSettled()) return;
-      const waiters = settledWaiters;
-      settledWaiters = [];
-      for (const resolve of waiters) resolve();
+      if (isPresentationSettled()) releasePresentationWaiters();
     },
     async playBotTurn(strategyId, options) {
       assertOpen();
-      const actor = options?.playerId;
-      if (actor !== undefined && !playerIds.includes(actor))
+      const actor = options?.playerId ?? playerId;
+      if (!playerIds.includes(actor))
         throw new Error(`Unknown local source seat '${actor}'.`);
+      const generation = epoch;
+      const version = revision;
       await presentationSettled();
+      // A seat switch, restore or intervening move invalidates the queued turn.
+      if (generation !== epoch || version !== revision) return null;
       assertIdle();
       if (!runtime.decideBot)
         throw new Error(
           "The local source requires a bundle with bot strategies.",
         );
-      if (actor === undefined || actor === playerId) {
-        const decision = runtime.decideBot({ strategyId, frame: makeFrame() });
-        if (!decision) return null;
+      const actorFrame = makeFrame(checkpoint.state, actor);
+      const decision = runtime.decideBot({ strategyId, frame: actorFrame });
+      if (!decision) return null;
+      if (actor === playerId) {
         const result = await lifecycle.source.submit(
           decision.interactionId,
           decision.params,
         );
         return { decision, result };
       }
-      const actorFrame = makeFrame(checkpoint.state, actor);
-      const decision = runtime.decideBot({ strategyId, frame: actorFrame });
-      if (!decision) return null;
       const executed = await execute(
         {
           kind: "interaction",
@@ -515,6 +519,7 @@ export function createLocalProvider<
       if (disposed) return;
       disposed = true;
       epoch++;
+      releasePresentationWaiters();
       lifecycle.source.dispose();
       disconnect();
     },
