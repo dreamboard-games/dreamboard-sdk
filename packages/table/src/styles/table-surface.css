@@ -810,15 +810,6 @@
     align-self: flex-end;
     width: 100%;
   }
-
-  /* The hand has the full height below the controls, so its cards rest whole. */
-  .db-table-dock .db-hand {
-    padding-bottom: calc(var(--db-hand-tucked) + 0.25rem);
-  }
-
-  .db-table-dock :is(.db-hand-clip, .db-hand-fan) {
-    overflow-y: visible;
-  }
 }
 
 /* Compact opponents whenever the dock sits beside the hand, keeping room

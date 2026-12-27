@@ -17,7 +17,7 @@ async function overlaps(first: Locator, second: Locator) {
   );
 }
 
-/** Nothing on a phone table covers or cuts off what the player needs. */
+/** Nothing on a phone table covers what the player needs, and the hand stays at the bottom. */
 export async function provePhoneTable(page: Page) {
   const hand = page.locator('[data-zone-id="hand"][data-host-id="player-1"]');
   const cards = hand.locator(".db-hand-card");
@@ -40,26 +40,58 @@ export async function provePhoneTable(page: Page) {
       .all())
       expect(await overlaps(label, pile)).toBe(false);
 
-    // Every counter shares one row.
-    const steppers = page.locator(".db-table-dock .db-free-play-stepper");
-    await expect(steppers).toHaveCount(3);
-    const rows = await steppers.evaluateAll((parts) =>
+    // The opponent's piles sit beside the name, clear of the counters.
+    const opponent = page.locator(".db-table-opponent-summary");
+    const piles = opponent.locator(".db-table-seat-piles");
+    for (const part of [".db-seat-name", ".db-seat-cards", ".db-seat-score"])
+      expect(await overlaps(opponent.locator(part), piles)).toBe(false);
+
+    // The seat and End turn share a line, with every counter closed below it.
+    const dock = page.locator(".db-table-dock");
+    await expect(dock.locator(".db-free-play-stepper:visible")).toHaveCount(0);
+    const chips = dock.locator(".db-free-play-counter-chip");
+    await expect(chips).toHaveCount(3);
+    const rows = await chips.evaluateAll((parts) =>
       parts.map((part) => Math.round(part.getBoundingClientRect().y)),
     );
     expect(new Set(rows).size).toBe(1);
+    const turn = await box(endTurn);
+    const name = await box(dock.locator(".db-seat-name"));
+    expect(name.y).toBeGreaterThanOrEqual(turn.y);
+    expect(name.y + name.height).toBeLessThanOrEqual(turn.y + turn.height);
+    expect(rows[0]).toBeGreaterThanOrEqual(Math.floor(turn.y + turn.height));
+    expect(name.x + name.width).toBeLessThanOrEqual(turn.x);
 
-    // Resting cards show whole.
+    // A counter opens its − and + controls, which stay open between changes.
+    await chips.first().press("Enter");
+    const counter = page.locator(".db-free-play-counter-popover");
+    const more = counter.getByRole("button", { name: "Increase Energy" });
+    const value = Number(
+      await chips.first().locator(".db-free-play-counter-value").textContent(),
+    );
+    await more.click();
+    await expect(counter.locator(".db-toolbar-count")).toHaveText(
+      String(value + 1),
+    );
+    await more.click();
+    await expect(counter.locator(".db-toolbar-count")).toHaveText(
+      String(value + 2),
+    );
+    await page.keyboard.press("Escape");
+    await expect(counter).toHaveCount(0);
+
+    // The hand rests on the bottom edge, its cards tucked just past it.
+    const handBox = await box(hand.locator(".db-hand-clip"));
+    expect(Math.abs(handBox.y + handBox.height - height)).toBeLessThanOrEqual(
+      1,
+    );
     await expect
       .poll(() =>
         cards.evaluateAll((faces) =>
-          Math.max(...faces.map((face) => face.getBoundingClientRect().bottom)),
+          Math.min(...faces.map((face) => face.getBoundingClientRect().bottom)),
         ),
       )
-      .toBeLessThanOrEqual(height);
-    await expect(hand.locator(".db-hand-clip")).toHaveCSS(
-      "overflow-y",
-      "visible",
-    );
+      .toBeGreaterThan(height);
 
     // The pile menu opens beside its pile, clear of the turn action.
     await deck.press("Enter");

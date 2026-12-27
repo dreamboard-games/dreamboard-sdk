@@ -155,6 +155,17 @@ try {
           await page.keyboard.press("Tab");
           await expect(face).toHaveCSS("outline-style", "none");
         }
+        if (touch) {
+          // Narrow tables keep the − and + controls behind the counter.
+          const counter = page
+            .locator(".db-table-dock button.db-free-play-counter-chip:visible")
+            .first();
+          if (await counter.count()) await counter.tap();
+          const step = page.getByRole("button", { name: "Increase HP" });
+          expect((await step.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+          expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          await page.keyboard.press("Escape");
+        }
         const deck = page.getByRole("button", {
           name: "Encounter Deck actions",
         });
@@ -185,11 +196,6 @@ try {
         const background = await popup.evaluate(
           (el) => getComputedStyle(el).backgroundColor,
         );
-        if (touch) {
-          const step = page.getByRole("button", { name: "Increase HP" });
-          expect((await step.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-          expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        }
         if (touch) await shuffle.tap();
         else await shuffle.click();
         await expect(popup).toHaveCount(0);

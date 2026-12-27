@@ -139,7 +139,19 @@ function Board() {
         <FreePlaySeat player={player} view={game.view} layout={layout} />
       )}
       turn={
-        <button type="button" className="table-turn-action">
+        <button
+          type="button"
+          style={{
+            minHeight: "2.75rem",
+            paddingInline: "1.25rem",
+            border: 0,
+            borderRadius: "var(--radius-control)",
+            background: "var(--turn)",
+            color: "#2b1a10",
+            fontSize: "0.9375rem",
+            fontWeight: 800,
+          }}
+        >
           End turn
         </button>
       }
