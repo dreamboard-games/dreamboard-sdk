@@ -340,15 +340,14 @@ export function Hand({
   // width * sin(the edge angle).
   const edge =
     options.angle === 0 ? 0 : ((options.maxSpread ?? 30) * Math.PI) / 360;
-  const height =
-    (options.tuck
-      ? (1 - options.tuck) * size.cardHeight
-      : Math.max(
-          size.cardHeight * 1.45,
-          size.cardHeight +
-            size.card * Math.sin(edge) +
-            (Math.max(0, size.width - gutter * 2) / 2) * Math.tan(edge / 2),
-        )) + lift;
+  const arcHeight =
+    size.cardHeight +
+    size.card * Math.sin(edge) +
+    (Math.max(0, size.width - gutter * 2) / 2) * Math.tan(edge / 2);
+  const band = options.tuck
+    ? (1 - options.tuck) * size.cardHeight
+    : Math.max(size.cardHeight * 1.45, arcHeight);
+  const height = band + lift;
   function placement(
     index: number,
     layout: Pick<typeof fan, "cards" | "width"> = fan,
@@ -537,8 +536,14 @@ export function Hand({
         data-draw-target={drawTarget || undefined}
         data-draw-over={drawOver || undefined}
         className={`db-hand ${className}`}
-        // The empty band above resting cards, for controls that share it.
-        style={{ "--db-hand-lift": `${lift}px` } as CSSProperties}
+        // The empty band above resting cards, for controls that share it, and
+        // the depth below the band's edge that shows tucked cards whole.
+        style={
+          {
+            "--db-hand-lift": `${lift}px`,
+            "--db-hand-tucked": `${Math.max(0, arcHeight - band)}px`,
+          } as CSSProperties
+        }
       >
         <CardBrowser
           session={browsing.session}

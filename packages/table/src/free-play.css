@@ -52,6 +52,32 @@
 .db-free-play-counters[data-layout="viewer"] > .db-free-play-counter {
   display: contents;
 }
+/* On a narrow table counters sit side by side, leaving height for the hand.
+   Three fit any phone; their buttons only narrow below 360px. */
+@container (max-width: 35rem) {
+  .db-table-player-bar .db-seat:has(.db-free-play-counters) {
+    flex: 1 0 100%;
+    padding-inline: 0.375rem;
+  }
+  .db-free-play-counters[data-layout="viewer"] {
+    grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
+    gap: 0.25rem 0.125rem;
+  }
+  .db-free-play-counters[data-layout="viewer"] > .db-free-play-counter {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .db-free-play-counters[data-layout="viewer"] .db-free-play-counter-label,
+  .db-free-play-counters[data-layout="viewer"] .db-free-play-stepper {
+    max-width: 100%;
+  }
+  .db-free-play-counters[data-layout="viewer"] .db-free-play-stepper-value {
+    min-width: 1rem;
+    padding-inline: 0;
+  }
+}
 .db-free-play-counter {
   display: inline-flex;
   align-items: center;

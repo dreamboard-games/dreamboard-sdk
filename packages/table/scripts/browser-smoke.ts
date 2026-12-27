@@ -4,6 +4,7 @@ import {
   proveFreePlaySearch,
   proveOpponentLook,
 } from "./free-play-deck-proof.ts";
+import { provePhoneTable } from "./phone-table-proof.ts";
 import { proveFreePlayLocale } from "./free-play-locale-proof.ts";
 import {
   proveLiveTableControls,
@@ -120,6 +121,13 @@ try {
           page,
           story.id.endsWith("--japanese") ? "ja" : "en",
         );
+      if (
+        name === "phone" &&
+        story.id === "table-free-play-phone-table--card-battler"
+      ) {
+        await provePhoneTable(page);
+        await page.setViewportSize({ width, height });
+      }
       if (story.id.startsWith("table-free-play-decks--")) {
         const locale = story.id.endsWith("-japanese") ? "ja" : "en";
         if (story.id.includes("--opponent"))
