@@ -247,3 +247,13 @@ assert.equal(match.terminal?.reason.code, "MATCH_COMPLETE");
 ## License
 
 `@dreamboard-games/sdk` is licensed under the **PolyForm Shield License 1.0.0** ([LICENSE.md](https://github.com/dreamboard-games/dreamboard-sdk/blob/main/LICENSE.md)). It is source-available and free to use for building, modifying, and shipping your own board games and card games (commercial or personal), subject to a non-compete clause covering competing game authoring, publishing, hosting, play, or platform products.
+
+### Tactile feedback
+
+Use `game.feedback.play(undefined, "tick")` for input and a presentation
+beat's `haptic` for confirmed results. Choose `warning` when the local player
+is affected, `success` for a reward, `celebration` for a win, and
+`accelerate` or `decelerate` for changes of speed. The table uses `dice`
+for first contact. Other supported styles are `light`, `medium`, `heavy`
+and `error`. A host can use `createHapticPlayer()` to play these named
+patterns at full or subtle strength, and cancel on mute or teardown.

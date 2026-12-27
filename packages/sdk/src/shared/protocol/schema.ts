@@ -1,3 +1,4 @@
+import { hapticPatterns, type HapticStyle } from "../haptics.js";
 import { AmbientCommandSchema } from "../ambient.js";
 import { TutorialProgressSchema } from "../tutorial.js";
 import { PlayerIdSchema } from "../domain/player-identity.js";
@@ -258,7 +259,7 @@ export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("runtime.exitMode") }).strict(),
   z.strictObject({
     type: z.literal("runtime.haptic"),
-    style: z.enum(["tick", "light", "medium", "heavy", "error", "success"]),
+    style: z.enum(Object.keys(hapticPatterns) as HapticStyle[]),
   }),
   z.strictObject({
     type: z.literal("runtime.ambient"),

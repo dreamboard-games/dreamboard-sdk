@@ -125,6 +125,7 @@ exports[`public export surface > root export names are stable 1`] = `
   "computePluginActionSetVersion",
   "createGameInstance",
   "createGestureRecognizer",
+  "createHapticPlayer",
   "createPluginProtocolEnvelopeSchema",
   "cssEasing",
   "defineTutorial",

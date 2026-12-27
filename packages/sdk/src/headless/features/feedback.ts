@@ -1,4 +1,4 @@
-import { hapticPatterns, type HapticStyle } from "../../shared/haptics.js";
+import { createHapticPlayer, type HapticStyle } from "../../shared/haptics.js";
 import type { CoreInstance } from "../model.js";
 import type { GameEvent } from "../../shared/protocol/frame.js";
 import { diceHits } from "./dice-hits.js";
@@ -542,6 +542,8 @@ export function feedbackFeature<G>(
   let audio: AudioContext | undefined;
   let output: GainNode | undefined;
   let active = false;
+  const localHaptics = createHapticPlayer();
+  let stopImpacts: (() => void) | undefined;
   const lastPlayed = new Map<FeedbackCue, number>();
   const samples = new Map<string, Promise<AudioBuffer>>();
   const prefs = () => game.getOptions().source.presentation?.get().preferences;
@@ -597,6 +599,8 @@ export function feedbackFeature<G>(
     output = undefined;
     samples.clear();
     lastPlayed.clear();
+    stopImpacts?.();
+    localHaptics.cancel();
   }
   // Schedule against the audio clock so decoding and JS frame timing don't
   // move the impacts. A reroll can cancel even a still-decoding throw.
@@ -667,8 +671,7 @@ export function feedbackFeature<G>(
         const now = performance.now();
         const previous = lastPlayed.get(cue) ?? -Infinity;
         if (now - previous < windowMs) {
-          // Pool members have distinct landings but share one haptic and
-          // one authored full-roll override.
+          // Pool members have distinct landings but share an authored full-roll override.
           if (!timedDie || diceContactsMs.length === 1) return;
           haptic = undefined;
         } else {
@@ -687,7 +690,7 @@ export function feedbackFeature<G>(
         !source.playHaptic?.(haptic) &&
         navigator.userActivation?.hasBeenActive !== false
       )
-        navigator.vibrate?.(hapticPatterns[haptic]);
+        localHaptics.play(haptic);
     }
     const context = audio;
     if (
@@ -754,8 +757,35 @@ export function feedbackFeature<G>(
     playCue(cue, haptic, step);
   }
   /** Schedule one die's contacts relative to launch. Cancel on interruption. */
-  function playDiceRoll(contactsMs: DiceContacts) {
-    return playCue("dice.roll", "medium", 0, contactsMs);
+  function playDiceRoll(contactsMs: DiceContacts, haptics = true) {
+    const stopAudio = playCue("dice.roll", undefined, 0, contactsMs);
+    if (!active || !haptics) return stopAudio;
+    stopImpacts?.();
+    const source = game.getOptions().source;
+    const seat = game.snapshot?.me;
+    if (prefs()?.suppressFrameFeedback || prefs()?.haptics === false)
+      return stopAudio;
+    // The leader of a pool owns the contacts. A reduced-motion roll just lands.
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const styles = ["dice", "light", "tick"] as const;
+    contactsMs.forEach((delay, index) => {
+      const style = index === contactsMs.length - 1 ? "medium" : styles[index];
+      const impact = () => {
+        if (source === game.getOptions().source && seat === game.snapshot?.me)
+          playFrame(undefined, style);
+      };
+      if (delay === 0) impact();
+      else timers.push(setTimeout(impact, delay));
+    });
+    const cancel = () => {
+      timers.forEach(clearTimeout);
+      if (stopImpacts === cancel) stopImpacts = undefined;
+    };
+    stopImpacts = cancel;
+    return () => {
+      cancel();
+      stopAudio?.();
+    };
   }
   function playFrame(cue?: FeedbackCue, haptic?: HapticStyle, step = 0) {
     if (!prefs()?.suppressFrameFeedback) play(cue, haptic, step);
