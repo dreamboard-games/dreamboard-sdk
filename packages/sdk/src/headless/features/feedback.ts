@@ -769,7 +769,7 @@ export function feedbackFeature<G>(
     const timers: ReturnType<typeof setTimeout>[] = [];
     const styles = ["dice", "light", "tick"] as const;
     contactsMs.forEach((delay, index) => {
-      const style = index === contactsMs.length - 1 ? "medium" : styles[index]!;
+      const style = index === contactsMs.length - 1 ? "medium" : styles[index];
       const impact = () => {
         if (source === game.getOptions().source && seat === game.snapshot?.me)
           playFrame(undefined, style);
