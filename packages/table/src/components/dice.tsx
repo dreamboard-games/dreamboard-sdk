@@ -75,6 +75,8 @@ export interface DieProps<G = unknown> extends Omit<
   size?: "sm" | "md" | "lg";
   /** Silence the automatic "dice.roll" cue (e.g. when a PresentationBeat already plays it). */
   silent?: boolean;
+  /** Disable tactile feedback independently of roll sounds, e.g. for remote rolls. */
+  haptics?: boolean;
   renderFace?: (
     value: string | number | null,
     state: DieFaceState,
@@ -90,6 +92,7 @@ export type DiceProps<G = unknown> = Omit<ComponentProps<"ul">, "children"> & {
   onToggleDie?: (id: string) => void;
   size?: "sm" | "md" | "lg";
   silent?: boolean;
+  haptics?: boolean;
 };
 
 const ROLL_FRAME_OFFSETS_MS = [65, 140, 230, 340] as const;
@@ -215,6 +218,7 @@ function DieInner({
   staggerIndex = 0,
   size = "md",
   silent = false,
+  haptics = true,
   renderFace,
   className = "",
   disabled,
@@ -268,6 +272,7 @@ function DieInner({
                   delay + duration * CONTACTS[2],
                   delay + duration * CONTACTS[3],
                 ],
+            haptics,
           )
         : undefined;
     if (!shouldRoll || reduced) {
@@ -304,6 +309,7 @@ function DieInner({
     locked,
     sides,
     silent,
+    haptics,
     reduced,
     solid,
     duration,
@@ -451,13 +457,18 @@ function BoundDie<G = unknown>({
     if (!pending || !leader) return;
     const frame = requestAnimationFrame(() => {
       pending.markDisplayed();
-      if (!rest.silent) game.feedback.playDiceRoll([0]);
+      if (!rest.silent) game.feedback.playDiceRoll([0], false);
     });
     return () => cancelAnimationFrame(frame);
   }, [pending, leader, rest.silent, game]);
+  const tactile = leader && !rest.silent && rest.haptics !== false;
+  useLayoutEffect(() => {
+    if (handedOff && tactile) game.feedback.playFrame(undefined, "medium");
+  }, [handedOff, tactile, game]);
   return (
     <DieInner
       {...rest}
+      haptics={tactile}
       disabled={
         rest.disabled ||
         (interaction ? rest.locked || !action?.getIsAvailable() : false)
@@ -468,7 +479,11 @@ function BoundDie<G = unknown>({
         action && submit
           ? {
               ...submit,
-              onClick: () => preview.track(action.id, owner, submit.onClick),
+              onClick: () => {
+                if (!rest.silent && rest.haptics !== false)
+                  game.feedback.play(undefined, "tick");
+                preview.track(action.id, owner, submit.onClick);
+              },
             }
           : undefined
       }
@@ -498,6 +513,7 @@ export function Dice<G = unknown>({
   onToggleDie,
   size = "md",
   silent = false,
+  haptics,
   className = "",
   ...props
 }: DiceProps<G>) {
@@ -524,6 +540,7 @@ export function Dice<G = unknown>({
           staggerIndex: index,
           size,
           silent,
+          haptics,
           renderFace: die.renderFace,
           interaction: onToggleDie ? undefined : interaction,
           onRoll: onToggleDie ? () => onToggleDie(die.id) : onRoll,

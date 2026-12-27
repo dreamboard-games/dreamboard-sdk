@@ -200,3 +200,11 @@ The toolbar icons were redrawn as simplified, single-color outlines on Lucide’
 ## License
 
 `@dreamboard-games/table` is licensed under the **PolyForm Shield License 1.0.0** ([LICENSE.md](https://github.com/dreamboard-games/dreamboard-sdk/blob/main/LICENSE.md)). It is source-available and free to use for building, modifying, and shipping your own board games and card games (commercial or personal), subject to a non-compete clause covering competing game authoring, publishing, hosting, play, or platform products.
+
+### Dice feedback
+
+Give `Dice` a new `rollKey` on a confirmed roll. One unlocked die drives the
+pool's tactile contacts alongside the toss. Use `haptics={false}` for another
+player's dice to keep the audio. A custom roll button can play a single
+`game.feedback.play("button.tap", "tick")` when pressed. Leave the roll
+presentation beat's haptic unset so it doesn't duplicate the impacts.

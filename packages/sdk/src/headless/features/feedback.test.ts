@@ -465,3 +465,44 @@ describe("feedbackFeature", () => {
     game.dispose();
   });
 });
+
+it("times a single pool's impacts to the dice even while muted and cancels stale impacts", () => {
+  vi.useFakeTimers();
+  try {
+    const env = createFakeEnvironment(true);
+    env.win.matchMedia.mockReturnValue({ matches: true });
+    vi.stubGlobal("document", env.doc);
+    vi.stubGlobal("window", env.win);
+    const playHaptic = vi.fn(() => true);
+    const game = createGameInstance()({
+      source: { ...env.source, playHaptic },
+      features: (core) => ({ feedback: feedbackFeature(core) }),
+    });
+    game.feedback.enable();
+    game.feedback.playDiceRoll([300, 480, 588, 653]);
+    game.feedback.playDiceRoll([336, 516, 624, 689], false);
+    vi.advanceTimersByTime(299);
+    expect(playHaptic).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(playHaptic).toHaveBeenCalledWith("dice");
+    vi.advanceTimersByTime(400);
+    expect(playHaptic.mock.calls).toEqual([
+      ["dice"],
+      ["light"],
+      ["tick"],
+      ["medium"],
+    ]);
+    playHaptic.mockClear();
+    game.feedback.playDiceRoll([300, 480, 588])?.();
+    game.feedback.playDiceRoll([300, 480, 588]);
+    game.feedback.playDiceRoll([0]);
+    vi.runAllTimers();
+    expect(playHaptic.mock.calls).toEqual([["medium"]]);
+    game.feedback.playDiceRoll([300, 480, 588]);
+    game.dispose();
+    vi.runAllTimers();
+    expect(playHaptic).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
