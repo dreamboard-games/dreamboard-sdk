@@ -51,6 +51,22 @@ export type DrawPileProps<G = unknown> = TableAddress<G> &
     className?: string;
     children?: ReactNode;
   };
+/** Above the pile, or beside it where the turn controls sit right above the hand. */
+function menuPlacement(pile: HTMLElement | null) {
+  const dock = pile?.closest(".db-table-dock");
+  const controls = dock?.querySelector(".db-table-player-bar");
+  if (!pile || !dock || !controls?.getBoundingClientRect().height)
+    return { side: "top", sideOffset: 10 } as const;
+  const box = pile.getBoundingClientRect();
+  const row = dock.getBoundingClientRect();
+  return {
+    side: box.x + box.width / 2 < row.x + row.width / 2 ? "right" : "left",
+    sideOffset: 4,
+    // Narrow the menu to the room beside the pile instead of flipping it.
+    collisionAvoidance: { side: "none" },
+  } as const;
+}
+
 /** A face-down draw action: tap for its menu or drag its top card onto a destination zone. It riffles when shuffled. */
 export function DrawPile(props: DrawPileProps) {
   const text = useTableMessages();
@@ -609,8 +625,7 @@ export function DrawPile(props: DrawPileProps) {
           <Popover.Portal>
             <Popover.Positioner
               anchor={control.current}
-              side="top"
-              sideOffset={10}
+              {...menuPlacement(control.current)}
               collisionPadding={hostCollisionPadding()}
               className="z-50"
             >

@@ -360,6 +360,16 @@ button.db-table-zone-label::after {
   margin-inline: 0;
 }
 
+@container (max-width: 35rem) {
+  .db-table-game .db-table-references .db-table-zone-label {
+    max-width: 100%;
+    padding-inline: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
+    white-space: normal;
+  }
+}
+
 .db-table-cards {
   display: flex;
   flex: 1;

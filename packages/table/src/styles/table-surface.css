@@ -773,13 +773,15 @@
     font-size: 0.75rem;
   }
 
-  .db-table-player-seat,
-  .db-table-turn-controls {
-    max-width: none;
-    padding-bottom: 0;
+  /* A seat with counters takes its own line; otherwise the seat, help and
+     turn controls share one. */
+  .db-table-player-seat {
+    display: contents;
   }
 
   .db-table-turn-controls {
+    max-width: none;
+    padding-bottom: 0;
     min-width: min-content;
     margin-left: auto;
   }
@@ -797,6 +799,16 @@
     .db-table-zone-label {
     max-width: var(--card-w);
     padding-inline: 0;
+  }
+
+  /* A long name wraps inside its own column, clear of the opponents' piles. */
+  .db-table-references {
+    width: 3.5rem;
+  }
+
+  .db-table-references .db-table-zone-slot[data-display="reference"] {
+    align-self: flex-end;
+    width: 100%;
   }
 }
 

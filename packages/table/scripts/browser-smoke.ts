@@ -4,6 +4,7 @@ import {
   proveFreePlaySearch,
   proveOpponentLook,
 } from "./free-play-deck-proof.ts";
+import { provePhoneTable } from "./phone-table-proof.ts";
 import { proveFreePlayLocale } from "./free-play-locale-proof.ts";
 import {
   proveLiveTableControls,
@@ -120,6 +121,13 @@ try {
           page,
           story.id.endsWith("--japanese") ? "ja" : "en",
         );
+      if (
+        name === "phone" &&
+        story.id === "table-free-play-phone-table--card-battler"
+      ) {
+        await provePhoneTable(page);
+        await page.setViewportSize({ width, height });
+      }
       if (story.id.startsWith("table-free-play-decks--")) {
         const locale = story.id.endsWith("-japanese") ? "ja" : "en";
         if (story.id.includes("--opponent"))
@@ -146,6 +154,17 @@ try {
           await expect(face).toHaveCSS("outline-style", "solid");
           await page.keyboard.press("Tab");
           await expect(face).toHaveCSS("outline-style", "none");
+        }
+        if (touch) {
+          // Narrow tables keep the − and + controls behind the counter.
+          const counter = page
+            .locator(".db-table-dock button.db-free-play-counter-chip:visible")
+            .first();
+          if (await counter.count()) await counter.tap();
+          const step = page.getByRole("button", { name: "Increase HP" });
+          expect((await step.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+          expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          await page.keyboard.press("Escape");
         }
         const deck = page.getByRole("button", {
           name: "Encounter Deck actions",
@@ -177,11 +196,6 @@ try {
         const background = await popup.evaluate(
           (el) => getComputedStyle(el).backgroundColor,
         );
-        if (touch) {
-          const step = page.getByRole("button", { name: "Increase HP" });
-          expect((await step.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-          expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        }
         if (touch) await shuffle.tap();
         else await shuffle.click();
         await expect(popup).toHaveCount(0);

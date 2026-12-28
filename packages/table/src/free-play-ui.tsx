@@ -364,12 +364,12 @@ export function FreePlaySeat({
         const minus = decrease?.getSubmitProps(params);
         const plus = increase?.getSubmitProps(params);
         const editable = Boolean(minus || plus);
-        const stepper = (
-          <span className={you ? "db-free-play-stepper" : "db-toolbar-pair"}>
+        const stepper = (inline: boolean) => (
+          <span className={inline ? "db-free-play-stepper" : "db-toolbar-pair"}>
             {minus && (
               <button
                 {...minus}
-                className={you ? undefined : "db-toolbar-mini"}
+                className={inline ? undefined : "db-toolbar-mini"}
                 disabled={value === 0 || minus.disabled}
                 aria-label={text.decrease(counter.name)}
               >
@@ -378,7 +378,7 @@ export function FreePlaySeat({
             )}
             <span
               className={
-                you ? "db-free-play-stepper-value" : "db-toolbar-count"
+                inline ? "db-free-play-stepper-value" : "db-toolbar-count"
               }
             >
               {value}
@@ -386,7 +386,7 @@ export function FreePlaySeat({
             {plus && (
               <button
                 {...plus}
-                className={you ? undefined : "db-toolbar-mini"}
+                className={inline ? undefined : "db-toolbar-mini"}
                 aria-label={text.increase(counter.name)}
               >
                 <Plus size={14} aria-hidden="true" />
@@ -394,26 +394,6 @@ export function FreePlaySeat({
             )}
           </span>
         );
-        if (you) {
-          return (
-            <span key={counter.id} className="db-free-play-counter">
-              <span className="db-free-play-counter-label">
-                {counter.icon && (
-                  <span
-                    className="db-free-play-counter-icon"
-                    aria-hidden="true"
-                  >
-                    {counter.icon}
-                  </span>
-                )}
-                <span className="db-free-play-counter-name">
-                  {counter.name}
-                </span>{" "}
-              </span>
-              {stepper}
-            </span>
-          );
-        }
         const chipContent = (
           <>
             {counter.icon && (
@@ -425,17 +405,14 @@ export function FreePlaySeat({
             <span className="db-free-play-counter-value">{value}</span>
           </>
         );
-        if (!editable) {
-          return (
-            <span
-              key={counter.id}
-              className="db-free-play-counter db-free-play-counter-chip"
-            >
-              {chipContent}
-            </span>
-          );
-        }
-        return (
+        const chip = !editable ? (
+          <span
+            key={counter.id}
+            className="db-free-play-counter db-free-play-counter-chip"
+          >
+            {chipContent}
+          </span>
+        ) : (
           <Popover.Root key={counter.id}>
             <Popover.Trigger
               render={
@@ -454,7 +431,7 @@ export function FreePlaySeat({
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Positioner
-                side="bottom"
+                side={you ? "top" : "bottom"}
                 align="center"
                 sideOffset={6}
                 collisionPadding={hostCollisionPadding()}
@@ -465,7 +442,7 @@ export function FreePlaySeat({
                   style={style}
                   aria-label={text.editCounter(counter.name, player.name)}
                 >
-                  {stepper}
+                  {stepper(false)}
                   <span className="db-toolbar-caption">
                     {counter.icon && (
                       <span
@@ -481,6 +458,24 @@ export function FreePlaySeat({
               </Popover.Positioner>
             </Popover.Portal>
           </Popover.Root>
+        );
+        if (!you) return chip;
+        // A narrow table shows the chip instead of the open stepper.
+        return (
+          <span key={counter.id} className="db-free-play-counter">
+            <span className="db-free-play-counter-label">
+              {counter.icon && (
+                <span className="db-free-play-counter-icon" aria-hidden="true">
+                  {counter.icon}
+                </span>
+              )}
+              <span className="db-free-play-counter-name">
+                {counter.name}
+              </span>{" "}
+            </span>
+            {stepper(true)}
+            {chip}
+          </span>
         );
       })}
     </span>
