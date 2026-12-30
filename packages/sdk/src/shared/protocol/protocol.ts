@@ -49,6 +49,10 @@ export type HostToPluginPayload =
       readonly session: PluginSessionDescriptor;
     }
   | {
+      readonly type: "runtime.assets";
+      readonly assets: Readonly<Record<string, Blob>>;
+    }
+  | {
       readonly type: "runtime.preferences";
       readonly preferences: PluginPreferences;
       readonly mode?: PluginLaunchMode;
@@ -75,6 +79,7 @@ export type PluginToHostPayload =
       readonly supportsPresentation?: true;
       readonly supportsFeedbackPreferences?: true;
       readonly supportsAtomicSeatFollow?: true;
+      readonly supportsDynamicAssets?: true;
       readonly ownsTurnFeedback?: boolean;
       readonly hasVisualRules?: boolean;
       readonly hasTutorial?: boolean;

@@ -45,8 +45,9 @@ export function createSourceLifecycle(options: {
     }),
   );
   let session: Omit<PluginSessionDescriptor, "assets"> | null = null;
-  let assetUrls: ReadonlyMap<string, string> | null = null;
-  let assetPathsByUrl: ReadonlyMap<string, string> | null = null;
+  let assetUrls: Map<string, string> | null = null;
+  let assetPathsByUrl: Map<string, string> | null = null;
+  let lastRawFrame: PluginGameplayFrame | null = null;
   const playerSummaries = new Map<string, PluginPlayerSummary>();
   let basis: GameplayBasis | null = null;
   let pending: Pending | null = null;
@@ -199,6 +200,39 @@ export function createSourceLifecycle(options: {
         assetPathsByUrl = pathsByUrl;
       }
     },
+    assets(updated: Readonly<Record<string, Blob>>) {
+      if (closed) return;
+      const entries = Object.entries(updated);
+      if (entries.length === 0) return;
+      const urls = assetUrls ?? new Map<string, string>();
+      const pathsByUrl = assetPathsByUrl ?? new Map<string, string>();
+      for (const [path, blob] of entries) {
+        const previousUrl = urls.get(path);
+        const nextUrl = URL.createObjectURL(blob);
+        urls.set(path, nextUrl);
+        pathsByUrl.set(nextUrl, path);
+        if (previousUrl) {
+          pathsByUrl.delete(previousUrl);
+          URL.revokeObjectURL(previousUrl);
+        }
+      }
+      assetUrls = urls;
+      assetPathsByUrl = pathsByUrl;
+      const current = store.get();
+      if (lastRawFrame && context && session && current.snapshot) {
+        const { basis: nextBasis, ...hydrated } = immutableCopy(
+          withDeliveredAssetUrls(lastRawFrame, assetUrls),
+        );
+        basis = nextBasis;
+        publish({
+          ...current,
+          snapshot: Object.freeze({
+            ...current.snapshot,
+            frame: Object.freeze(hydrated),
+          }),
+        });
+      }
+    },
     // Transport adapters admit frames before entering this shared lifecycle.
     frame(parsed: PluginGameplayFrame, acknowledgedClientActionId?: string) {
       if (closed) return;
@@ -249,6 +283,7 @@ export function createSourceLifecycle(options: {
         confirmed?.resolve({ accepted: true });
         return;
       }
+      lastRawFrame = immutableCopy(parsed);
       const { basis: nextBasis, ...frame } = immutableCopy(
         withDeliveredAssetUrls(parsed, assetUrls),
       );

@@ -243,7 +243,7 @@ describe("iframe source", () => {
     expect(source.store.get().snapshot).toBeNull();
     receive({ type: "runtime.init", session });
     expect(
-      parent.postMessage.mock.calls.slice(0, 4).map(([item]) => item.payload),
+      parent.postMessage.mock.calls.slice(0, 5).map(([item]) => item.payload),
     ).toEqual([
       { type: "runtime.capabilities", compactGameplayFrames: true },
       {
@@ -256,6 +256,13 @@ describe("iframe source", () => {
         compactGameplayFrames: true,
         supportsPresentation: true,
         supportsFeedbackPreferences: true,
+      },
+      {
+        type: "runtime.capabilities",
+        compactGameplayFrames: true,
+        supportsPresentation: true,
+        supportsFeedbackPreferences: true,
+        supportsDynamicAssets: true,
       },
       { type: "runtime.ready" },
     ]);
@@ -721,3 +728,109 @@ it.each([undefined, {}, { "assets/cards/spell.webp": new Blob(["front"]) }])(
     }
   },
 );
+
+it("hot-swaps delivered assets in place on runtime.assets without resetting game state", () => {
+  const target = new EventTarget();
+  const parent = { postMessage: vi.fn() };
+  vi.stubGlobal("window", Object.assign(target, { parent }));
+  const revoked: string[] = [];
+  let urlCounter = 0;
+  vi.spyOn(URL, "createObjectURL").mockImplementation(
+    () => `blob:test/${++urlCounter}`,
+  );
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => {
+    revoked.push(url);
+  });
+  const source = iframeSource();
+  let sequence = 0;
+  const receive = (payload: unknown) =>
+    target.dispatchEvent(
+      Object.assign(new Event("message"), {
+        source: parent,
+        origin: "https://host",
+        data: {
+          protocol: DREAMBOARD_PLUGIN_PROTOCOL,
+          version: DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
+          channelId: "channel",
+          sequence: ++sequence,
+          payload,
+        },
+      }),
+    );
+
+  receive({
+    type: "runtime.init",
+    session: {
+      ...session,
+      assets: {
+        "assets/cards/fox.webp": new Blob(["v1"], { type: "image/webp" }),
+      },
+    },
+  });
+  expect(
+    parent.postMessage.mock.calls.some(
+      (call) =>
+        call[0]?.payload?.type === "runtime.capabilities" &&
+        call[0]?.payload?.supportsDynamicAssets === true,
+    ),
+  ).toBe(true);
+
+  receive({
+    type: "gameplay.frame",
+    frame: {
+      ...frame(2),
+      view: { foxCard: "assets/cards/fox.webp" },
+      zones: {
+        hand: {
+          alice: {
+            tiles: [],
+            cardIds: ["fox-1"],
+            cardViewsById: {
+              "fox-1": {
+                id: "fox-1",
+                cardType: "toy",
+                properties: {},
+                frontImage: "assets/cards/fox.webp",
+              },
+            },
+            cardBacksById: {},
+            playableByCardId: {},
+          },
+        },
+      },
+    },
+  });
+
+  const before = source.store.get().snapshot!;
+  expect(source.resolveAsset("assets/cards/fox.webp")).toBe("blob:test/1");
+  expect(before.frame.zones.hand.alice.cardViewsById["fox-1"].frontImage).toBe(
+    "blob:test/1",
+  );
+  expect((before.frame.view as { foxCard: string }).foxCard).toBe(
+    "blob:test/1",
+  );
+
+  const listener = vi.fn();
+  const stop = source.store.subscribe(listener);
+  receive({
+    type: "runtime.assets",
+    assets: {
+      "assets/cards/fox.webp": new Blob(["v2"], { type: "image/webp" }),
+    },
+  });
+  stop.unsubscribe();
+
+  const after = source.store.get().snapshot!;
+  expect(listener).toHaveBeenCalledOnce();
+  expect(after).not.toBe(before);
+  expect(after.version).toBe(2);
+  expect(source.resolveAsset("assets/cards/fox.webp")).toBe("blob:test/2");
+  expect(source.resolveAssetPath("blob:test/2")).toBe("assets/cards/fox.webp");
+  expect(source.resolveAssetPath("blob:test/1")).toBeUndefined();
+  expect(revoked).toContain("blob:test/1");
+  expect(after.frame.zones.hand.alice.cardViewsById["fox-1"].frontImage).toBe(
+    "blob:test/2",
+  );
+  expect((after.frame.view as { foxCard: string }).foxCard).toBe("blob:test/2");
+  source.dispose();
+});
