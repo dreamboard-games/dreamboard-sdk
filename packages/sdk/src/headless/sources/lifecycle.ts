@@ -45,9 +45,14 @@ export function createSourceLifecycle(options: {
     }),
   );
   let session: Omit<PluginSessionDescriptor, "assets"> | null = null;
-  let assetUrls: Map<string, string> | null = null;
-  let assetPathsByUrl: Map<string, string> | null = null;
-  let lastRawFrame: PluginGameplayFrame | null = null;
+  const assetUrls = new Map<string, string>();
+  const assetPathsByUrl = new Map<string, string>();
+  function deliverAsset(path: string, blob: Blob) {
+    const url = URL.createObjectURL(blob);
+    assetUrls.set(path, url);
+    assetPathsByUrl.set(url, path);
+    return url;
+  }
   const playerSummaries = new Map<string, PluginPlayerSummary>();
   let basis: GameplayBasis | null = null;
   let pending: Pending | null = null;
@@ -70,7 +75,7 @@ export function createSourceLifecycle(options: {
     if (closed) return;
     closed = true;
     clearTimer();
-    for (const url of assetUrls?.values() ?? []) URL.revokeObjectURL(url);
+    for (const url of assetUrls.values()) URL.revokeObjectURL(url);
     pending?.reject(failure ?? new Error("Gameplay source disposed."));
     pending = null;
     options.close();
@@ -148,9 +153,9 @@ export function createSourceLifecycle(options: {
     return promise;
   };
   const resolveAsset = (path: string) =>
-    closed ? undefined : assetUrls?.get(path);
+    closed ? undefined : assetUrls.get(path);
   const resolveAssetPath = (url: string) =>
-    closed ? undefined : assetPathsByUrl?.get(url);
+    closed ? undefined : assetPathsByUrl.get(url);
   const source: CommandSource = {
     store: {
       get: () => store.get(),
@@ -186,49 +191,34 @@ export function createSourceLifecycle(options: {
         fail(new Error("Gameplay session changed."));
         return;
       }
-      session ??= immutableCopy(parsed);
       // Hosts repeat initialization until ready; the first delivery wins.
-      if (!assetUrls) {
-        const urls = new Map<string, string>();
-        const pathsByUrl = new Map<string, string>();
-        for (const [path, blob] of Object.entries(assets ?? {})) {
-          const url = URL.createObjectURL(blob);
-          urls.set(path, url);
-          pathsByUrl.set(url, path);
-        }
-        assetUrls = urls;
-        assetPathsByUrl = pathsByUrl;
-      }
+      if (session) return;
+      session = immutableCopy(parsed);
+      for (const [path, blob] of Object.entries(assets ?? {}))
+        deliverAsset(path, blob);
     },
     assets(updated: Readonly<Record<string, Blob>>) {
       if (closed) return;
-      const entries = Object.entries(updated);
-      if (entries.length === 0) return;
-      const urls = assetUrls ?? new Map<string, string>();
-      const pathsByUrl = assetPathsByUrl ?? new Map<string, string>();
-      for (const [path, blob] of entries) {
-        const previousUrl = urls.get(path);
-        const nextUrl = URL.createObjectURL(blob);
-        urls.set(path, nextUrl);
-        pathsByUrl.set(nextUrl, path);
-        if (previousUrl) {
-          pathsByUrl.delete(previousUrl);
-          URL.revokeObjectURL(previousUrl);
+      // Patch the current snapshot by its delivered URLs. Future frames still
+      // use repository paths. No second copy of every gameplay frame is needed.
+      const replacements = new Map<string, string>();
+      for (const [path, blob] of Object.entries(updated)) {
+        const previous = assetUrls.get(path);
+        replacements.set(previous ?? path, deliverAsset(path, blob));
+        if (previous) {
+          assetPathsByUrl.delete(previous);
+          URL.revokeObjectURL(previous);
         }
       }
-      assetUrls = urls;
-      assetPathsByUrl = pathsByUrl;
       const current = store.get();
-      if (lastRawFrame && context && session && current.snapshot) {
-        const { basis: nextBasis, ...hydrated } = immutableCopy(
-          withDeliveredAssetUrls(lastRawFrame, assetUrls),
-        );
-        basis = nextBasis;
+      if (current.snapshot && replacements.size) {
         publish({
           ...current,
           snapshot: Object.freeze({
             ...current.snapshot,
-            frame: Object.freeze(hydrated),
+            frame: immutableCopy(
+              withDeliveredAssetUrls(current.snapshot.frame, replacements),
+            ),
           }),
         });
       }
@@ -283,11 +273,9 @@ export function createSourceLifecycle(options: {
         confirmed?.resolve({ accepted: true });
         return;
       }
-      lastRawFrame = immutableCopy(parsed);
-      const { basis: nextBasis, ...frame } = immutableCopy(
-        withDeliveredAssetUrls(parsed, assetUrls),
-      );
-      basis = nextBasis;
+      const { basis: nextBasis, ...rawFrame } = parsed;
+      basis = immutableCopy(nextBasis);
+      const frame = immutableCopy(withDeliveredAssetUrls(rawFrame, assetUrls));
       publish({
         failure: null,
         request: changedSeat || confirmed ? null : store.get().request,
@@ -348,10 +336,10 @@ function asError(error: unknown): Error {
 
 /** Replaces delivered repository asset paths in card views, backs, tiles and view data with runtime URLs. */
 function withDeliveredAssetUrls(
-  frame: PluginGameplayFrame,
-  urls: ReadonlyMap<string, string> | null,
-): PluginGameplayFrame {
-  if (urls === null || urls.size === 0) return frame;
+  frame: Omit<PluginGameplayFrame, "basis">,
+  urls: ReadonlyMap<string, string>,
+): Omit<PluginGameplayFrame, "basis"> {
+  if (urls.size === 0) return frame;
   return {
     ...frame,
     view: hydrateAssetPaths(frame.view, urls),

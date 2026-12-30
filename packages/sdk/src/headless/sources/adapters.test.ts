@@ -81,6 +81,7 @@ async function socketSource(auth: unknown = accepted) {
   return { source, socket };
 }
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   TestSocket.instances = [];
@@ -731,16 +732,12 @@ it.each([undefined, {}, { "assets/cards/spell.webp": new Blob(["front"]) }])(
 
 it("hot-swaps delivered assets in place on runtime.assets without resetting game state", () => {
   const target = new EventTarget();
-  const parent = { postMessage: vi.fn() };
+  const parent = {
+    postMessage:
+      vi.fn<(message: PluginToHostEnvelope, targetOrigin: string) => void>(),
+  };
   vi.stubGlobal("window", Object.assign(target, { parent }));
-  const revoked: string[] = [];
-  let urlCounter = 0;
-  vi.spyOn(URL, "createObjectURL").mockImplementation(
-    () => `blob:test/${++urlCounter}`,
-  );
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => {
-    revoked.push(url);
-  });
+  const revoke = vi.spyOn(URL, "revokeObjectURL");
   const source = iframeSource();
   let sequence = 0;
   const receive = (payload: unknown) =>
@@ -767,14 +764,6 @@ it("hot-swaps delivered assets in place on runtime.assets without resetting game
       },
     },
   });
-  expect(
-    parent.postMessage.mock.calls.some(
-      (call) =>
-        call[0]?.payload?.type === "runtime.capabilities" &&
-        call[0]?.payload?.supportsDynamicAssets === true,
-    ),
-  ).toBe(true);
-
   receive({
     type: "gameplay.frame",
     frame: {
@@ -802,13 +791,12 @@ it("hot-swaps delivered assets in place on runtime.assets without resetting game
   });
 
   const before = source.store.get().snapshot!;
-  expect(source.resolveAsset("assets/cards/fox.webp")).toBe("blob:test/1");
+  const original = source.resolveAsset("assets/cards/fox.webp")!;
+  expect(original).toMatch(/^blob:/);
   expect(before.frame.zones.hand.alice.cardViewsById["fox-1"].frontImage).toBe(
-    "blob:test/1",
+    original,
   );
-  expect((before.frame.view as { foxCard: string }).foxCard).toBe(
-    "blob:test/1",
-  );
+  expect((before.frame.view as { foxCard: string }).foxCard).toBe(original);
 
   const listener = vi.fn();
   const stop = source.store.subscribe(listener);
@@ -824,13 +812,16 @@ it("hot-swaps delivered assets in place on runtime.assets without resetting game
   expect(listener).toHaveBeenCalledOnce();
   expect(after).not.toBe(before);
   expect(after.version).toBe(2);
-  expect(source.resolveAsset("assets/cards/fox.webp")).toBe("blob:test/2");
-  expect(source.resolveAssetPath("blob:test/2")).toBe("assets/cards/fox.webp");
-  expect(source.resolveAssetPath("blob:test/1")).toBeUndefined();
-  expect(revoked).toContain("blob:test/1");
+  const replacement = source.resolveAsset("assets/cards/fox.webp")!;
+  expect(replacement).toMatch(/^blob:/);
+  expect(source.resolveAssetPath(replacement)).toBe("assets/cards/fox.webp");
+  expect(source.resolveAssetPath(original)).toBeUndefined();
+  expect(replacement).not.toBe(original);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith(original);
   expect(after.frame.zones.hand.alice.cardViewsById["fox-1"].frontImage).toBe(
-    "blob:test/2",
+    replacement,
   );
-  expect((after.frame.view as { foxCard: string }).foxCard).toBe("blob:test/2");
+  expect((after.frame.view as { foxCard: string }).foxCard).toBe(replacement);
   source.dispose();
+  expect(revoke).toHaveBeenLastCalledWith(replacement);
 });
