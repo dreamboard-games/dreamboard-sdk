@@ -341,7 +341,9 @@ test("a rejected bound die clears only its own preview and reports the error", a
   expect(button(".db-die").disabled).toBe(false);
 });
 
-test("selection is local and a pass changes only the initiating action label", async () => {
+test("selection is local and a slow pass changes only the initiating action label", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   const { source, host, button, click, toggle } = await mount();
   await click("#toggle button");
   expect(toggle).toHaveBeenCalledWith("c");
@@ -349,14 +351,32 @@ test("selection is local and a pass changes only the initiating action label", a
   expect(host.querySelector(pending)).toBeNull();
   await click(".pass button");
   expect(source.submissions).toMatchObject([{ interactionId: "pass" }]);
-  expect(button(".pass button").textContent).toBe("Submitting…");
   expect(button(".pass button").getAttribute("aria-busy")).toBe("true");
+  expect(button(".pass button").disabled).toBe(true);
+  await advance(299);
+  expect(button(".pass button").textContent).toBe("Pass");
+  await advance(1);
+  expect(button(".pass button").textContent).toBe("Submitting…");
   expect(button(".roll button").textContent).toBe("Roll");
   expect(button(".duplicate button").textContent).toBe("Pass");
   expect(button(".roll button").disabled).toBe(true);
   expect(host.querySelector(pending)).toBeNull();
   await act(async () => source.submissions[0].resolve({ accepted: true }));
   expect(button(".pass button").textContent).toBe("Pass");
+});
+
+test("a fast pass is blocked from repeating but never changes its label", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const { source, button, click } = await mount();
+  await click(".pass button");
+  await click(".pass button");
+  expect(source.submissions).toHaveLength(1);
+  await advance(299);
+  await act(async () => source.submissions[0].resolve({ accepted: true }));
+  await advance(2000);
+  expect(button(".pass button").textContent).toBe("Pass");
+  expect(button(".pass button").disabled).toBe(false);
 });
 
 test("a manual submit gets one fallback and cannot claim any bound die", async () => {
@@ -418,12 +438,30 @@ test("staging a card is local and the dock stays busy after its submit button di
     { interactionId: "play", params: { card: "ace" } },
   ]);
   expect(host.querySelector("footer button")).toBeNull();
-  await advance(300);
+  await advance(299);
+  expect(host.querySelector("footer [role=status]")?.textContent).toBe(
+    "Choose",
+  );
+  await advance(1);
   expect(host.querySelector("footer [role=status]")?.textContent).toBe(
     "Submitting…",
   );
   expect(host.textContent?.match(/Submitting…/g)).toHaveLength(1);
   await act(async () => source.submissions[0].resolve({ accepted: true }));
+  expect(host.querySelector("footer [role=status]")?.textContent).toBe(
+    "Choose",
+  );
+});
+
+test("the dock prompt does not change for a fast move", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const { host, click, source } = await mount("staged");
+  await click("[data-card=ace]");
+  await click("footer button");
+  await advance(299);
+  await act(async () => source.submissions[0].resolve({ accepted: true }));
+  await advance(2000);
   expect(host.querySelector("footer [role=status]")?.textContent).toBe(
     "Choose",
   );

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useControlPreview } from "./action-preview";
+import { usePendingFor } from "./use-pending-for";
 import { useTableMessages } from "../table-locale";
 import { useInteractionPresentation } from "../interaction-presentation";
 import { Button } from "../ui/button";
@@ -20,9 +21,10 @@ export function Actions({ interaction: key, className }: ActionsProps) {
   const interaction = useGame((game) => game.interactions.find(key));
   const origin = useId();
   const preview = useControlPreview(key);
+  const active = preview.active?.origin === origin ? preview.active : null;
+  const slow = usePendingFor(active?.clientActionId);
   if (!interaction) return null;
   const submit = interaction.getSubmitProps();
-  const submitting = preview.active?.origin === origin;
   const step = interaction.getStep();
   const blocked = unavailableReason(interaction);
   const busy = interaction.getStatus() !== "open" || connection !== "ready";
@@ -33,12 +35,12 @@ export function Actions({ interaction: key, className }: ActionsProps) {
       <Button
         className="min-h-11"
         {...submit}
-        aria-busy={submitting || undefined}
+        aria-busy={active ? true : undefined}
         onClick={(event) =>
           preview.track(interaction.id, origin, () => submit.onClick(event))
         }
       >
-        {submitting
+        {slow
           ? text.submitting
           : step
             ? text.continue
