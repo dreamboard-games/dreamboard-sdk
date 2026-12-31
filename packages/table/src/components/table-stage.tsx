@@ -1,4 +1,5 @@
 import { useControlPreview } from "./action-preview";
+import { usePendingFor } from "./use-pending-for";
 import { useTableMessages } from "../table-locale";
 import { CardFlightLayer } from "./card-flight";
 import { Drawer } from "@base-ui/react/drawer";
@@ -276,7 +277,11 @@ export function ActionDock({
   const request = useControlPreview();
   const origin = useId();
   const text = useTableMessages();
-  const submitting = request.active?.origin === origin;
+  const slow = usePendingFor(
+    request.active?.origin === origin
+      ? request.active.clientActionId
+      : undefined,
+  );
   const card = useGame((game) =>
     selected ? game.cards.find(selected.id) : undefined,
   );
@@ -290,7 +295,7 @@ export function ActionDock({
   return (
     <footer ref={dock} className="db-stage-actions">
       <div role="status" className="db-stage-prompt">
-        {submitting
+        {slow
           ? text.submitting
           : staged?.reason
             ? (invalidLabel ?? staged.reason)

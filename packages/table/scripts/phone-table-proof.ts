@@ -78,6 +78,19 @@ export async function provePhoneTable(page: Page) {
     await expect(counter.locator(".db-toolbar-count")).toHaveText(
       String(value + 2),
     );
+    // Every move disables the controls. They dim only if that lasts.
+    const opacity = () =>
+      more.evaluate((button) => Number(getComputedStyle(button).opacity));
+    expect(
+      await more.evaluate((button: HTMLButtonElement) => {
+        button.disabled = true;
+        return Number(getComputedStyle(button).opacity);
+      }),
+    ).toBe(1);
+    await expect.poll(opacity).toBeLessThan(0.5);
+    await more.evaluate((button: HTMLButtonElement) => {
+      button.disabled = false;
+    });
     await page.keyboard.press("Escape");
     await expect(counter).toHaveCount(0);
 
