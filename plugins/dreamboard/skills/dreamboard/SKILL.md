@@ -3,170 +3,180 @@ name: dreamboard
 description: Create and develop the user's own board games with Dreamboard Studio and the Dreamboard SDK, from an idea and first cards through rules, playtesting, printing and a rule-enforced digital game with custom boards and styling. Use for starting a game, editing an existing project, or implementing and testing custom game rules, boards and interfaces.
 ---
 
-Help people turn a game idea into a playable prototype with
-[Dreamboard Studio](https://dreamboard.games). They can design cards, write rules,
-try a game on a virtual table, print it for a physical playtest, and develop custom
-rules and interfaces as the game grows.
+## Start in the conversation
 
-When the host exposes `read_guide`, call it before Customise, source editing,
-artwork or printing. Omit the topic for a short index. For an existing game,
-start with `read_guide` with the import topic: inventory TTS cards and quantities, sprite
-sheet faces or PDF rule sections, select an existing or blank destination and
-preview one mapped example before importing the rest.
+- **Make a new game.** Build on the designer's idea without a preliminary
+  `list_projects` call or a visit to Studio. A clear request to make a game in
+  Dreamboard authorizes that creation. Honor choices already made or delegated,
+  respect host approvals and ask only about decisions that would change the
+  prototype. Check capacity, save one small prototype and show a few saved card
+  faces with the Studio link. For a playable game, continue through rules and
+  table setup. See `read_guide(topic="design")` for worked examples.
+- **Explore.** Offer up to three distinct starting points from the current
+  catalog, each with a choice a player makes, plus the option to describe an
+  original idea. Connecting, browsing and selecting a template alone never
+  authorize a save. Wait for a request to create.
+- **Find a game.** Answer a list request directly. A successful empty
+  `list_projects` means there is no editable synced project. Briefly offer
+  to start one or help find missing work. For an expected game, check
+  `read_sync_status` for disabled, paused, unfinished or binned projects.
+  Local-only work is visible in Studio on the original device. Never silently
+  create a replacement, restore a project or change sync. Report access
+  failures and timeouts separately from empty results.
+- **Import.** Follow `read_guide(topic="import")`. Inventory the supplied TTS
+  cards and quantities, sprite sheet faces or PDF rule sections. Use the
+  designer's chosen existing or blank destination and preview one mapping
+  before importing the rest.
+- **Edit, preview, play or print.** Handle the specific request directly,
+  including printing first when preferred.
 
-## Welcome new creators
+Connected edits need an account and a synced project. Let the host handle
+sign-in and consent. Never ask for passwords or access keys in chat. Design
+discussion can start immediately. For local work without an account or sync,
+offer [Dreamboard Studio](https://dreamboard.games).
 
-When someone is new to Dreamboard, link to Studio so they can start from a
-template or a blank project.
-A Dreamboard account and a synced project are needed for connected editing;
-someone with an existing project can connect it and continue from there. Let the
-host guide sign-in and consent when tools require it. Design discussion can begin
-before the connection is ready.
-
-Use `read_sync_status` for the account's current cloud allowance and available
-slots. If a limit prevents a requested action, explain which limit applies.
-
-Use the Dreamboard MCP tools exposed by the host. Their current schemas define
-available actions, arguments and responses. If an action is unavailable, explain
-the next step in Studio rather than guessing an API route. Never ask for passwords
-or access keys in chat.
+Use the host's current MCP schemas for available actions and arguments. If a
+tool is missing, explain the limitation and the equivalent Studio steps. When
+available, call `read_guide` before Customise, source editing, artwork or
+printing. Omit the topic for a short index.
 
 ## Make the game theirs
 
-Dreamboard should produce the user's own game, not a reskinned template. Studio
-prototypes cards, rules and a Free Play table where players apply rules by hand.
-Customise turns the project into a rule-enforced digital game written with the
-Dreamboard SDK:
+In Free Play, players apply the rules by hand. Look for a choice that makes
+the game distinctive, such as where to send a worker on a map of the setting.
+With the designer's agreement, Customise can automate play and add a custom
+interface using the Dreamboard SDK.
 
-- Rules: phases, turn order, legal moves, prompts and choices, hidden
-  information, resources, scoring and win detection run automatically.
-- Boards: generic boards with named spaces (worker placement action spaces,
-  tracks, locations), square grids and hex maps with edges and vertices, with
-  game-specific artwork for spaces and tiles.
-- Components: cards, pieces, tokens, dice, resource trackers, hands, piles,
+- **Rules** for phases, turn order, legal moves, prompts, hidden information,
+  resources, scoring and win detection.
+- **Boards** with named spaces, tracks, square grids or hex maps with edges
+  and vertices, plus game-specific artwork for spaces and tiles.
+- **Components** such as cards, tokens, dice, resource trackers, hands, piles,
   standings and an event log.
-- Style: a themed table layout and interface owned by the game.
-
-Advertise this early, and encourage additions that make the game distinctive,
-such as worker placement spaces on a map of the setting or a board built around
-the game's central decision.
+- **Styling** for a themed table and interface.
 
 ## Guide a new game through eight stages
 
-For an open-ended request to design a game, collaborate through the stages below.
-Resume from the user's existing decisions and project state. For a specific card
-edit, preview, print request or code change, do that task directly; do not force
-it through the full design process. Follow an explicitly requested order, including
-printing for a physical playtest before trying browser play.
-
-The milestones are user decisions and visible prototypes, not tool calls. Pause
-at meaningful creative choices and ask a focused question the user can answer.
-Do not treat silence, a tool success or your own visual inspection as user approval.
-If the user delegates a decision, state your assumptions and proceed without
-asking them to approve that decision again. Carry out routine work within the
-agreed direction without seeking permission for every edit.
+Resume from the designer's decisions and saved work. Follow their preferred
+order and skip completed stages. State assumptions for delegated choices and
+proceed with routine work in the agreed direction. Silence, a tool success or
+your own visual inspection cannot stand in for the designer's approval.
 
 ### 1. Agree on theme and mechanics
 
-Use the user's inspirations to propose two or three distinct directions, with a
-recommended starting point and the main tradeoff of each. Distinguish a game's
-theme from the mechanics the user likes; a reference to an existing game does not
-settle the new game's setting. Ask only about consequential unknowns, such as
-player count, length, complexity or the central player decision. Make each
-direction distinctive: name a custom rule or signature mechanic and a board that
-fits the theme, such as worker placement spaces on a themed location map, a hex
-territory, a track or a grid. Ask what would make the game feel like theirs and
-suggest one concrete addition. Do not invent a
-finished game, title and full deck before the user has chosen a direction.
-
-Summarise the agreed theme, core loop and intended scope of the first prototype.
-Keep unresolved choices visible and carry these decisions into later stages.
+If the direction is open, propose a few approaches and recommend one. Explain
+the tradeoff a player faces on a turn. For example, in a two-player sushi
+draft, each player keeps an ingredient and passes the rest. Do they finish
+their own order or deny their opponent the last shrimp? Reuse the supplied
+theme, player count and constraints. A reference game may suggest a mechanic
+without determining the setting. Summarize the core loop and first test.
 
 ### 2. Choose a starting point
 
-Continue an existing synced project directly. For a blank design or a converted
-game, use `create_project` after checking capacity. Read the card-types guide
-to obtain the text properties and image slots the source needs.
+Continue existing work directly. Skip template search for a blank project or
+a specified original layout. Otherwise check `list_templates`. When the designer
+delegates the choice, prefer a remix if both the layout and sample cards fit.
+If the starting point is still undecided, let the designer choose.
 
-For a template:
+For browsing, use `show_templates` with one to three available IDs. Without
+inline UI, give named choices and returned cover links. Favor relevance over
+variety, such as Pocket Knights (Card Battler) for a hero duel. For an open
+request, pair each layout with a proposed decision a player could face.
 
-Call `list_templates`, compare suitable candidates and use `show_templates` for a
-visual shortlist of one to three actual catalog entries. Explain how each helps
-with card layout and components, what must change, and any mechanical mismatch;
-a template is a starting point, not proof that the proposed game is implemented.
-Name the agreed rules and board it lacks, and that Customise can add them.
-Prefer artwork that fits or can be replaced easily with themed catalog icons.
+- **Snack Dash (Party Games)** — Save a snack for an order or spend it to trade?
+- **Pepper&Carrot (Deck-building)** — Take more resources or buy an upgrade?
+- **Field Notes (Drafting)** — Keep a specimen or pass it to the next player?
 
-Ask the user to choose or delegate the choice before remixing. Choosing in the
-picker sends a chat message with the template's ID and source digest; it does not
-create a project. If the host cannot display the picker, provide named choices
-with representative previews instead. Read the chosen
-entry with `read_template` for its exact ID, source digest, card types and credits.
+Skip unavailable examples. Explain what each layout provides and which rules,
+artwork or board still need work. Match a picker reply by title and category
+against the shortlist. The host may also supply an ID. Resolve ambiguity before
+proceeding, especially for titles like Pepper&Carrot that span categories.
+Use the matching catalog ID with `read_template` to get the current ID,
+`sourceDigest`, card types and credits. A selection alone never authorizes
+a save. Proceed if the designer already asked you to create the game.
 
-### 3. Check capacity and create the project
+### 3. Check capacity and create one project
 
-Call `read_sync_status` before creating a project. If all slots are occupied,
-explain the limit and ask whether the user wants to stop syncing an existing
-project. Use `set_project_sync` only for their
-chosen project with its current state version. Never choose a project to disable
-automatically. Disabling sync frees a slot but does not delete the project or free
-storage; local-only projects must be connected through Studio.
+Check slots and storage with `read_sync_status` before creating. If slots are
+full, show the options. Only the designer can choose a project to stop syncing.
+Use `set_project_sync` only for their choice with its current `stateVersion`.
+Disabling sync frees a slot and keeps the project and its storage. Check sync
+status again after a timeout or conflict. MCP actions are a separate allowance.
+Watch for `mcpUsage` on writes and previews. If blocked, explain the specific
+limit and how to continue locally.
 
-Use a new UUID request ID for creation. For a template, pass its chosen ID and source digest to `remix_template`.
-Keep that ID for identical retries. Confirm a saved revision and a successful
-`read_project` before editing cards; a reserved slot is not a usable project.
-If creation remains blocked after a retry, explain the blocker and recovery action,
-retain the request ID and agreed design, and continue design decisions that do not
-need a saved project. Do not loop on unchanged failures or substitute a standalone
-rules document and call the Studio task finished.
+Use a fresh UUID `request_id` for each distinct creation or edit. For a whole
+template, pass its ID and digest as `template_id` and `source_digest` to
+`remix_template`. For a layout alone or an original design, use
+`create_project`. Confirm `savedRevisionId`, retain the project's `studioUrl`
+and verify the save with `read_project`. A reserved slot alone is insufficient.
+If asked for an as-is copy, share its Studio link and stop without edits.
 
-### 4. Agree on details and iterate on a few cards
+After a lost response or partial remix, retry once with the identical arguments
+and request ID. Keep the receipt. If still unresolved, report the recovery
+step and retain the ID for later. Never start a second project to recover a
+pending one. If the digest changed, reread the template and resolve any
+changed choice before making a different request.
 
-Propose the core turn, resources and win condition, explaining the choices still
-needed for a small playable experiment. Get feedback on these details before
-expanding the game. Start with three or four representative cards, covering
-contrasting effects or card types and short and long rules text.
+### 4. Show three representative cards
 
-Use `create_card`, `update_card` or `import_cards` according to their current
-schemas. For the sample being reviewed, make titles, rules, flavour, artwork,
-icons and color mappings match the agreed theme. Use `search_icons` and catalog-icon
-artwork for clear prototype visuals, or the artwork discovery/import tools when
-suitable art is available. Label prototype art as provisional. Do not retain
-unrelated template artwork on the sample, and do not delay the first review to
-replace every card in the inherited deck. Disclose fixed template decorations
-that current tools cannot change.
+Use the current saved revision and target IDs for each edit. Reread the
+project after changing a type. Choose cards with contrasting effects and
+different text lengths.
 
-Read the latest saved revision and call `preview_cards` for the sample. Inspect
-readability, long text, icons and conditional colors; use
-the card-types guide to inspect mappings with `read_project` and edit them with
-`update_card_type_template`. Fix visible
-issues on these cards, then show the previews and ask a specific design question,
-such as whether the costs create the intended tradeoff or the theme reads clearly.
-Your inspection does not replace the user's review. Revise and render again from
-their feedback before expanding the accepted direction into a playable subset.
-Keep unrelated inherited cards out of the intended test and print selection.
-Use `update_rulebook` to save agreed setup and rules when available.
+- **Whole template.** Inspect the saved copy. Retheme three existing cards
+  with one `update_card` where possible. If the chosen type has fewer, add
+  the rest with `create_card`. Keep credits and identify inherited artwork,
+  rules and cards that remain.
+- **Layout only.** In the new blank project, call `duplicate_card_type` with
+  the source type and current template digest or saved source project
+  revision. The new type has fresh IDs, zero cards and no new placements.
+  Read the target and call `create_card` three times using its new type and
+  property IDs. The blank starter belongs to another type. Exclude it from
+  the sample, deal and test print.
+- **Original layout.** The starter is one front/back card without properties
+  or elements. Follow `read_guide(topic="card-types")`. In one
+  `update_card_type_template` edit, add shared text or image properties and
+  bind each to a visible element. Read back the saved IDs, populate the
+  starter with `update_card` and add two cards with `create_card`. Setting
+  card values alone cannot create a layout.
+
+Match the sample's wording, art and colors to the theme. Use `search_icons`
+or the artwork tools for provisional visuals. Disclose fixed decorations.
+Inspect mappings with `read_project` using `definition_id` and
+`include: "visual_mappings"`, and edit them via `update_card_type_template`.
+
+After the last edit, use `read_project` and call `preview_cards` once for up
+to four saved faces. Show the images or PNG links with the latest project
+`studioUrl`. Label proposed edits separately. If rendering fails, share the
+link and say what was saved. Never recreate a project to repair a preview.
+Avoid repeated billable renders.
+
+Check readability, icons and colors. Ask a focused question when useful,
+such as whether the costs make trading worthwhile. Revise the sample based
+on feedback before expanding the deck. Keep unrelated inherited cards out of
+the test and print selection. For a playable prototype, save setup, turns,
+resources and the win condition with `update_rulebook` and continue to the
+Free Play table.
 
 ### 5. Help set up the playtest table
 
-Read `document.tableSetup` and translate the agreed rules into shared and player
-zones, decks, hands, starting card quantities, visibility, shuffle settings and
-resource counters. Use `update_table_setup` to save the complete starting setup,
-preserving relevant existing content. Starting placements and print quantities
-are separate. Do not assume the template's table matches the new rules.
+Use `read_project` with `include: "table_setup"`. Translate the agreed rules
+into shared and player zones, decks, hands, starting quantities, visibility,
+shuffle settings and counters. Use `update_table_setup` to save only the
+changes needed. Check inherited placements and defaults for new cards.
+Starting placements and print quantities are separate.
 
-Check that the saved setup references the intended cards and matches the player
-count and starting resources. Explain the setup to the user and identify rules
-or physical components they will need to handle manually. Free Play table setup
-does not implement automated rules. Represent a planned board with zones for now
-and note that Customise will draw and enforce it. If the connected server lacks this tool or a
-required control, guide the user through the specific Studio edits and have them
-confirm the setup; do not simply drop this stage or claim it was configured.
+Verify the saved setup against the intended cards, player count and starting
+resources. Explain which rules or physical components players handle manually.
+Use zones to stand in for a planned board. If a required control is unavailable,
+guide the designer through the specific Studio edits and ask them to confirm
+the setup before reporting it ready.
 
 ### 6. Encourage a focused playtest
 
 Offer a concrete first test, such as two rounds with attention to resource supply
-and whether both worker actions feel useful. When the user chooses browser play,
+and whether both worker actions feel useful. For a browser playtest,
 call `get_playtest_link` with the current saved revision and share the link. Explain
 that the project owner signs in and Studio prepares the session in the browser.
 In Free Play the players apply the rules. In Customise the published game code
@@ -207,14 +217,13 @@ playtesting or skip printing.
 
 ## Read, edit and preview saved projects
 
-Use `list_projects` to resolve an existing project or Studio link; it returns
-data only. When the user asks to see or choose a project, or several could match,
-pass the relevant IDs to `show_projects` for a visual picker and wait for their
-choice. Skip the picker when exactly one project matches. Otherwise ask which
-project the user means before editing. `read_project` returns the latest
-saved cloud document and `project.savedRevisionId`; it may lag unsaved tab edits.
-Only actively synced eligible projects are editable. Use `read_sync_status` to
-investigate missing cloud projects; do not imply access to browser-local data.
+Use `list_projects` to find synced work. For a visual choice, pass one to
+eight matching IDs to `show_projects`. On text-only hosts offer names and
+Studio links. Resolve ambiguity before editing. Skip the picker for a clear
+match. If the designer requests a card review panel on a supported host,
+open it for the selected saved project. `read_project` returns the latest
+saved cloud document and `project.savedRevisionId`. Unsaved tab edits may
+be newer.
 
 Read before editing and supply the current saved revision plus a new UUID request
 ID for revision-checked mutations. Use stable definition, instance and property
@@ -225,9 +234,9 @@ graphics; use the tool's rich-text representation to preserve them. Use dedicate
 artwork, rulebook and table tools when available; unsupported layout edits stay
 in Studio. Do not invent capabilities or use Git to bypass these boundaries.
 
-Keep mutation request IDs. After a lost response, retry the exact same arguments
-and ID to recover the stored result. On a stale revision, read again and reconcile
-before making a new request; do not overwrite concurrent edits automatically.
+Keep mutation request IDs. After a lost response, retry once with the same
+arguments and ID to recover the stored result. On a stale revision, read the
+project again and reconcile concurrent edits before making a new request.
 Use `restore_project_before_edit` with the original request ID when the user asks
 to revert. If the restore would replace later saves, show the returned warning
 and obtain agreement before submitting the confirmed current revision. Restore
@@ -239,17 +248,25 @@ read. Call `preview_cards` once for up to four faces in the requested order, usi
 another face is requested and the default size unless more detail is needed.
 To preview a proposed card change, pass the same edits that `update_card` would
 save as `card_edits`. For a shared design change, pass `template_edit`. Use one
-or two faces for a comparison. For example:
+or two faces for a comparison. Replace these example IDs with the saved project's IDs.
 
 ```json preview_cards
 {
   "project_id": "<project>",
   "expected_saved_revision_id": "<savedRevisionId>",
   "targets": [
-    { "definitionId": "<type>", "instanceId": "<card>", "surfaceId": "<front>" }
+    {
+      "definitionId": "def_0000000000000001",
+      "instanceId": "ins_0000000000000001",
+      "surfaceId": "srf_0000000000000001"
+    }
   ],
   "card_edits": [
-    { "definitionId": "<type>", "instanceId": "<card>", "name": "Moon Ace" }
+    {
+      "definitionId": "def_0000000000000001",
+      "instanceId": "ins_0000000000000001",
+      "name": "Moon Ace"
+    }
   ]
 }
 ```

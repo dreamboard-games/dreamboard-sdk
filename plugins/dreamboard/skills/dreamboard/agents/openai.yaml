@@ -1,4 +1,4 @@
 interface:
   display_name: "Dreamboard"
   short_description: "Design custom board games with enforced rules"
-  default_prompt: "Use $dreamboard to help me design a board game, choose a template and iterate on a playable prototype."
+  default_prompt: "Use $dreamboard to help me turn a board game idea into a playable prototype."
