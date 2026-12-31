@@ -202,6 +202,34 @@ async function mount(
 }
 
 const pending = '[data-pending-roll="true"]';
+const advance = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+
+test("a fast move never shows the submit status and a slow one does", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const { host, source, click } = await mount();
+  const status = () => host.querySelector("[role=status]")?.textContent;
+  await click("#manual");
+  await advance(299);
+  expect(status()).toBeUndefined();
+  await act(async () => source.submissions[0].resolve({ accepted: true }));
+  await advance(2000);
+  expect(status()).toBeUndefined();
+
+  // The next move gets its own delay.
+  await click("#manual");
+  await advance(299);
+  expect(status()).toBeUndefined();
+  await advance(1);
+  expect(status()).toBe("Submitting…");
+  await advance(1200);
+  expect(status()).toBe("Waiting for confirmation…");
+  await act(async () => source.submissions[1].resolve({ accepted: true }));
+  expect(status()).toBeUndefined();
+});
 
 test("a bound pool previews just its unlocked dice, then settles without replaying the toss", async () => {
   const { source, host, click } = await mount();
@@ -240,17 +268,22 @@ test("a fully locked pool cannot submit but a locked toggle can still be release
 });
 
 test("rebinding the same button to another action releases feedback to the fallback", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   const { source, host, button, click } = await mount();
   await click(".rebound button");
   expect(source.submissions).toMatchObject([{ interactionId: "roll" }]);
   expect(button(".rebound button").textContent).toBe("Pass");
   expect(button(".rebound button").getAttribute("aria-busy")).not.toBe("true");
+  await advance(300);
   expect(host.querySelector("[role=status]")?.textContent).toBe("Submitting…");
   await act(async () => source.submissions[0].resolve({ accepted: true }));
   expect(host.textContent).not.toContain("Submitting…");
 });
 
 test("rebinding a pool does not tumble dice for the replacement action", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   const { source, host, click, button } = await mount("rebind");
   await click("#left button");
   expect(source.submissions).toMatchObject([{ interactionId: "roll" }]);
@@ -258,12 +291,15 @@ test("rebinding a pool does not tumble dice for the replacement action", async (
     "turn.pass",
   );
   expect(host.querySelector(pending)).toBeNull();
+  await advance(300);
   expect(host.querySelector("[role=status]")?.textContent).toBe("Submitting…");
   await act(async () => source.submissions[0].resolve({ accepted: true }));
   expect(host.textContent).not.toContain("Submitting…");
 });
 
 test("replacing a tapped card in the same slot leaves the new card idle", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   const { source, host, click, button } = await mount("rebind");
   await click("[data-card=ace]");
   expect(source.submissions).toMatchObject([
@@ -271,18 +307,22 @@ test("replacing a tapped card in the same slot leaves the new card idle", async 
   ]);
   expect(button("[data-card=king]").getAttribute("aria-busy")).not.toBe("true");
   expect(host.querySelector("[data-pending-tap]")).toBeNull();
+  await advance(300);
   expect(host.querySelector("[role=status]")?.textContent).toBe("Submitting…");
   await act(async () => source.submissions[0].resolve({ accepted: true }));
   expect(host.textContent).not.toContain("Submitting…");
 });
 
 test("a custom card submit keeps its typed intent and has no automatic second owner", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   const { source, host, click } = await mount();
   await click("[data-card=king]");
   expect(source.submissions).toMatchObject([
     { interactionId: "play", params: { card: "king" } },
   ]);
   expect(host.querySelector(".custom")?.textContent).toBe("king");
+  await advance(300);
   expect(host.querySelector("[data-pending-tap], [role=status]")).toBeNull();
   await act(async () => source.submissions[0].resolve({ accepted: true }));
   expect(host.querySelector(".custom")).toBeNull();
@@ -320,10 +360,13 @@ test("selection is local and a pass changes only the initiating action label", a
 });
 
 test("a manual submit gets one fallback and cannot claim any bound die", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   const { host, source, click } = await mount();
   await click("#manual");
   expect(source.submissions).toMatchObject([{ interactionId: "roll" }]);
   expect(host.querySelector(pending)).toBeNull();
+  await advance(300);
   expect(host.querySelectorAll('[role="status"]')).toHaveLength(1);
   expect(host.querySelector('[role="status"]')?.textContent).toBe(
     "Submitting…",
@@ -349,10 +392,13 @@ test("an instant card tap marks one existing card and clears on rejection", asyn
 });
 
 test("a disappeared initiator hands off to the fallback, never its duplicate", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   const { host, source, button, click } = await mount("hide-pass");
   await click(".pass button");
   expect(host.querySelector(".pass")).toBeNull();
   expect(button(".duplicate button").textContent).toBe("Pass");
+  await advance(300);
   expect(host.querySelector('[role="status"]')?.textContent).toBe(
     "Submitting…",
   );
@@ -361,6 +407,8 @@ test("a disappeared initiator hands off to the fallback, never its duplicate", a
 });
 
 test("staging a card is local and the dock stays busy after its submit button disappears", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   const { host, click, source } = await mount("staged");
   await click("[data-card=ace]");
   expect(source.submissions).toHaveLength(0);
@@ -370,6 +418,7 @@ test("staging a card is local and the dock stays busy after its submit button di
     { interactionId: "play", params: { card: "ace" } },
   ]);
   expect(host.querySelector("footer button")).toBeNull();
+  await advance(300);
   expect(host.querySelector("footer [role=status]")?.textContent).toBe(
     "Submitting…",
   );

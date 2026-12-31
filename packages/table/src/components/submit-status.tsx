@@ -8,14 +8,20 @@ export function SubmitStatus() {
   const { pending, owned, active } = useControlPreview();
   const id = useGame((game) => game.request?.clientActionId);
   const text = useTableMessages();
-  const [waitingFor, setWaitingFor] = useState<string>();
+  const [slow, setSlow] = useState<{ id: string; waiting: boolean }>();
+  // Most moves settle within a frame or two. Show the status only if one lasts.
   useEffect(() => {
     if (!pending || !id) return;
-    const timer = setTimeout(() => setWaitingFor(id), 1500);
-    return () => clearTimeout(timer);
+    const show = setTimeout(() => setSlow({ id, waiting: false }), 300);
+    const wait = setTimeout(() => setSlow({ id, waiting: true }), 1500);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(wait);
+    };
   }, [pending, id]);
-  const waiting = id && waitingFor === id;
-  if (!pending || (owned && !(active && waiting))) return null;
+  if (!pending || !slow || slow.id !== id) return null;
+  const { waiting } = slow;
+  if (owned && !(active && waiting)) return null;
   return (
     <div role="status" className="db-submit-status">
       {waiting ? text.waitingForConfirmation : text.submitting}
