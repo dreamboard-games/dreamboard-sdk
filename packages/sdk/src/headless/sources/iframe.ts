@@ -171,6 +171,12 @@ export function iframeSource(
             supportsFeedbackPreferences: true,
             supportsAtomicSeatFollow: true,
           });
+        send({
+          ...capabilities,
+          supportsFeedbackPreferences: true,
+          ...(options.followHostSeat && { supportsAtomicSeatFollow: true }),
+          supportsDynamicAssets: true,
+        });
         if (payload.session.preferences || payload.session.mode)
           update(payload.session.preferences, payload.session.mode);
         send({ type: "runtime.ready" });
@@ -183,6 +189,8 @@ export function iframeSource(
           lastSentAmbient = desiredAmbient;
         }
       }
+    } else if (payload.type === "runtime.assets" && isOpen()) {
+      lifecycle.assets(payload.assets);
     } else if (payload.type === "gameplay.frame")
       lifecycle.frame(payload.frame, payload.acknowledgedClientActionId);
     else if (payload.type === "gameplay.compact-frame")

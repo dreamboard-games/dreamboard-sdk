@@ -236,6 +236,12 @@ export const HostToPluginPayloadSchema = z.discriminatedUnion("type", [
     .strict(),
   z
     .object({
+      type: z.literal("runtime.assets"),
+      assets: z.record(z.string().min(1), z.instanceof(Blob)),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("gameplay.frame"),
       frame: PluginGameplayFrameSchema,
       acknowledgedClientActionId: z.string().min(1).optional(),
@@ -277,6 +283,7 @@ export const PluginToHostPayloadSchema = z.discriminatedUnion("type", [
       supportsPresentation: z.literal(true).optional(),
       supportsFeedbackPreferences: z.literal(true).optional(),
       supportsAtomicSeatFollow: z.literal(true).optional(),
+      supportsDynamicAssets: z.literal(true).optional(),
       ownsTurnFeedback: z.boolean().optional(),
       hasVisualRules: z.boolean().optional(),
       hasTutorial: z.boolean().optional(),

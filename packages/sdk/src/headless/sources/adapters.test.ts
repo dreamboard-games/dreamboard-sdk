@@ -81,6 +81,7 @@ async function socketSource(auth: unknown = accepted) {
   return { source, socket };
 }
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   TestSocket.instances = [];
@@ -243,7 +244,7 @@ describe("iframe source", () => {
     expect(source.store.get().snapshot).toBeNull();
     receive({ type: "runtime.init", session });
     expect(
-      parent.postMessage.mock.calls.slice(0, 4).map(([item]) => item.payload),
+      parent.postMessage.mock.calls.slice(0, 5).map(([item]) => item.payload),
     ).toEqual([
       { type: "runtime.capabilities", compactGameplayFrames: true },
       {
@@ -256,6 +257,13 @@ describe("iframe source", () => {
         compactGameplayFrames: true,
         supportsPresentation: true,
         supportsFeedbackPreferences: true,
+      },
+      {
+        type: "runtime.capabilities",
+        compactGameplayFrames: true,
+        supportsPresentation: true,
+        supportsFeedbackPreferences: true,
+        supportsDynamicAssets: true,
       },
       { type: "runtime.ready" },
     ]);
@@ -721,3 +729,99 @@ it.each([undefined, {}, { "assets/cards/spell.webp": new Blob(["front"]) }])(
     }
   },
 );
+
+it("hot-swaps delivered assets in place on runtime.assets without resetting game state", () => {
+  const target = new EventTarget();
+  const parent = {
+    postMessage:
+      vi.fn<(message: PluginToHostEnvelope, targetOrigin: string) => void>(),
+  };
+  vi.stubGlobal("window", Object.assign(target, { parent }));
+  const revoke = vi.spyOn(URL, "revokeObjectURL");
+  const source = iframeSource();
+  let sequence = 0;
+  const receive = (payload: unknown) =>
+    target.dispatchEvent(
+      Object.assign(new Event("message"), {
+        source: parent,
+        origin: "https://host",
+        data: {
+          protocol: DREAMBOARD_PLUGIN_PROTOCOL,
+          version: DREAMBOARD_PLUGIN_PROTOCOL_VERSION,
+          channelId: "channel",
+          sequence: ++sequence,
+          payload,
+        },
+      }),
+    );
+
+  receive({
+    type: "runtime.init",
+    session: {
+      ...session,
+      assets: {
+        "assets/cards/fox.webp": new Blob(["v1"], { type: "image/webp" }),
+      },
+    },
+  });
+  receive({
+    type: "gameplay.frame",
+    frame: {
+      ...frame(2),
+      view: { foxCard: "assets/cards/fox.webp" },
+      zones: {
+        hand: {
+          alice: {
+            tiles: [],
+            cardIds: ["fox-1"],
+            cardViewsById: {
+              "fox-1": {
+                id: "fox-1",
+                cardType: "toy",
+                properties: {},
+                frontImage: "assets/cards/fox.webp",
+              },
+            },
+            cardBacksById: {},
+            playableByCardId: {},
+          },
+        },
+      },
+    },
+  });
+
+  const before = source.store.get().snapshot!;
+  const original = source.resolveAsset("assets/cards/fox.webp")!;
+  expect(original).toMatch(/^blob:/);
+  expect(before.frame.zones.hand.alice.cardViewsById["fox-1"].frontImage).toBe(
+    original,
+  );
+  expect((before.frame.view as { foxCard: string }).foxCard).toBe(original);
+
+  const listener = vi.fn();
+  const stop = source.store.subscribe(listener);
+  receive({
+    type: "runtime.assets",
+    assets: {
+      "assets/cards/fox.webp": new Blob(["v2"], { type: "image/webp" }),
+    },
+  });
+  stop.unsubscribe();
+
+  const after = source.store.get().snapshot!;
+  expect(listener).toHaveBeenCalledOnce();
+  expect(after).not.toBe(before);
+  expect(after.version).toBe(2);
+  const replacement = source.resolveAsset("assets/cards/fox.webp")!;
+  expect(replacement).toMatch(/^blob:/);
+  expect(source.resolveAssetPath(replacement)).toBe("assets/cards/fox.webp");
+  expect(source.resolveAssetPath(original)).toBeUndefined();
+  expect(replacement).not.toBe(original);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith(original);
+  expect(after.frame.zones.hand.alice.cardViewsById["fox-1"].frontImage).toBe(
+    replacement,
+  );
+  expect((after.frame.view as { foxCard: string }).foxCard).toBe(replacement);
+  source.dispose();
+  expect(revoke).toHaveBeenLastCalledWith(replacement);
+});
