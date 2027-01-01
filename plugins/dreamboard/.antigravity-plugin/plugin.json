@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "dreamboard",
+  "displayName": "Dreamboard",
+  "version": "0.1.7",
+  "description": "Design, playtest, and print board and card games in Dreamboard Studio. Edit synced decks, preview cards, and build rules-enforced games.",
+  "logo": "assets/icon.png",
+  "suggestedPrompts": [
+    "Show me three Dreamboard starter decks and suggest one I can teach in five minutes",
+    "Help me design a two-player card game in Dreamboard and preview six starter cards",
+    "Prepare a print-and-play PDF and browser playtest table for my synced Dreamboard project"
+  ],
+  "author": {
+    "name": "Dreamboard Games",
+    "email": "support@dreamboard.games",
+    "url": "https://dreamboard.games"
+  },
+  "homepage": "https://dreamboard.games/mcp",
+  "repository": "https://github.com/dreamboard-games/dreamboard-sdk",
+  "license": "PolyForm-Shield-1.0.0",
+  "keywords": [
+    "board-games",
+    "card-games",
+    "tabletop",
+    "game-design",
+    "playtesting",
+    "print-and-play",
+    "mcp"
+  ]
+}
