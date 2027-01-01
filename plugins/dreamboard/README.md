@@ -58,8 +58,14 @@ Claude uses `.claude-plugin/marketplace.json` and the plugin's Claude manifest.
 
 ### Antigravity
 
-Add Dreamboard to `~/.gemini/config/mcp_config.json` (or inspect active servers via
-**Additional Options (...) > MCP Servers**):
+Install the plugin directly with the Antigravity CLI:
+
+```sh
+agy plugin install https://github.com/dreamboard-games/board-game-design-mcp
+```
+
+Or add only the remote server to `~/.gemini/config/mcp_config.json` (or inspect active
+servers via **Additional Options (...) > MCP Servers**):
 
 ```json
 {
@@ -71,10 +77,10 @@ Add Dreamboard to `~/.gemini/config/mcp_config.json` (or inspect active servers 
 }
 ```
 
-To install both the remote MCP server and the skill as one native Antigravity plugin,
-place this `plugins/dreamboard/` directory under `.agents/plugins/dreamboard/` (workspace)
-or `~/.gemini/config/plugins/dreamboard/` (global). It includes `plugin.json`,
-`mcp_config.json`, and `skills/dreamboard/SKILL.md`. If you only want the skill alongside
+To install from a local copy of this repository instead, place `plugins/dreamboard/`
+under `.agents/plugins/dreamboard/` (workspace) or `~/.gemini/config/plugins/dreamboard/`
+(global). It includes `.antigravity-plugin/plugin.json`, `mcp_config.json`,
+`assets/icon.png`, and `skills/dreamboard/SKILL.md`. If you only want the skill alongside
 a global MCP entry, place [SKILL.md](skills/dreamboard/SKILL.md) at
 `.agents/skills/dreamboard/SKILL.md` or `~/.gemini/config/skills/dreamboard/SKILL.md`.
 Do not add API keys or tokens to the configuration. Complete the browser OAuth sign-in
