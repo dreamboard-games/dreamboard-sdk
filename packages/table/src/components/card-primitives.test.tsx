@@ -303,6 +303,9 @@ test("useCardSwipe locks touchmove, drives GPU transforms without per-move re-re
     // 1) Active downward swipe blocks native touchmove (prevents iOS Safari pull-to-refresh)
     //    and moves the ghost via direct GPU transform without re-rendering per move.
     const rendersBeforeMove = renders.mock.calls.length;
+    // A slow drag: on the real clock, events this close together can be a flick.
+    let now = 1000;
+    const slowDrag = vi.spyOn(performance, "now").mockImplementation(() => now);
     await act(async () => {
       button.dispatchEvent(
         new PointerEvent("pointerdown", {
@@ -322,6 +325,7 @@ test("useCardSwipe locks touchmove, drives GPU transforms without per-move re-re
       window.dispatchEvent(touchMove);
       expect(touchMove.defaultPrevented).toBe(true);
 
+      now += 100;
       button.dispatchEvent(
         new PointerEvent("pointermove", {
           bubbles: true,
@@ -344,6 +348,7 @@ test("useCardSwipe locks touchmove, drives GPU transforms without per-move re-re
     // Multiple sub-threshold moves update style.transform directly without extra React renders.
     await act(async () => {
       for (const y of [220, 225, 230]) {
+        now += 100;
         button.dispatchEvent(
           new PointerEvent("pointermove", {
             bubbles: true,
@@ -359,6 +364,7 @@ test("useCardSwipe locks touchmove, drives GPU transforms without per-move re-re
     });
     expect(renders.mock.calls.length).toBe(rendersAfterGhostMount);
     expect(ghost?.style.transform).toContain("translate3d(8px,");
+    slowDrag.mockRestore();
 
     // Releasing short of commit springs the ghost back (data-returning) instead of committing,
     // and the trailing lostpointercapture must not cancel its return cleanup timer.
