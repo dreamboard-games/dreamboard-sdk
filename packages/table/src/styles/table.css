@@ -603,8 +603,12 @@ button.db-table-zone-label::after {
   border-end-end-radius: 0;
 }
 
+/* The Controls button moves while the table measures its rows, so a height
+   tied to the room above it (--available-height) changes inside ResizeObserver
+   delivery. WebKit reports that as an error, and a host may end the game.
+   Follow the window instead. */
 .db-action-surface.db-table-controls {
-  max-height: var(--available-height);
+  max-height: 60dvh;
   overflow-y: auto;
 }
 
