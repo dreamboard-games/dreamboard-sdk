@@ -5,7 +5,7 @@ import {
   type ShortcutBinding,
 } from "@dreamboard-games/sdk";
 import { useAmbientMusic } from "../ambient";
-import { useGame, useGameShortcuts } from "../runtime";
+import { useDragOverlay, useGame, useGameShortcuts } from "../runtime";
 import type { GameTableProps, TableZoneDefinition, ZoneLayout } from "../types";
 import { TableSurface, tableColorVariables } from "./table-surface";
 import { TableActionsContext } from "./action-surface";
@@ -45,6 +45,7 @@ export function GameTable({
 }: GameTableProps) {
   const text = useTableMessages();
   const game = useGame();
+  const overlay = useDragOverlay();
   const { dealing, shuffle } = useDealIntro(dealIntro);
   useAmbientMusic(ambient);
   useGameShortcuts({ bindings });
@@ -96,6 +97,17 @@ export function GameTable({
       <TableZone zone={zone} hostId={hostId} renderCard={renderCard} />
     ) : null;
   }
+  /** Counts a dropped card where it shows while the move is pending. */
+  function zoneCount({ id }: TableZoneDefinition, hostId: string) {
+    const zone = game.zones.find(id, hostId);
+    const landing = overlay?.landing;
+    if (!zone || !landing) return zone?.count;
+    const moving = zone
+      .getCards()
+      .filter((card) => overlay.cardIds.includes(card.id)).length;
+    const here = landing.zoneId === id && landing.hostId === hostId;
+    return zone.count - moving + (here ? overlay.cardIds.length : 0);
+  }
   const dragging = Boolean(game.drag.active);
   return (
     <TableActionsContext.Provider value={tableActions}>
@@ -115,9 +127,7 @@ export function GameTable({
               viewerId={game.me.id}
               activePlayerIds={game.turn.activePlayerIds}
               renderZone={zoneSlot}
-              zoneCount={(zone, hostId) =>
-                game.zones.find(zone.id, hostId)?.count
-              }
+              zoneCount={zoneCount}
               dragging={dragging}
               tableColor={tableColor}
               tableSurface={tableSurface}

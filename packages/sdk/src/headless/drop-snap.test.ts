@@ -115,6 +115,17 @@ describe("zones", () => {
       snap({ x: 30, y: 60 }, [mat, pile(0)], { retained: 0, hit: 0 }).index,
     ).toBe(1);
   });
+  it("keep a card from a neighbouring pile when thinner than the card", () => {
+    const strip = zone({ x: 0, y: -40, width: 300, height: 36 });
+    const areas = [strip, pile(0)];
+    const pointer = { x: 30, y: -10 };
+    expect(snap(pointer, areas, { hit: 0, retained: 1 })).toEqual({
+      index: 0,
+      center: pointer,
+      held: false,
+    });
+    expect(snap({ x: 30, y: 2 }, areas, { retained: 0 }).index).toBe(1);
+  });
   it("yield to the area under the pointer", () => {
     const next = zone({ x: 0, y: 140, width: 300, height: 120 });
     expect(

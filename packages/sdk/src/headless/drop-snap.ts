@@ -71,9 +71,10 @@ function cover(card: Box, box: Box) {
 }
 
 /**
- * Chooses where a dragged card lands and where it is drawn. A pile catches the
- * card by its centre and draws it in its slot; the area under the pointer
- * comes next; a zone takes a card that covers enough of it, or that the
+ * Chooses where a dragged card lands and where it is drawn. A zone too thin to
+ * hold the card takes it while the pointer is inside, since a neighbouring pile
+ * would otherwise reach over it. Then a pile catches the card by its centre and
+ * draws it in its slot; the area under the pointer comes next; a zone takes a card that covers enough of it, or that the
  * pointer nearly reaches, and holds it inside its edge until it is pulled
  * clear. `retained` is the current area, which each rule favours so the
  * choice never flickers at a boundary.
@@ -97,6 +98,9 @@ export function snapDrop({
   readonly coarse: boolean;
 }): Snap {
   const free = centerOf(card);
+  const under = hit >= 0 ? areas[hit] : null;
+  if (under && !under.slot && under.box && under.box.height < card.height)
+    return { index: hit, center: free, held: false };
   const inSlot = (index: number, box: Box): Snap => ({
     index,
     center: toward(centerOf(box), free, SNAP.slotGive),
@@ -123,7 +127,6 @@ export function snapDrop({
     }
   });
   if (best >= 0) return inSlot(best, areas[best]!.box!);
-  const under = hit >= 0 ? areas[hit] : null;
   if (under)
     return under.slot && under.box?.width
       ? inSlot(hit, under.box)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { compileManifest, createGame, z } from "@dreamboard-games/sdk/reducer";
-import { localSource, type LocalSource } from "@dreamboard-games/sdk/testing";
+import { createTestSource, localSource } from "@dreamboard-games/sdk/testing";
+import type { CommandSource } from "@dreamboard-games/sdk";
 import { createTable, type ZoneLayout } from "@dreamboard-games/table";
 import {
   applyFreePlaySetup,
@@ -174,12 +175,35 @@ function Board() {
   );
 }
 
+/** Confirms each move after a moment, as a real host does. */
+async function hostedSource(players: number): Promise<CommandSource> {
+  const game = await localSource(definition, { players, seed: 3 });
+  const host = createTestSource(game.store.get().snapshot!);
+  return {
+    ...host,
+    submit(...move) {
+      const result = host.submit(...move);
+      const submission = host.submissions.at(-1)!;
+      setTimeout(async () => {
+        const confirmed = await game.submit(...move);
+        host.emit(game.store.get().snapshot!);
+        submission.resolve(confirmed);
+      }, 150);
+      return result;
+    },
+    dispose() {
+      host.dispose();
+      game.dispose();
+    },
+  };
+}
+
 function Example({ players }: { readonly players: number }) {
-  const [source, setSource] = useState<LocalSource<typeof definition>>();
+  const [source, setSource] = useState<CommandSource>();
   useEffect(() => {
     let cancelled = false;
-    let created: LocalSource<typeof definition> | undefined;
-    void localSource(definition, { players, seed: 3 }).then((value) => {
+    let created: CommandSource | undefined;
+    void hostedSource(players).then((value) => {
       if (cancelled) value.dispose();
       else {
         created = value;
