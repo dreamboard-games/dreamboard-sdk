@@ -699,8 +699,8 @@ export function createGestureSession(game: GestureGame) {
     }
     return false;
   }
-  // A non-tap can synthesize mouse events on the original card after a scrub
-  // opens another card's menu. Those events all belong to the finished press.
+  // The browser can synthesize mouse events on another card after a press
+  // chose its card. Those events all belong to the finished press.
   // Keyboard clicks and events from a subsequent physical press still pass.
   function swallow(event: globalThis.MouseEvent) {
     if (!swallowing || event.detail === 0) return;
@@ -711,7 +711,7 @@ export function createGestureSession(game: GestureGame) {
   function newPress() {
     swallowing = false;
   }
-  /** A non-tap stays suppressed until its click or a new press, even after cancellation. */
+  /** A handled press stays suppressed until its click or a new press, even after cancellation. */
   function swallowNextClick() {
     swallowing = true;
     if (guardingClicks) return;
@@ -925,15 +925,24 @@ export function createGestureSession(game: GestureGame) {
           const dragging = press!.dragging;
           const visual = press!.visual;
           const pointerType = press!.pointerType;
-          // A finger lifted from a scrub chooses the card under it, as a tap would.
-          const chosen = scrubbing && kind === "browse" ? card?.element : null;
+          // A finger on a row chooses its card here, tapping or sliding: the row
+          // can move during the press, so the browser's click may hit another card.
+          const choosing = scrubbing && (kind === "tap" || kind === "browse");
+          const chosen = choosing ? card?.element : null;
           if (dragging) retarget(at);
           release();
           // A finger leaves no hover behind.
           if (scrubbing) activate(null);
-          // Clicked before the guard below, so the choice is never swallowed.
-          if (chosen instanceof HTMLElement) chosen.click();
-          if (kind !== "tap") swallowNextClick();
+          // Clicked before the guard below, so the choice is never swallowed. The
+          // mousedown closes another card's menu; the browser's own may miss.
+          if (chosen instanceof HTMLElement) {
+            chosen.dispatchEvent(
+              new MouseEvent("mousedown", { bubbles: true }),
+            );
+            chosen.focus({ preventScroll: true });
+            chosen.click();
+          }
+          if (kind !== "tap" || scrubbing) swallowNextClick();
           if (kind === "hold") set({ inspect: null });
           if (!dragging) {
             // A rejected drag or inspection-only mouse press may browse to a
@@ -1068,9 +1077,11 @@ export function createGestureSession(game: GestureGame) {
         );
       },
       onFocus(event) {
-        focused = event.currentTarget.matches(":focus-visible")
-          ? { kind: "card", value: cardId }
-          : null;
+        // Only keyboard focus raises a card; a tap's focus does not.
+        focused =
+          !store.get().touch && event.currentTarget.matches(":focus-visible")
+            ? { kind: "card", value: cardId }
+            : null;
         domFocused = { kind: "card", value: cardId };
         if (focused) hover = null;
         inspectWithAlt();

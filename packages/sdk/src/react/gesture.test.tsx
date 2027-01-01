@@ -375,6 +375,16 @@ test("a finger sliding along a row raises the card resting under it and lifting 
   await up({ pointerType: "mouse", x: 10, y: 10 });
 });
 
+test("a finger tapping a card in a row chooses it even when the browser clicks another", async () => {
+  const { get } = await mount(true, true);
+  const touch = { pointerType: "touch", x: 10, y: 10 } as const;
+  await down(get("red")!, touch);
+  await up(touch);
+  await click(get("blue")!);
+  expect(get("drafts")!.textContent).toContain('"card":"red"');
+  expect(get("drafts")!.textContent).not.toContain('"card":"blue"');
+});
+
 test("a finger that slides off the row chooses nothing", async () => {
   const { get } = await mount(true, true);
   const touch = (x: number) => ({ pointerType: "touch", x, y: 10 }) as const;

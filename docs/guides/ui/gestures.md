@@ -61,8 +61,9 @@ card whose resting place is under a viewport point, or `null` off the row. A
 finger pressed on one of the row's cards slides along it: the card under the
 finger becomes active, as a hovered card does for a mouse; lifting there clicks
 it, and turning up or down drags it. Answering from resting places rather than
-the raised face keeps each card one strip's travel from the next. Taps, holds and
-straight vertical drags work as on any card.
+the raised face keeps each card one strip's travel from the next. A tap clicks the
+card the finger pressed, even if the row moves before the browser's own click.
+Holds and straight vertical drags work as on any card.
 
 ## Where a card lands
 
