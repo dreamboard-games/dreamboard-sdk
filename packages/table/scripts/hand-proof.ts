@@ -308,6 +308,60 @@ export async function proveHandSlide(page: Page) {
   await expect(page.locator("[data-drag-overlay]")).toHaveCount(0);
 }
 
+/** The fan moves under a finger, but a tap still opens the card it pressed. */
+export async function proveHandTap(page: Page) {
+  const cards = page
+    .getByRole("region", { name: "Your hand" })
+    .locator(".db-hand-card");
+  await expect(cards).toHaveCount(9);
+  const cdp = await page.context().newCDPSession(page);
+  for (const rate of [1, 8])
+    for (const [raised, next] of [
+      [0, 1],
+      [4, 3],
+      [4, 5],
+      [8, 7],
+    ]) {
+      await page.keyboard.press("Tab");
+      await cards.nth(raised).focus();
+      await expect(cards.nth(raised)).toHaveAttribute("data-hovered", "true");
+      await page.waitForTimeout(650);
+      const at = await cardSurface(cards.nth(next));
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+      // A finger rests about this long. The browser times it, so a busy
+      // machine cannot stretch the tap into a hold.
+      await cdp.send("Input.synthesizeTapGesture", {
+        ...at,
+        duration: 100,
+        gestureSourceType: "touch",
+      });
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      await expect(cards.nth(next)).toHaveAttribute("aria-expanded", "true");
+      await expect(
+        page.locator('.db-hand-card[aria-expanded="true"]'),
+      ).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(cards.nth(next)).toHaveAttribute("aria-expanded", "false");
+      await cards.nth(next).blur();
+    }
+  await cdp.detach();
+
+  // Tapping another card moves the menu there; tapping it again closes the menu.
+  const expanded = page.locator('.db-hand-card[aria-expanded="true"]');
+  const tap = async (index: number) => {
+    const at = await cardSurface(cards.nth(index));
+    await page.touchscreen.tap(at.x, at.y);
+  };
+  await tap(2);
+  await expect(cards.nth(2)).toHaveAttribute("aria-expanded", "true");
+  await tap(6);
+  await expect(cards.nth(6)).toHaveAttribute("aria-expanded", "true");
+  await expect(expanded).toHaveCount(1);
+  await tap(6);
+  await expect(expanded).toHaveCount(0);
+  await expect(page.locator(".db-hand-card[data-hovered]")).toHaveCount(0);
+}
+
 /** A crowded hand fits, keeps every card live, and opens them all in a sheet. */
 export async function proveCrowdedHand(
   page: Page,
