@@ -4,6 +4,7 @@ import {
   proveFreePlaySearch,
   proveOpponentLook,
 } from "./free-play-deck-proof.ts";
+import { proveMarketTable } from "./market-table-proof.ts";
 import { provePhoneTable } from "./phone-table-proof.ts";
 import { proveFreePlayLocale } from "./free-play-locale-proof.ts";
 import {
@@ -126,6 +127,13 @@ try {
         story.id === "table-free-play-phone-table--card-battler"
       ) {
         await provePhoneTable(page);
+        await page.setViewportSize({ width, height });
+      }
+      if (
+        name === "desktop" &&
+        story.id.startsWith("table-free-play-market-table--")
+      ) {
+        await proveMarketTable(page);
         await page.setViewportSize({ width, height });
       }
       if (story.id.startsWith("table-free-play-decks--")) {

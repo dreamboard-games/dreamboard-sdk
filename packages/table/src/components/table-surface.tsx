@@ -13,6 +13,7 @@ import type {
   TableZoneDefinition as TableZone,
 } from "../types";
 import type { ZoneHostId } from "@dreamboard-games/sdk";
+import { usePileFit } from "./use-pile-fit";
 
 export const TABLE_SURFACE_TEXTURES = [
   "felt",
@@ -71,6 +72,8 @@ export interface TableSurfaceProps<G = unknown> {
   readonly zones: readonly TableZone<G>[];
   readonly players: readonly TablePlayer[];
   readonly viewerId: string;
+  /** Whose turn it is. The opponents' area opens up while one of them acts. */
+  readonly activePlayerIds?: readonly string[];
   /** Adapters supply already-projected cards and their controls. */
   renderZone(zone: TableZone<G>, hostId: ZoneHostId<G>): ReactNode;
   renderPlayer(player: TablePlayer): ReactNode;
@@ -353,6 +356,7 @@ export function TableSurface({
   attached,
   players,
   viewerId,
+  activePlayerIds = [],
   renderZone,
   renderPlayer,
   zoneCount,
@@ -401,14 +405,31 @@ export function TableSurface({
   );
   const opponents = players.filter((player) => player.id !== viewerId);
   const viewer = players.find((player) => player.id === viewerId);
-  // A lone opponent faces the viewer across the table: their rows mirror the
-  // viewer's at the same size. More opponents share the top edge, smaller.
-  const facing = opponents.length === 1 ? opponents[0] : undefined;
+  // Opponents share one area across the table. It opens up on an opponent's
+  // turn and rests small on the viewer's, or while everyone acts together.
+  const acting = activePlayerIds.includes(viewerId)
+    ? undefined
+    : opponents.find((player) => activePlayerIds.includes(player.id))?.id;
   // A narrow table shows one opponent's cards at a time; wide tables show all.
-  const [chosenOpponent, setChosenOpponent] = useState<string>();
-  const shownOpponent = opponents.some((player) => player.id === chosenOpponent)
-    ? chosenOpponent
-    : opponents[0]?.id;
+  // A choice lasts until another opponent acts.
+  const [chosenOpponent, setChosenOpponent] = useState<{
+    readonly id: string;
+    readonly acting: string | undefined;
+  }>();
+  const shownOpponent =
+    opponents.find(
+      (player) =>
+        player.id === chosenOpponent?.id &&
+        (!acting || chosenOpponent.acting === acting),
+    )?.id ??
+    acting ??
+    opponents[0]?.id;
+  const chooseOpponent = (id: string) => setChosenOpponent({ id, acting });
+  const opponentsRest =
+    !acting &&
+    opponents.every((player) =>
+      opponentCards.every((zone) => zoneCount?.(zone, player.id) === 0),
+    );
   // Multiple private hand zones share one docked fan via named tabs with counts.
   const [chosenHand, setChosenHand] = useState<string>();
   const defaultHandId =
@@ -457,6 +478,16 @@ export function TableSurface({
     ? (sections.find((section) => section.key === activeSectionKey)?.zones ??
       shared)
     : shared;
+  const sharedSection = useRef<HTMLElement>(null);
+  usePileFit(
+    sharedSection,
+    JSON.stringify([
+      visibleShared.map((zone) => [zone.id, zone.layout]),
+      tableZones.map((zone) => [zone.id, zone.layout]),
+      players.length,
+      Boolean(tray),
+    ]),
+  );
   const handTabList = useRef<HTMLDivElement>(null);
   const sectionTabList = useRef<HTMLElement>(null);
   const hasHandTabs = !!viewer && handZones.length > 1;
@@ -518,7 +549,7 @@ export function TableSurface({
                             )
                           )
                             return;
-                          setChosenOpponent(player.id);
+                          chooseOpponent(player.id);
                         }
                       : undefined
                   }
@@ -539,7 +570,7 @@ export function TableSurface({
                       aria-label={text.showPlayerCards(player.name)}
                       aria-pressed={shownOpponent === player.id}
                       aria-controls={`${id}-${player.id}`}
-                      onClick={() => setChosenOpponent(player.id)}
+                      onClick={() => chooseOpponent(player.id)}
                     >
                       <span
                         className="db-table-opponent-chevron"
@@ -548,20 +579,6 @@ export function TableSurface({
                     </button>
                   ) : null}
                 </div>
-                {facing ? null : (
-                  <div
-                    id={`${id}-${player.id}`}
-                    className="db-table-opponent-cards"
-                    data-shown={shownOpponent === player.id}
-                  >
-                    <ZoneArea
-                      zones={opponentCards}
-                      hostId={player.id}
-                      renderZone={renderZone}
-                      zoneCount={zoneCount}
-                    />
-                  </div>
-                )}
               </section>
             ))}
           </header>
@@ -651,19 +668,30 @@ export function TableSurface({
         />
       }
     >
-      {facing && opponentCards.length > 0 ? (
-        <section
+      {opponents.length > 0 && opponentCards.length > 0 ? (
+        <div
           className="db-table-opponent-area"
-          aria-label={text.playerCards(facing.name)}
+          data-acting={acting ? "true" : undefined}
+          data-rest={opponentsRest || undefined}
         >
-          <Bands
-            zones={opponentCards}
-            hostId={facing.id}
-            renderZone={renderZone}
-            zoneCount={zoneCount}
-            facing
-          />
-        </section>
+          {opponents.map((player) => (
+            <section
+              key={player.id}
+              id={`${id}-${player.id}`}
+              className="db-table-opponent-cards"
+              aria-label={text.playerCards(player.name)}
+              data-shown={shownOpponent === player.id}
+            >
+              <Bands
+                zones={opponentCards}
+                hostId={player.id}
+                renderZone={renderZone}
+                zoneCount={zoneCount}
+                facing
+              />
+            </section>
+          ))}
+        </div>
       ) : null}
       {hasSectionTabs ? (
         <nav
@@ -701,7 +729,11 @@ export function TableSurface({
       ) : null}
       {tray ? <div className="db-table-tray-bar">{tray}</div> : null}
       {visibleShared.length > 0 ? (
-        <section className="db-table-shared" aria-label={text.sharedTable}>
+        <section
+          ref={sharedSection}
+          className="db-table-shared"
+          aria-label={text.sharedTable}
+        >
           <Bands
             zones={visibleShared}
             hostId="table"
