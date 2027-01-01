@@ -113,6 +113,7 @@ export function GameTable({
               zones={[...definitions.values()]}
               players={players}
               viewerId={game.me.id}
+              activePlayerIds={game.turn.activePlayerIds}
               renderZone={zoneSlot}
               zoneCount={(zone, hostId) =>
                 game.zones.find(zone.id, hostId)?.count

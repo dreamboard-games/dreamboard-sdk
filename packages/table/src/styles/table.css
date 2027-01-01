@@ -68,43 +68,32 @@
     inset 0 -1px 0 rgb(255 255 255 / 0.35);
 }
 
-/* Compact empty opponent, secondary, and viewer table mats stay thin and stationary. */
+/* An empty mat may shrink to a strip holding its name. */
 .db-table-game
-  .db-table-opponent-cards
-  .db-table-zone-slot[data-display="row"][data-empty="true"]:not(
-    [data-prominence="primary"]
-  )
+  .db-table-zone-slot[data-display="row"][data-empty="true"]
+  .db-table-zone[data-display="row"] {
+  min-height: 2.25rem;
+}
+
+/* Resting opponent mats and empty secondary mats are that strip. */
+.db-table-game
+  .db-table-opponent-area[data-rest]
+  .db-table-zone-slot
   .db-table-zone[data-display="row"],
 .db-table-game
   .db-table-zone-slot[data-display="row"][data-prominence="secondary"][data-empty="true"]
-  .db-table-zone[data-display="row"],
-.db-table-game
-  .db-table-player-area
-  .db-table-zone-slot[data-display="row"][data-empty="true"]:not(
-    [data-prominence="primary"]
-  )
   .db-table-zone[data-display="row"] {
-  min-height: 2.25rem;
   padding: 0.375rem 0.625rem;
   justify-content: center;
 }
 
 .db-table-game
-  .db-table-opponent-cards
-  .db-table-zone-slot[data-display="row"][data-empty="true"]:not(
-    [data-prominence="primary"]
-  )
+  .db-table-opponent-area[data-rest]
+  .db-table-zone-slot
   .db-table-zone[data-display="row"]
   > .db-table-zone-label,
 .db-table-game
   .db-table-zone-slot[data-display="row"][data-prominence="secondary"][data-empty="true"]
-  .db-table-zone[data-display="row"]
-  > .db-table-zone-label,
-.db-table-game
-  .db-table-player-area
-  .db-table-zone-slot[data-display="row"][data-empty="true"]:not(
-    [data-prominence="primary"]
-  )
   .db-table-zone[data-display="row"]
   > .db-table-zone-label {
   position: static;
@@ -347,26 +336,27 @@ button.db-table-zone-label::after {
   padding: 0;
 }
 
-/* References sit at the table's right edge, so a long name such as "Rules
-   & scoring" grows left into the top strip instead of past the screen. */
+/* A reference names itself beside its card, so the card can stand as tall as
+   the seats. A narrow table keeps the name for screen readers. */
 .db-table-references .db-table-zone {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: row-reverse;
+  align-items: center;
 }
 
 .db-table-references .db-table-zone-label {
-  max-width: none;
-  margin-inline: 0;
+  margin: 0;
 }
 
 @container (max-width: 35rem) {
-  .db-table-game .db-table-references .db-table-zone-label {
-    max-width: 100%;
-    padding-inline: 0;
-    overflow-wrap: anywhere;
-    text-align: right;
-    white-space: normal;
+  .db-table-references .db-table-zone-label {
+    position: absolute;
+    width: 1px;
+    min-height: 0;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
