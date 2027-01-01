@@ -36,7 +36,12 @@ import {
 } from "./draw-proof.ts";
 import { proveCardActionComposition } from "./card-actions-proof.ts";
 import { proveCardControl } from "./card-control-proof.ts";
-import { proveCrowdedHand, proveHand, proveHandSlide } from "./hand-proof.ts";
+import {
+  proveCrowdedHand,
+  proveHand,
+  proveHandSlide,
+  proveHandTap,
+} from "./hand-proof.ts";
 import { proveHandSorting } from "./hand-sorting-proof.ts";
 import {
   proveCardBrowsing,
@@ -743,6 +748,8 @@ try {
         await page.reload();
         if (touch) {
           await proveHandSlide(page);
+          await page.reload();
+          await proveHandTap(page);
           await page.reload();
         }
         await proveDraw(page, touch, false);
