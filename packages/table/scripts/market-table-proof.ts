@@ -45,6 +45,8 @@ export async function proveMarketTable(page: Page) {
 
   // The opponents' area opens on their turn, and the market stays put.
   await page.setViewportSize({ width: 1200, height: 856 });
+  // The piles refit from the phone size above before they are measured.
+  await expect.poll(() => height(pile)).toBeGreaterThan(150);
   await expectNoScrolling();
   const market = await height(pile);
   await page.getByRole("button", { name: "End turn" }).click();
