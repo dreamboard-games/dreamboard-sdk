@@ -119,3 +119,23 @@ export async function proveSelectionToolbar(page: Page, touch: boolean) {
   await activate(menu.getByRole("menuitem", { name: "Flip", exact: true }));
   await expect(menu).toHaveCount(0);
 }
+
+/** On a phone on its side, a card menu opened from Browse stays on screen. */
+export async function proveLandscapeCardMenu(page: Page) {
+  for (const [width, height] of [
+    [844, 390],
+    [667, 375],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await page.getByRole("button", { name: "Browse 3 cards" }).tap();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: "green", exact: true }).tap();
+    const menu = page.getByRole("menu", { name: "Card actions" });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    for (const item of await menu.getByRole("menuitem").all())
+      await expect(item).toBeInViewport({ ratio: 1 });
+    await menu.getByRole("menuitem", { name: "Flip", exact: true }).tap();
+    await expect(menu).toHaveCount(0);
+  }
+}

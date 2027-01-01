@@ -1908,6 +1908,16 @@
       width: 2.25rem;
     }
   }
+  /* A phone on its side has width to spare but no height for two rows: above a
+     card in the Browse sheet, the menu would open past the top of the screen. */
+  @media (max-height: 500px) and (min-width: 40rem) {
+    .db-card-toolbar:has(> .db-card-toolbar-row > .db-toolbar-group) {
+      max-width: calc(100vw - 1rem);
+    }
+    .db-card-toolbar > .db-card-toolbar-row::after {
+      display: none;
+    }
+  }
 
   .db-toolbar-overflow {
     display: grid;

@@ -205,6 +205,9 @@ export function Controls({
           align="end"
           sideOffset={8}
           collisionPadding={hostCollisionPadding()}
+          // The guide's height ignores the button, so slide it into view
+          // where the room above the button is shorter than the guide.
+          collisionAvoidance={{ side: "shift", align: "shift" }}
           className="z-50"
         >
           <Popover.Popup {...surface}>
