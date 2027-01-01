@@ -14,8 +14,13 @@ async function proveDropOnStrip(page: Page, opponents: Locator) {
   await page.mouse.move(from.x + 20, from.y + 30);
   await page.mouse.down();
   await page.mouse.move(from.x + 20, from.y - 10, { steps: 4 });
-  // Clear of the market, whose piles would catch the card.
-  await page.mouse.move(to.x + 60, to.y + to.height / 2, { steps: 8 });
+  // Straight up past a pile, which lets go once the pointer is in the strip.
+  const pile = (await page
+    .locator('.db-table-zone-slot[data-zone-id="supply-03"]')
+    .boundingBox())!;
+  const x = pile.x + pile.width / 2;
+  await page.mouse.move(x, pile.y + pile.height / 2, { steps: 8 });
+  await page.mouse.move(x, to.y + to.height / 2, { steps: 8 });
   await expect(
     opponents.locator('[data-drop-over="true"]').first(),
   ).toBeVisible();
